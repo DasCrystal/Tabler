@@ -1,0 +1,16 @@
+{
+  "name": "dabiaoge",
+  "version": "2.0.0",
+  "private": true,
+  "description": "大表哥：北護課程查詢與預選課表原型（嚴格 MVC、原生 ES Modules、無外部套件）",
+  "type": "module",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "check": "node tools/check-architecture.js",
+    "serve": "python3 -m http.server 8080 --directory dist"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

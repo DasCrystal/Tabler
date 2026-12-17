@@ -1,0 +1,12 @@
+# 套件與虛擬環境（專案本身不需要套件；端對端測試用的 Playwright 自行安裝）
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# 截圖比對另存的圖片
+shots/
+
+# 系統檔
+.DS_Store
+Thumbs.db
