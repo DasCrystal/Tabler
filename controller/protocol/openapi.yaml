@@ -109,6 +109,36 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LookupResult' } } } }
         '400': { $ref: '#/components/responses/Error' }
+  /api/v1/terms/{term}/units:
+    get:
+      operationId: listUnits
+      x-model: backend
+      x-offline: true
+      tags: [查課]
+      summary: 這學期有開課的開課單位（使用者在裝置上選自己的系級用）
+      parameters: [{ $ref: '#/components/parameters/term' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, etag]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, name, dept, system]
+                      properties:
+                        code: { type: string, description: 5 碼開課單位 }
+                        name: { type: string, description: 系所與學制 }
+                        dept: { type: string, description: 系所代碼前兩碼 }
+                        system: { type: string }
+                  etag: { type: string }
+                  stale: { type: boolean }
+        '404': { $ref: '#/components/responses/Error' }
   /api/v1/terms/{term}/plan/evaluate:
     post:
       operationId: evaluatePlan
@@ -1156,11 +1186,12 @@ components:
         need: { type: integer }
     SearchItem:
       type: object
-      required: [course, inPlan, conflictsWith]
+      required: [course, inPlan, conflictsWith, conflictNames]
       properties:
         course: { $ref: '#/components/schemas/Course' }
         inPlan: { type: boolean }
         conflictsWith: { type: [array, 'null'], items: { type: string } }
+        conflictNames: { type: [array, 'null'], items: { type: string }, description: conflictsWith 那些課的課名，順序相同 }
         contribution: { $ref: '#/components/schemas/Contribution' }
     SearchResult:
       type: object
@@ -1242,10 +1273,11 @@ components:
             stale: { type: boolean }
     Candidate:
       type: object
-      required: [course, conflictsWith, after]
+      required: [course, conflictsWith, conflictNames, after]
       properties:
         course: { $ref: '#/components/schemas/Course' }
         conflictsWith: { type: [array, 'null'], items: { type: string } }
+        conflictNames: { type: [array, 'null'], items: { type: string } }
         after: { $ref: '#/components/schemas/Summary' }
     TermInfo:
       type: object
@@ -1594,6 +1626,7 @@ components:
                   need: { type: integer }
                   planned: { type: array, items: { type: string } }
                   suggestions: { type: array, items: { $ref: '#/components/schemas/SearchItem' } }
+            stale: { type: boolean }
     CourseForMe:
       allOf:
         - { $ref: '#/components/schemas/CourseDetail' }
@@ -1602,6 +1635,7 @@ components:
             inPlan: { type: boolean }
             favorite: { type: boolean }
             conflictsWith: { type: array, items: { type: string } }
+            conflictNames: { type: array, items: { type: string } }
             contribution: { $ref: '#/components/schemas/Contribution' }
     MyPlan:
       allOf:
@@ -1616,7 +1650,8 @@ components:
         previous: { $ref: '#/components/schemas/PlanIds' }
         course: { $ref: '#/components/schemas/Course' }
         conflictsWith: { type: array, items: { type: string } }
-        offline: { type: boolean }
+        conflictNames: { type: array, items: { type: string } }
+        offline: { type: boolean, description: 離線時加入，還沒檢查衝堂 }
     FeedPreferences:
       type: object
       properties:

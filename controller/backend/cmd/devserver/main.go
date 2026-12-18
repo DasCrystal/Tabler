@@ -13,6 +13,7 @@ import (
 	"context"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -69,11 +70,15 @@ func main() {
 			}
 		}
 	}()
-	log.Printf("大表哥開發伺服器：http://%s （前端 %s）", *addr, *web)
-	if *demo {
-		log.Printf("示範帳號：root（yggdrasil）、registrar、nursing 等（poster），密碼 %s；管理頁 http://%s/console.html", fixture.DemoPassword, *addr)
+	ln, err := net.Listen("tcp", *addr) // -addr 127.0.0.1:0 會挑一個空的埠（自動測試用），實際位址印在下一行
+	if err != nil {
+		log.Fatal(err)
 	}
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	log.Printf("大表哥開發伺服器：http://%s （前端 %s）", ln.Addr(), *web)
+	if *demo {
+		log.Printf("示範帳號：root（yggdrasil）、registrar、nursing 等（poster），密碼 %s；管理頁 http://%s/console.html", fixture.DemoPassword, ln.Addr())
+	}
+	log.Fatal(http.Serve(ln, mux))
 }
 
 // static 提供前端檔案，並套用和正式環境 _headers 一樣的標頭。

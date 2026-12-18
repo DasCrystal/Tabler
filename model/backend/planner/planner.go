@@ -132,6 +132,18 @@ func ConflictsWith(c *catalog.Course, plan []*catalog.Course) []string {
 	return out
 }
 
+// Clashes 和 ConflictsWith 相同，另外回傳那些課的課名（順序相同，給畫面顯示）。
+func Clashes(c *catalog.Course, plan []*catalog.Course) (ids, names []string) {
+	ids, names = []string{}, []string{}
+	for _, o := range plan {
+		if o.ID != c.ID && len(c.Overlaps(o)) > 0 {
+			ids = append(ids, o.ID)
+			names = append(names, o.Name)
+		}
+	}
+	return ids, names
+}
+
 // Evaluate 檢查一份預選課表。a 為 nil（沒有學生資料）時不算門檻與每週狀況。
 func Evaluate(cat *catalog.Catalog, ids []string, a *audit.Audit) Evaluation {
 	courses, missing := Resolve(cat, ids)
@@ -195,6 +207,7 @@ func Week(cat *catalog.Catalog, plan []*catalog.Course, a *audit.Audit) []DayInf
 type Candidate struct {
 	Course        *catalog.Course `json:"course"`
 	ConflictsWith []string        `json:"conflictsWith"` // 會和課表中哪些課衝堂
+	ConflictNames []string        `json:"conflictNames"` // 那些課的課名
 	After         Summary         `json:"after"`         // 放進課表後
 }
 
@@ -246,7 +259,8 @@ func SwapCandidates(cat *catalog.Catalog, plan []*catalog.Course, a *audit.Audit
 func rank(pool, base []*catalog.Course, a *audit.Audit, after func(*catalog.Course) []*catalog.Course) []Candidate {
 	out := make([]Candidate, 0, len(pool))
 	for _, c := range pool {
-		out = append(out, Candidate{Course: c, ConflictsWith: ConflictsWith(c, base), After: Summarize(after(c))})
+		ids, names := Clashes(c, base)
+		out = append(out, Candidate{Course: c, ConflictsWith: ids, ConflictNames: names, After: Summarize(after(c))})
 	}
 	contribution := func(c *catalog.Course) int {
 		if a == nil {

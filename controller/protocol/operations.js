@@ -39,6 +39,7 @@ export const operations = Object.freeze({
   getCandidates: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/plan/candidates', safe: true, offline: true }), // 空堂能修的課（slot），或同名課程的其他班（swap）
   evaluatePlan: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/plan/evaluate', safe: true, offline: true }), // 檢查預選課表：衝堂、學分、畢業門檻、這週哪天還能補課
   searchCourses: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/search', safe: true, offline: true }), // 查課（關鍵字、課別、系所、年級、時段、不衝堂、適合我）
+  listUnits: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/terms/{term}/units', safe: true, offline: true }), // 這學期有開課的開課單位（使用者在裝置上選自己的系級用）
   openAnnouncement: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 打開一則公告（會標成已讀）
   getCourseForMe: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 課程詳細資料，加上對我的狀態（已在課表、衝堂、門檻、收藏）
   findCourses: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 查課；前端 Model 補上自己的課表與修課紀錄後呼叫 searchCourses

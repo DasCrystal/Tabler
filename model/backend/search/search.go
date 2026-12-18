@@ -40,6 +40,7 @@ type Item struct {
 	Course        *catalog.Course     `json:"course"`
 	InPlan        bool                `json:"inPlan"`
 	ConflictsWith []string            `json:"conflictsWith"` // 會和預選課表中哪些課衝堂
+	ConflictNames []string            `json:"conflictNames"` // 那些課的課名（順序相同）
 	Contribution  *audit.Contribution `json:"contribution,omitempty"`
 }
 
@@ -109,7 +110,8 @@ func Run(cat *catalog.Catalog, cr Criteria, ctx Context) Result {
 	res.Total = len(matched)
 	end := min(cr.Offset+cr.Limit, len(matched))
 	for _, c := range matched[min(cr.Offset, len(matched)):end] {
-		item := Item{Course: c, InPlan: inPlan[c.ID], ConflictsWith: planner.ConflictsWith(c, plan)}
+		ids, names := planner.Clashes(c, plan)
+		item := Item{Course: c, InPlan: inPlan[c.ID], ConflictsWith: ids, ConflictNames: names}
 		if a != nil {
 			ct := a.ContributionOf(c)
 			item.Contribution = &ct

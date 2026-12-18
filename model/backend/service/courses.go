@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"unicode/utf8"
 
 	"github.com/DasCrystal/Tabler/model/backend/audit"
@@ -164,6 +165,47 @@ func (s *Service) Course(ctx context.Context, term, id string) (CourseDetail, er
 	return CourseDetail{Course: full, Alternatives: alts, ETag: cat.ETag()}, nil
 }
 
+// Unit 是一個開課單位（系所＋學制），使用者在裝置上選自己的系級時用。
+type Unit struct {
+	Code   string `json:"code"`   // 5 碼開課單位代碼
+	Name   string `json:"name"`   // 系所與學制，例如「護理系 四技」
+	Dept   string `json:"dept"`   // 系所代碼前兩碼
+	System string `json:"system"` // 學制
+}
+
+// UnitList 是某學期有開課的開課單位。
+type UnitList struct {
+	Items []Unit `json:"items"`
+	ETag  string `json:"etag"`
+}
+
+// Units 某學期有開課的開課單位。同一系所同一學制有好幾個代碼時（例如碩士班分組），只列開課最多的那個。
+func (s *Service) Units(ctx context.Context, term string) (UnitList, error) {
+	cat, err := s.Catalog(ctx, term)
+	if err != nil {
+		return UnitList{}, err
+	}
+	count := map[string]int{}
+	for _, c := range cat.All() {
+		if !c.Withdrawn && len(c.DeptCode) == 5 {
+			count[c.DeptCode]++
+		}
+	}
+	best := map[string]string{} // 名稱 → 代碼
+	for code, n := range count {
+		name := catalog.DepartmentName(code) + " " + catalog.SystemName(code)
+		if b, ok := best[name]; !ok || n > count[b] || (n == count[b] && code < b) {
+			best[name] = code
+		}
+	}
+	out := UnitList{Items: make([]Unit, 0, len(best)), ETag: cat.ETag()}
+	for name, code := range best {
+		out.Items = append(out.Items, Unit{Code: code, Name: name, Dept: code[:2], System: catalog.SystemName(code)})
+	}
+	sort.Slice(out.Items, func(i, j int) bool { return out.Items[i].Code < out.Items[j].Code })
+	return out, nil
+}
+
 // PlanInput 是預選課表的檢查請求。
 type PlanInput struct {
 	Plan    []string       `json:"plan"`
@@ -269,7 +311,8 @@ func (s *Service) Lookup(ctx context.Context, term string, in LookupInput) (Look
 		out.Missing = []string{}
 	}
 	for _, c := range courses {
-		it := search.Item{Course: c, InPlan: inPlan[c.ID], ConflictsWith: planner.ConflictsWith(c, plan)}
+		ids, names := planner.Clashes(c, plan)
+		it := search.Item{Course: c, InPlan: inPlan[c.ID], ConflictsWith: ids, ConflictNames: names}
 		if a != nil {
 			ct := a.ContributionOf(c)
 			it.Contribution = &ct

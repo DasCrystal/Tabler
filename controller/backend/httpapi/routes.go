@@ -31,6 +31,7 @@ func (a *API) Routes() []Route {
 		{"searchCourses", "POST", "/api/v1/terms/{term}/search", a.searchCourses},
 		{"getCourse", "GET", "/api/v1/terms/{term}/courses/{id}", a.getCourse},
 		{"lookupCourses", "POST", "/api/v1/terms/{term}/courses/lookup", a.lookupCourses},
+		{"listUnits", "GET", "/api/v1/terms/{term}/units", a.listUnits},
 		{"evaluatePlan", "POST", "/api/v1/terms/{term}/plan/evaluate", a.evaluatePlan},
 		{"getCandidates", "POST", "/api/v1/terms/{term}/plan/candidates", a.getCandidates},
 		{"getFeed", "POST", "/api/v1/feed", a.getFeed},
@@ -212,6 +213,14 @@ func (a *API) getCourse(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return writeCached(w, r, d, "public, max-age=60")
+}
+
+func (a *API) listUnits(w http.ResponseWriter, r *http.Request) error {
+	u, err := a.svc.Units(r.Context(), term(r))
+	if err != nil {
+		return err
+	}
+	return writeCached(w, r, u, "public, max-age=300")
 }
 
 func (a *API) lookupCourses(w http.ResponseWriter, r *http.Request) error {

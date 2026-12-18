@@ -239,6 +239,21 @@ func TestCatalogOperations(t *testing.T) {
 		t.Fatalf("lookup：%d 門、缺 %v", len(look.Items), look.Missing)
 	}
 
+	// 開課單位（使用者選自己的系級）
+	var units struct {
+		Items []service.Unit `json:"items"`
+	}
+	c.expect(200, "GET", "/api/v1/terms/current/units", nil, &units)
+	nursing := false
+	for _, u := range units.Items {
+		if u.Code == fixture.NursingDept && u.Name == "護理系 四技" {
+			nursing = true
+		}
+	}
+	if !nursing || len(units.Items) < 20 {
+		t.Fatalf("開課單位：%d 個，有護理系四技 %v", len(units.Items), nursing)
+	}
+
 	// 課表評估：衝堂、學分、門檻
 	var ev service.PlanEvaluation
 	c.expect(200, "POST", "/api/v1/terms/current/plan/evaluate", map[string]any{"plan": plan, "student": student}, &ev)
