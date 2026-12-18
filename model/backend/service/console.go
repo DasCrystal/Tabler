@@ -16,8 +16,42 @@ func announcementTarget(id int64) string { return "announcement:" + strconv.Form
 
 // AnnouncementList 是管理頁的公告清單。
 type AnnouncementList struct {
-	Items []announce.Announcement `json:"items"`
-	Total int                     `json:"total"`
+	Items []ConsoleAnnouncement `json:"items"`
+	Total int                   `json:"total"`
+}
+
+// ConsoleAnnouncement 是管理頁看到的公告，加上這個帳號現在能對它做的事。
+// 狀態怎麼變只由後端 Model（announce.CanTransition）決定，管理頁照這裡列出的項目顯示按鈕。
+type ConsoleAnnouncement struct {
+	announce.Announcement
+	Next      []announce.Status `json:"next"`      // 可以改成的狀態
+	CanEdit   bool              `json:"canEdit"`   // 可以修改內容（自己的、沒被下架）
+	CanDelete bool              `json:"canDelete"` // 可以刪除（自己的草稿）
+	CanPin    bool              `json:"canPin"`    // 可以置頂或取消置頂（yggdrasil、已發布）
+}
+
+func consoleView(p *Principal, a announce.Announcement) ConsoleAnnouncement {
+	moderator := p.is(account.Yggdrasil)
+	own := a.PosterID == p.Account.ID
+	v := ConsoleAnnouncement{Announcement: a, Next: []announce.Status{}}
+	if own || moderator {
+		for _, st := range []announce.Status{announce.Draft, announce.Published, announce.Archived, announce.Hidden} {
+			if announce.CanTransition(a.Status, st, moderator) {
+				v.Next = append(v.Next, st)
+			}
+		}
+	}
+	v.CanEdit = own && a.Status != announce.Hidden
+	v.CanDelete = own && a.Status == announce.Draft
+	v.CanPin = moderator && a.Status == announce.Published
+	return v
+}
+
+func consoleResult(p *Principal, a announce.Announcement, err error) (ConsoleAnnouncement, error) {
+	if err != nil {
+		return ConsoleAnnouncement{}, err
+	}
+	return consoleView(p, a), nil
 }
 
 // ListAnnouncements poster 看自己的公告；yggdrasil 看全部（可指定發布者）。
@@ -35,7 +69,14 @@ func (s *Service) ListAnnouncements(ctx context.Context, p *Principal, poster in
 		limit = 30
 	}
 	items, total, err := s.db.Announcements(ctx, store.AnnouncementFilter{PosterID: poster, Status: status, Limit: limit, Offset: max(offset, 0)})
-	return AnnouncementList{Items: items, Total: total}, err
+	if err != nil {
+		return AnnouncementList{}, err
+	}
+	list := AnnouncementList{Items: make([]ConsoleAnnouncement, len(items)), Total: total}
+	for i, a := range items {
+		list.Items[i] = consoleView(p, a)
+	}
+	return list, nil
 }
 
 func validateInput(in *announce.Input, now time.Time) error {
@@ -50,7 +91,12 @@ func validateInput(in *announce.Input, now time.Time) error {
 }
 
 // CreateAnnouncement 新增公告；publish 為真時直接發布（到了發布時間才出現在河道）。
-func (s *Service) CreateAnnouncement(ctx context.Context, p *Principal, in announce.Input, publish bool) (announce.Announcement, error) {
+func (s *Service) CreateAnnouncement(ctx context.Context, p *Principal, in announce.Input, publish bool) (ConsoleAnnouncement, error) {
+	a, err := s.createAnnouncement(ctx, p, in, publish)
+	return consoleResult(p, a, err)
+}
+
+func (s *Service) createAnnouncement(ctx context.Context, p *Principal, in announce.Input, publish bool) (announce.Announcement, error) {
 	if err := requireRole(p, account.Poster, account.Yggdrasil); err != nil {
 		return announce.Announcement{}, err
 	}
@@ -89,7 +135,12 @@ func (s *Service) ownAnnouncement(ctx context.Context, p *Principal, id int64, r
 }
 
 // UpdateAnnouncement 修改自己的公告內容。被下架的公告要先由 yggdrasil 恢復才能改。
-func (s *Service) UpdateAnnouncement(ctx context.Context, p *Principal, id int64, rev int, in announce.Input) (announce.Announcement, error) {
+func (s *Service) UpdateAnnouncement(ctx context.Context, p *Principal, id int64, rev int, in announce.Input) (ConsoleAnnouncement, error) {
+	a, err := s.updateAnnouncement(ctx, p, id, rev, in)
+	return consoleResult(p, a, err)
+}
+
+func (s *Service) updateAnnouncement(ctx context.Context, p *Principal, id int64, rev int, in announce.Input) (announce.Announcement, error) {
 	if err := requireRole(p, account.Poster, account.Yggdrasil); err != nil {
 		return announce.Announcement{}, err
 	}
@@ -126,7 +177,12 @@ type StatusInput struct {
 }
 
 // SetAnnouncementStatus 發布、收回、改回草稿（發布者），或下架、恢復、置頂（yggdrasil）。
-func (s *Service) SetAnnouncementStatus(ctx context.Context, p *Principal, id int64, in StatusInput) (announce.Announcement, error) {
+func (s *Service) SetAnnouncementStatus(ctx context.Context, p *Principal, id int64, in StatusInput) (ConsoleAnnouncement, error) {
+	a, err := s.setAnnouncementStatus(ctx, p, id, in)
+	return consoleResult(p, a, err)
+}
+
+func (s *Service) setAnnouncementStatus(ctx context.Context, p *Principal, id int64, in StatusInput) (announce.Announcement, error) {
 	if err := requireRole(p, account.Poster, account.Yggdrasil); err != nil {
 		return announce.Announcement{}, err
 	}

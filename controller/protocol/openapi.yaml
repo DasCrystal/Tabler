@@ -359,7 +359,7 @@ paths:
                 type: object
                 required: [items, total]
                 properties:
-                  items: { type: [array, 'null'], items: { $ref: '#/components/schemas/Announcement' } }
+                  items: { type: [array, 'null'], items: { $ref: '#/components/schemas/ConsoleAnnouncement' } }
                   total: { type: integer }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -379,7 +379,7 @@ paths:
                   properties:
                     publish: { type: boolean }
       responses:
-        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Announcement' } } } }
+        '201': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConsoleAnnouncement' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -402,7 +402,7 @@ paths:
                   properties:
                     rev: { type: integer }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Announcement' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConsoleAnnouncement' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -442,7 +442,7 @@ paths:
                 pin: { type: boolean }
                 pinnedUntil: { type: [string, 'null'], format: date-time }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Announcement' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConsoleAnnouncement' } } } }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -1402,6 +1402,17 @@ components:
         id: { type: integer }
         name: { type: string }
         dept: { type: string }
+    ConsoleAnnouncement:
+      description: 管理頁看到的公告，加上這個帳號現在能做的事（規則在後端 Model，管理頁照著顯示按鈕）
+      allOf:
+        - { $ref: '#/components/schemas/Announcement' }
+        - type: object
+          required: [next, canEdit, canDelete, canPin]
+          properties:
+            next: { type: array, items: { $ref: '#/components/schemas/AnnouncementStatus' }, description: 可以改成的狀態 }
+            canEdit: { type: boolean, description: 可以修改內容 }
+            canDelete: { type: boolean, description: 可以刪除（只有自己的草稿） }
+            canPin: { type: boolean, description: 可以置頂或取消置頂 }
     Account:
       type: object
       required: [id, username, displayName, role, status, mustChangePassword]

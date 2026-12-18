@@ -453,6 +453,27 @@ func TestAccountsAndFeed(t *testing.T) {
 	if scrap.Status != "draft" {
 		t.Fatalf("沒有 publish 應為草稿：%s", scrap.Status)
 	}
+
+	// 管理頁照後端給的「能做的事」顯示按鈕：自己的草稿能發布、收回、刪除；已發布的能收回或改回草稿，不能刪、不能置頂
+	var mine service.AnnouncementList
+	poster.expect(200, "GET", "/api/v1/console/announcements?limit=10", nil, &mine)
+	byID := map[int64]service.ConsoleAnnouncement{}
+	for _, x := range mine.Items {
+		byID[x.ID] = x
+	}
+	if d := byID[scrap.ID]; fmt.Sprint(d.Next) != "[published archived]" || !d.CanEdit || !d.CanDelete || d.CanPin {
+		t.Fatalf("草稿能做的事：%+v", d)
+	}
+	if pub := byID[ann.ID]; fmt.Sprint(pub.Next) != "[draft archived]" || !pub.CanEdit || pub.CanDelete || pub.CanPin {
+		t.Fatalf("已發布能做的事：%+v", pub)
+	}
+	var modView service.AnnouncementList
+	admin.expect(200, "GET", "/api/v1/console/announcements?status=published", nil, &modView)
+	for _, x := range modView.Items {
+		if x.ID == ann.ID && (fmt.Sprint(x.Next) != "[draft archived hidden]" || x.CanEdit || x.CanDelete || !x.CanPin) {
+			t.Fatalf("yggdrasil 看別人的公告能做的事：%+v", x)
+		}
+	}
 	scrapPath := fmt.Sprintf("/api/v1/console/announcements/%d", scrap.ID)
 	poster.expect(409, "DELETE", fmt.Sprintf("%s?rev=%d", scrapPath, scrap.Rev+1), nil, nil)
 	poster.expect(204, "DELETE", fmt.Sprintf("%s?rev=%d", scrapPath, scrap.Rev), nil, nil)
