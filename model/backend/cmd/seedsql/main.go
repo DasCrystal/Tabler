@@ -1,4 +1,4 @@
-// seedsql 產生部署時寫入第一版課程的 SQL，給 wrangler d1 execute --file 用。可以重複執行：已經有資料就不動。
+// seedsql 產生部署時寫入初始課程資料的 SQL，給 wrangler d1 execute --file 用。可以重複執行：已經有資料就不動。
 //
 //	go run ./model/backend/cmd/seedsql -o build/seed.sql
 //	npx wrangler d1 execute tabler --remote --file build/seed.sql

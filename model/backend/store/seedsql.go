@@ -12,7 +12,7 @@ import (
 // MaxStatement 是 D1 單一 SQL 敘述的長度上限（100 KB），種子 SQL 每句都留一些餘裕。
 const MaxStatement = 90_000
 
-// SeedSQL 產生部署時寫入第一版課程的 SQL（給 wrangler d1 execute --file 用）。
+// SeedSQL 產生部署時寫入初始課程資料的 SQL（給 wrangler d1 execute --file 用）。
 //
 // 可以重複執行：學期已經有課程資料就什麼都不做；上次中途失敗的話會接著寫完。
 // 流程和匯入一樣：先寫一個 staged 版本與課程，最後才把學期指過去，所以使用者不會看到寫到一半的資料。

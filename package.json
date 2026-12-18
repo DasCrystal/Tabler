@@ -1,16 +1,21 @@
 {
   "name": "dabiaoge",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "大表哥：北護課程查詢與預選課表原型（嚴格 MVC、原生 ES Modules、無外部套件）",
+  "description": "大表哥：北護課程查詢、預選課表與校園公告。後端 Model（Go → WebAssembly → Cloudflare Workers＋D1）、前端 Model 與 View（Web）、Controller（API 定義檔）",
   "type": "module",
   "scripts": {
-    "build": "python3 build.py",
-    "test": "node --test \"tests/unit/*.test.js\"",
+    "build": "python3 view/web/build.py",
+    "dev": "python3 view/web/build.py && go run ./controller/backend/cmd/devserver",
+    "test": "node --test \"controller/frontend/tests/*.test.js\" \"model/frontend/tests/*.test.js\" \"view/web/tests/*.test.js\"",
+    "test:go": "go test ./... && GOOS=js GOARCH=wasm go test -exec=\"$PWD/tools/go_js_wasm_exec.sh\" ./model/backend/account/...",
+    "e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.js\"",
     "check": "node tools/check-architecture.js",
-    "serve": "python3 -m http.server 8080 --directory dist"
+    "protocol": "go generate ./controller/protocol",
+    "worker:build": "sh tools/build-worker.sh",
+    "worker:dev": "python3 view/web/build.py && sh tools/build-worker.sh && npx wrangler@4 dev"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }
