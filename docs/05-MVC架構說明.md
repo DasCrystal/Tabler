@@ -1,331 +1,210 @@
 # MVC 架構說明
 
-這份文件說明重構後的程式結構：分成哪幾層、每層負責什麼、一個操作怎麼走完一圈、怎麼確認規則沒被破壞，以及重構時順手修正的問題。建置、部署與測試指令見 `04-技術說明與部署.md`。
+這份文件說明大表哥第三版（2026-12-18 起）的結構：M、V、C 各是什麼，和傳統 MVC 差在哪，程式放在哪裡，一個操作怎麼走完一圈，以及這些規則怎麼自動檢查。公告與帳號的規則見 `06-公告系統與帳號.md`；開發、測試、部署的指令見 `04-技術說明與部署.md`。
 
-## 為什麼重構
+## 定義
 
-重構前全部邏輯在 `src/app.js` 一個 IIFE（約 1,000 行）裡：狀態物件 `S`、HTML 字串、事件處理、localStorage 混在一起，改一處很難知道會影響哪裡，也沒辦法自動測試。
+使用者在 2026-12-18 定下、再細分後的定義：
 
-重構後拆成 73 個原生 ES Module（不需要任何套件），畫面與操作和重構前一致：15 個操作情境共 190 步逐步比對相同，15 個畫面逐像素截圖相同（差異只有下面列出的修正）。
+| | 負責什麼 | 技術 | 程式在 |
+| --- | --- | --- | --- |
+| 後端 Model | 大家共用的資料與規則：課程、查課、衝堂、學分上限、畢業門檻、公告與河道排序、yggdrasil 與 poster 帳號、異動紀錄 | Go，編成 WebAssembly，在 Cloudflare Workers 執行；資料在 D1 | `model/backend/` |
+| 前端 Model | 只屬於使用者的資料：預選課表、收藏、已讀、追蹤與靜音的單位、待辦打勾、身分與系級、學校單一簽入的帳密 | JavaScript；資料存在使用者的裝置（localStorage、IndexedDB） | `model/frontend/` |
+| View | 畫面：學生用的 App（排版 C「今天首頁」）與管理頁 | Web（原生 JavaScript，不用套件）；之後的手機 App 用 Flutter | `view/web/` |
+| Controller | 兩個 Model 和 View 之間唯一的溝通方式：一份定義檔，加上前後端各一半的實作 | 定義檔是 OpenAPI 3.1；後端操作走 HTTPS，前端操作在 App 裡呼叫，兩種格式相同 | `controller/` |
 
-- Model 完全不碰瀏覽器，可以直接在 Node 裡測試。
-- View 只負責畫面，並把使用者的操作翻成「動作」；不知道資料怎麼存、規則怎麼算。
-- Controller 處理動作：改 Model、請 View 開選單或顯示訊息。
-- 相依方向由 `tools/check-architecture.js` 檢查，違反就失敗。
+五條規則：
 
-## 分層與相依規則
+1. View 只呼叫 Controller 的操作：`call('操作名稱', 輸入)`。View 不知道答案來自哪一個 Model。
+2. 每個操作在定義檔裡用 `x-model` 標明由哪一個 Model 回答（`backend` 或 `frontend`）。
+3. 前端 Model 要用共用的資料時，也是透過 Controller，而且只能呼叫後端操作。後端 Model 不會反過來呼叫前端。
+4. 同一條規則只放一邊（見「規則放哪邊」）。
+5. 學生與教職員在伺服器上沒有帳號，也不留紀錄。前端 Model 每次只把這次需要的資料放進請求，後端算完就丟。
 
-| 層 | 資料夾 | 負責 | 可以 import | 不能使用 |
-| --- | --- | --- | --- | --- |
-| Core | `src/js/core/` | 通知機制 `Observable`、動作路由 `ActionRouter` | core | 瀏覽器 API、計時器 |
-| Model | `src/js/model/` | 資料與規則：課程、搜尋、預選方案、收藏、登入、畢業門檻、遊戲規則 | core、model | DOM、儲存空間、網路、計時器 |
-| View | `src/js/view/` | 產生 HTML、浮層、動畫；把點擊、輸入、拖曳翻成動作 | view | 儲存空間、網路 |
-| Controller | `src/js/controller/` | 處理動作、組畫面資料、決定何時重畫 | core、model、controller、`view/format.js` | DOM、儲存空間、網路 |
-| Infra | `src/js/infra/` | localStorage、讀取課程資料、註冊 Service Worker | core、infra | 不限 |
-| 組裝 | `src/js/main.js` | 建立所有物件並接線，唯一同時認識三層的地方 | 全部 | 不限 |
+## 和傳統 MVC 的差別
 
-- `view/format.js` 是把星期、節次、學分組成文字的純函式。Controller 組訊息（例如「改為 護四二Ｂ（週一 3–4 節）」）時要用，所以允許 import；它本身也被檢查不能碰瀏覽器。Controller 不 import 任何 View 類別，View 物件由 main.js 傳入。
-- Model 需要存檔時（登入狀態、收藏、方案、最高分、花紋方向），用 main.js 注入的 `KeyValueStore`（`infra/storage.js`）；測試時換成記憶體版本。
-- View 拿到的課程是凍結的唯讀物件，只讀不改。
-- 不能 import 外部套件。
+傳統 MVC 指 1979 年 Smalltalk-80 的做法，之後的桌面 GUI 框架多半照這個分法。三者都在同一支程式裡：
 
-## 一個操作的流程
+- Model：資料與規則。資料變了就通知訂閱它的 View。
+- View：把 Model 畫出來，並訂閱 Model 的變化。
+- Controller：接收使用者的輸入（滑鼠、鍵盤），據此修改 Model 或切換 View。
 
-以「在查課結果按加入課表」為例：
+後來 Rails、Django 這類網站框架把三者都搬到伺服器：Controller 是處理 HTTP 請求的函式，Model 對應資料表，View 是產生 HTML 的樣板。
+
+大表哥的定義和這兩種都不同：
+
+| | 傳統 MVC | 網站框架的 MVC | 大表哥 |
+| --- | --- | --- | --- |
+| 三者在哪裡 | 同一支程式 | 都在伺服器 | Model 一半在伺服器、一半在裝置；View 在裝置；Controller 橫跨兩邊 |
+| Model 有幾個 | 一個 | 一個（資料庫） | 兩個，依「資料屬於誰」切開 |
+| Controller 是什麼 | 處理輸入的物件 | 處理請求的函式 | 一份協定（定義檔）與兩端的轉接程式，本身沒有業務規則 |
+| 誰處理使用者的輸入 | Controller | 瀏覽器把表單送給 Controller | View：把點擊、輸入翻成操作呼叫 |
+| View 怎麼知道資料變了 | 訂閱 Model（觀察者模式） | 每個請求重新產生 | 不訂閱。操作回來的結果就是新的畫面資料，View 依結果重畫 |
+| View 看得到 Model 嗎 | 看得到，直接讀 Model 物件 | 樣板拿到 Model 物件 | 看不到，只拿到經過 JSON 轉換的結果 |
+| 斷線時 | 不適用 | 不能用 | 前端 Model 照常運作；標了 `x-offline` 的後端操作回上次的結果 |
+
+最大的差別有兩個。
+
+第一，Controller 從「處理輸入的程式」變成「協定」。傳統 Controller 要讀輸入、做判斷、改 Model；這裡的 Controller 只管「有哪些操作、每個操作長什麼樣子、由誰回答、怎麼送過去」，不做任何業務判斷。處理輸入的工作移到了 View。這比較接近六角形架構（ports and adapters）：定義檔是 port，HTTPS 與 App 內呼叫是兩個 adapter。
+
+第二，Model 依資料的擁有者切開。好處是使用者的資料不必上伺服器，這正是「user 在伺服器上不留紀錄」需要的；後端只服務 yggdrasil 與 poster 兩種帳號。代價是每個請求要帶齊需要的資料（例如檢查衝堂時要把課表裡的課號一起送上去），而且離線時能做的事以前端 Model 為準。
+
+相近的模式還有 MVP（View 是被動的，由中間層把資料交給它）與 BFF（後端為前端量身做 API）。不同的是，大表哥的 Controller 不組畫面資料；像首頁這種要合併很多資料的畫面，由前端 Model 的操作一次回答（`getHome`），View 不自己拼湊。
+
+## 資料夾
+
+```
+model/
+  backend/                後端 Model（Go）
+    catalog/              課程欄位、系所代碼、學制、節次
+    search/               查課：篩選、排序、分頁，並標出和課表、門檻的關係
+    planner/              預選課表：衝堂、學分上限、換班、空堂找課
+    audit/                畢業門檻：一門課計入哪一類、還差多少學分
+    announce/             公告、狀態轉換、河道排序（feed.go）
+    account/              yggdrasil 與 poster 帳號、密碼雜湊
+    importer/             匯入原系統的課程檔：驗證、和目前資料比對
+    service/              後端 Model 對外的操作：權限檢查都在這裡，Controller 只呼叫這一層
+    store/                資料存取：同一套 SQL 在 D1（正式）與 SQLite（本機、測試）執行
+    migrations/           資料庫結構（.sql）
+    fixture/、seed/        本機與測試用的示範資料、115-1 全校課程
+    cmd/seedsql/          產生部署時寫入初始課程資料的 SQL
+  frontend/               前端 Model（JavaScript）
+    index.js              回答定義檔裡 x-model: frontend 的操作
+    home.js、courses.js、plan.js、feed.js、device.js
+    store.js              裝置上的儲存空間
+    vault.js              學校帳密的加密保存
+view/
+  web/                    View（Web）
+    src/index.html        學生用的 App
+    src/console.html      管理頁（yggdrasil、poster）
+    src/js/app/           App 的各頁：首頁、課表、找課、公告、帳號、最愛、畢業門檻、iClass 待辦、e-profolio
+    src/js/console/       管理頁的各區：公告、帳號、課程資料、異動紀錄
+    src/js/ui/            共用的畫面元件：圖示、浮層、提示、日期與節次格式
+    src/js/main.js        組裝 App：建立 Controller 與前端 Model，交給 View
+    src/js/console-main.js  組裝管理頁：只有 Controller，沒有前端 Model
+    src/css/、sw.js、manifest.json、icons/
+    build.py              建置 → view/web/dist/
+controller/
+  protocol/               定義檔 openapi.yaml，與由它產生的 operations.js、Go 的檢查工具
+  backend/                Controller 的後端一半（Go）
+    httpapi/              HTTPS ⇄ service：解析 JSON、登入 Cookie、防跨站請求、狀態碼
+    cmd/worker/           Cloudflare Workers 進入點（WebAssembly）
+    cmd/devserver/        本機開發伺服器（SQLite）
+  frontend/               Controller 的前端一半（JavaScript）
+    controller.js         View 唯一的入口：依定義檔把操作交給 HTTPS 或前端 Model
+    https.js              把後端操作變成 HTTPS 請求
+    offline-cache.js      離線時用的回應快取
+    errors.js             共通的錯誤格式
+tests/
+  e2e/                    端對端測試（瀏覽器實際操作 App 與管理頁）
+  support/                測試共用：啟動真的後端
+tools/                    分層檢查、Worker 建置腳本
+```
+
+最上層只有 `model/`、`view/`、`controller/` 三個放程式的資料夾，其餘是文件、測試與工具。
+
+## 規則放哪邊
+
+判斷原則：資料屬於大家的，規則跟著資料放後端；資料只屬於使用者的，放前端。前端需要用到後端的規則時，把自己的資料帶上去請後端算，不在前端另寫一份。
+
+| 資料或規則 | 放在 | 說明 |
+| --- | --- | --- |
+| 課程資料、查課的篩選與排序 | 後端（catalog、search） | 由 yggdrasil 在管理頁維護，不再用靜態 JSON，也不向學校伺服器要資料 |
+| 衝堂、學分上限、換班、空堂找課 | 後端（planner） | 前端送課表的課號，後端算完不留 |
+| 畢業門檻 | 後端（audit） | 前端送修課紀錄與系級 |
+| 公告狀態能怎麼變、管理頁能按哪些按鈕 | 後端（announce、service） | 管理頁的按鈕照後端回的 `next`、`canEdit`、`canDelete`、`canPin` 顯示 |
+| 河道排序 | 後端（announce/feed.go） | 前端送系級、已讀、追蹤、靜音，後端排完就丟 |
+| yggdrasil、poster 帳號與權限 | 後端（account、service） | |
+| 預選課表、收藏、已讀、追蹤、靜音、待辦打勾、設定、身分 | 前端（store.js） | 只存在這台裝置 |
+| 學校單一簽入的帳密 | 前端（vault.js） | 加密後才存，見 `06-公告系統與帳號.md` |
+| 首頁要顯示哪些東西 | 前端（home.js） | 只負責組合；首頁上的衝堂標示也是照後端算出的衝堂時段 |
+
+## 一個操作怎麼走
+
+### 後端操作：找課
 
 ```mermaid
 sequenceDiagram
   actor U as 使用者
-  participant V as AppView
-  participant R as ActionRouter
-  participant C as PlanController
-  participant M as PlanBook
-  participant A as AppController
-  U->>V: 點「加入課表」（data-act="plan.add"）
-  V->>R: plan.add {id}
-  R->>C: add({id})
-  C->>M: add(id)
-  M-->>A: 通知 {type: 'plan'}，記下「課表變了」
-  C->>A: notice("已加入 生理學") 先 flush()
-  A->>V: render(畫面資料)、renderBar(導覽列資料)
-  C->>V: toast("已加入 生理學")
-  R->>A: afterDispatch → flush()（已畫過，略過）
+  participant V as View（app/query.js）
+  participant C as Controller（controller.js）
+  participant FM as 前端 Model（courses.js）
+  participant H as https.js
+  participant API as Controller 後端（httpapi）
+  participant BM as 後端 Model（service → search）
+  U->>V: 輸入「解剖」
+  V->>C: call('findCourses', {criteria})
+  C->>FM: findCourses（x-model: frontend）
+  FM->>C: call('searchCourses', {term, criteria, context: 課表與修課紀錄})
+  C->>H: 後端操作
+  H->>API: POST /api/v1/terms/1151/search（X-Dbg-Csrf: 1）
+  API->>BM: Search(...)
+  BM-->>API: 結果（每門課標出在不在課表、會不會衝堂、算哪一類門檻）
+  API-->>H: 200 JSON
+  H-->>FM: 結果（同時存進離線快取）
+  FM-->>C: 結果
+  C-->>V: 結果（經過 JSON 轉換）
+  V->>V: 重畫結果清單
 ```
 
-1. View 把 DOM 事件翻成「動作名稱＋參數」：有 `data-act` 的按鈕、表單送出、輸入框、拖曳、鍵盤。
-2. main.js 把 View 的動作接到 `ActionRouter`，交給登記這個動作的 Controller。
-3. Controller 改 Model；Model 用 `notify()` 通知訂閱者。
-4. `AppController` 訂閱了 Model，收到通知只記下「哪一類資料變了」。
-5. 每個動作處理完，`ActionRouter` 呼叫 `afterDispatch` → `AppController.flush()`，依變更一次畫完。
-6. View 依畫面資料產生 HTML，保留焦點與輸入游標。
+`findCourses` 是前端操作，因為它要把裝置上的課表與修課紀錄放進請求；真正的查詢是後端操作 `searchCourses`。如果 View 不需要裝置上的資料，就直接呼叫後端操作（例如管理頁全部都是後端操作）。
 
-## 畫面更新規則
+### 前端操作：加入課表
 
-由 `AppController` 統一決定：
+1. View 呼叫 `call('addToPlan', {id})`。
+2. 前端 Model（plan.js）呼叫後端操作 `lookupCourses`，帶著「課表扣掉這門課」與修課紀錄，請後端判斷這門課會不會衝堂。
+3. 前端 Model 把新的課表存在裝置上，回傳新課表與衝堂的課名。
+4. View 顯示「已加入 生理學，與 基本護理學與實作 衝堂」。
 
-| 這次動作的變更 | 做法 |
-| --- | --- |
-| 只有關鍵字 | 只重畫查課結果，不重建輸入框，不會打斷中文輸入法 |
-| 詳細資料分頁、結果載入段數 | 不重畫整頁；Controller 直接請 View 切換分頁或接上下一段卡片 |
-| 其他（條件、課表、收藏、登入、換頁） | 重畫整頁與導覽列；詳細資料彈窗開著時同步更新它的按鈕 |
-| 彩蛋進行中 | 暫停重畫，離開後一次補畫 |
+離線時第 2 步拿不到結果：課照樣加進課表，標成「還沒檢查」，連線後再檢查；View 顯示「已加入 生理學，連上網路後再檢查衝堂」。
 
-- 同一個動作改了好幾個 Model，只重畫一次。
-- 換頁時背景花紋轉 45 度；從導覽列換頁時新舊頁面左右滑動。
-- 操作後的強調動畫（課表方塊閃一下、愛心彈一下、數字跳一下）1.3 秒後清掉，清掉時不重畫（和重構前相同）。
-- `Controller.notice(訊息)` 先畫完再顯示訊息，訊息的配色跟著新頁面。
+## Controller 定義檔
 
-## 類別圖
+`controller/protocol/openapi.yaml` 是唯一的定義。檔案開頭寫了完整的呼叫慣例，重點如下：
 
-三層怎麼接在一起：
+- 64 個操作：後端 35 個（路徑 `/api/v1/…`），前端 29 個（路徑 `/app/v1/…` 只是名字，不會送出網路請求）。
+- `x-model`：由哪一個 Model 回答。
+- `x-safe: true`：這個 POST 只是查詢（因為要帶課表，所以不用 GET）。
+- `x-offline: true`：離線時可以回最近一次的結果，回應會加上 `"stale": true`。
+- 路徑裡的 `{參數}` 取自輸入的同名欄位；GET、DELETE 其餘欄位放網址參數，其他方法放 JSON 內容。
+- GET 以外的請求都要帶 `X-Dbg-Csrf: 1`（防跨站請求）；登入狀態放在 HttpOnly Cookie。
+- 錯誤一律是 `{"error": {"code", "message", "fields"}}`。前端 Model 丟出的錯誤也轉成同樣的格式。
 
-```mermaid
-classDiagram
-  direction LR
-  class AppView {
-    +onAction(handler)
-    +render(screen, options)
-    +renderResults(data)
-    +toast(message)
-  }
-  class ActionRouter {
-    +registerAll(actions)
-    +dispatch(name, params)
-    +afterDispatch(fn)
-  }
-  class Controller {
-    +actions()
-    +notice(message)
-  }
-  class AppController {
-    +registerPages(pages, results)
-    +flush()
-  }
-  class Observable {
-    +subscribe(fn)
-    +notify(change)
-  }
-  AppView ..> ActionRouter : 動作（main.js 接線）
-  ActionRouter ..> Controller : 交給負責的 Controller
-  ActionRouter ..> AppController : 處理完 flush()
-  Controller --> Observable : 改 Model
-  AppController ..> Observable : 訂閱變更
-  AppController --> AppView : 重畫
-  Controller --> AppView : 選單、彈窗、訊息
-```
+改了定義檔之後執行 `npm run protocol`，重新產生 `controller/protocol/operations.js`（前端用的操作表）。
 
-Model：
+前端 Controller 對前端操作也做一次 JSON 轉換，所以 View 拿到的結果和走 HTTPS 時完全一樣：日期變字串、沒有 `undefined`、不會和 Model 共用物件。管理頁的 Controller 沒有前端 Model（`frontend: null`），呼叫前端操作會得到 `not_found`。
 
-```mermaid
-classDiagram
-  direction LR
-  class Observable {
-    +subscribe(fn)
-    +notify(change)
-  }
-  class CourseCatalog {
-    +get(id)
-    +otherSections(course)
-    +sectionStartingAt(course, day, period)
-  }
-  Observable <|-- SearchCriteria
-  Observable <|-- PlanBook
-  Observable <|-- Favorites
-  Observable <|-- Session
-  Observable <|-- UiState
-  Observable <|-- PatternDirection
-  Observable <|-- GameModel
-  GameModel <|-- LensGame
-  GameModel <|-- CatchGame
-  GameModel <|-- BeatGame
-  GameModel <|-- RoamGame
-  GameModel <|-- MemoryGame
-  GameModel <|-- StackGame
-  GameModel <|-- BreakoutGame
-  PlanBook --> CourseCatalog
-  Favorites --> CourseCatalog
-  GraduationAudit --> Session
-  UserDataStore ..> PlanBook : 存檔
-  UserDataStore ..> Favorites : 存檔
-  UserDataStore ..> Session : 存檔
-```
+## 規則怎麼檢查
 
-Controller 與 View：
-
-```mermaid
-classDiagram
-  direction LR
-  Controller <|-- QueryController
-  Controller <|-- PlanController
-  Controller <|-- FavoritesController
-  Controller <|-- AuthController
-  Controller <|-- AccountController
-  Controller <|-- NavigationController
-  Controller <|-- IClassController
-  Controller <|-- PortfolioController
-  Controller <|-- EggController
-  AppView *-- NavBar
-  AppView *-- Popover
-  AppView *-- SheetHost
-  AppView *-- Toast
-  AppView *-- Background
-  AppView *-- PageTransition
-  AppView *-- BoardDrag
-  AppView *-- EggView
-```
-
-AppController 不繼承 Controller：它不處理使用者的操作（只有系統切換深淺色的 `app.refresh`），負責的是重畫。
-
-## 資料夾地圖
-
-```
-src/
-  index.html              外殼（開發時直接開 src/；建置時改寫成 dist/index.html）
-  css/app.css             全部樣式（重構沒有改）
-  data/courses.json       1,274 門課（重構沒有改）
-  sw.js                   Service Worker 範本（建置時填入版本與快取清單）
-  manifest.json、icons/   PWA
-  js/
-    main.js               組裝
-    core/                 Observable、ActionRouter
-    infra/                storage（localStorage／記憶體）、courseSource（讀課程資料）、serviceWorker
-    model/
-      Course.js           一門課：解析時段、教師、教室
-      CourseCatalog.js    全校課程：查詢、同科目其他班、拖曳換班的目標格子
-      schedule.js         星期、節次、上課時間
-      codes.js            學期、系所、學制、年級、課別的代碼與選項
-      SearchCriteria.js   查課條件：多選、時段、空堂、關鍵字、排序
-      courseSearch.js     依條件篩選與排序；某一節可修的課
-      PlanBook.js         預選方案：加入、換班、衝堂、學分、複製、刪除
-      Favorites.js        我的最愛：待移除、復原、永久移除
-      Session.js          登入、訪客、聯絡信箱、密碼規則
-      GraduationAudit.js  畢業門檻與每門課的貢獻
-      UiState.js          目前頁面、iClass 課程、手機課表的星期、詳細資料分頁、載入段數、強調動畫
-      IClassFeed.js       iClass 摘要（示範資料）
-      PortfolioDirectory.js  e-profolio 項目（示範資料）
-      PatternDirection.js 背景花紋方向
-      EggScores.js        彩蛋最高分
-      UserDataStore.js    存檔（沿用重構前的鍵與格式）
-      demo/               示範學生、iClass、e-profolio 資料
-      games/              7 款彩蛋遊戲的規則（GameModel 與子類別）
-    view/
-      AppView.js          View 的入口：畫頁面、浮層；事件 → 動作
-      pages/              7 個頁面模板：輸入畫面資料，輸出 HTML
-      components/         導覽列、課程卡片、共用元件
-      overlays/           下拉選單、底部彈窗、訊息
-      sheets/             詳細資料、空堂找課、永久刪除確認、時段選擇器
-      effects/            背景花紋、換頁轉場、週課表拖曳
-      egg/                彩蛋畫布與各遊戲的畫法
-      format.js、icons.js、html.js   文字格式、圖示、跳脫
-    controller/           10 個 Controller 與畫面資料組裝（viewData.js）
-tools/check-architecture.js   分層規則檢查
-tests/unit/                   Node 單元測試
-tests/e2e/                    與重構前逐步比對、截圖比對、離線測試
-build.py                      建置 → dist/
-```
-
-## 使用案例與 Controller
-
-| 使用案例（需求規格） | Controller | 主要的 Model |
+| 檢查 | 指令 | 內容 |
 | --- | --- | --- |
-| UC-01 登入與管理個人帳號 | AuthController、AccountController | Session |
-| UC-05 查詢課程 | QueryController | SearchCriteria、courseSearch、CourseCatalog |
-| UC-06 看大綱與畢業門檻貢獻 | QueryController（詳細資料） | CourseCatalog、GraduationAudit |
-| UC-07 收藏課程 | FavoritesController | Favorites |
-| UC-08 預選課模擬 | PlanController | PlanBook、CourseCatalog |
-| UC-09 行動版跨系統切換 | NavigationController、IClassController、PortfolioController | UiState、IClassFeed、PortfolioDirectory |
-| 彩蛋遊戲（設計語言） | EggController | games/、EggScores |
-| 畫面更新、深淺色切換 | AppController | 全部 |
+| 分層 | `npm run check` | 見下方 |
+| 定義檔與後端一致 | `go test ./controller/...` | 每個後端操作都有路由，路由也不能多；每個回應的狀態碼與格式都要符合定義檔，不能多出沒定義的欄位；每個後端操作至少有一個成功的回應被檢查過；`operations.js` 要和定義檔同步 |
+| 定義檔與前端一致 | `npm test` | 前端 Model 的每個操作都要有實作，也不能多；每個前端操作的輸出（含錯誤）都要符合定義檔 |
 
-UC-02～UC-04（管理者）不在原型範圍內。
+`tools/check-architecture.js`（`npm run check`）檢查：
 
-## 動作一覽
+- import 方向：View 只能 import View；Controller 前端只能 import 自己；前端 Model 只能 import 自己與 Controller 的錯誤格式；只有 `main.js`、`console-main.js` 這兩個組裝檔可以同時認識三者，而且管理頁不能 import 前端 Model。
+- 瀏覽器 API：只有 `https.js` 能連網，只有前端 Model 能用 localStorage 與 IndexedDB，只有離線快取與 Service Worker 能用 Cache Storage；Model 與 Controller 不能碰畫面。
+- 操作名稱：View 與前端 Model 呼叫的每個操作都要在定義檔裡；管理頁與前端 Model 只能呼叫後端操作。
+- Go 的 import 方向：後端 Model 不能依賴 Controller 或 View；定義檔不依賴任何一邊；`httpapi` 只能透過 `service` 使用後端 Model，不能直接碰資料庫，所以權限檢查不會被繞過。
+- 不能用外部套件與動態 `import()`（建置只追蹤靜態 import）。
 
-View 送出的 49 個動作。按鈕上的 `data-act` 就是動作名稱，其他 `data-*` 屬性是參數。
-
-| 動作 | 參數 | 說明 |
-| --- | --- | --- |
-| `nav.go` | `v`、`source` | 換頁；從導覽列點時 `source` 為 `bar`（滑動轉場、再點一次捲回頂端） |
-| `app.refresh` | | 系統切換深淺色，整頁重畫 |
-| `query.select` | `k` | 開啟條件的下拉選單 |
-| `query.choose` | `key`、`value`、`toggle` | 選了選單的選項；多選條件點勾選框時 `toggle` 為 true，選單不關 |
-| `query.picker` | | 開啟時段選擇器 |
-| `query.applyTime` | `slots`、`mode` | 套用時段（不限／我的空堂／指定時段） |
-| `query.keyword` | `value` | 關鍵字（輸入停 150 毫秒或選字完成後送出） |
-| `query.more` | | 捲到結果底部，再載入 10 門 |
-| `query.focusSlot` | `d`、`p` | 迷你課表點空堂：只看那一節 |
-| `query.clearSlot` | | 取消只看那一節 |
-| `course.open` | `id` | 開啟課程詳細資料 |
-| `course.tab` | `id`、`tab` | 切換詳細資料分頁（`abs`、`note`、`info`） |
-| `course.search` | `kw` | 在詳細資料點班級、教師或教室：用它搜尋 |
-| `fav.toggle` | `id` | 收藏或取消收藏 |
-| `fav.pend` | `id` | 標為待移除 |
-| `fav.undo` | `id` | 復原待移除 |
-| `fav.confirmPurge` | | 永久刪除前的確認彈窗 |
-| `fav.purge` | | 永久刪除待移除的收藏 |
-| `fav.addAll` | | 收藏全部加入目前方案 |
-| `fav.copy` | | 複製收藏的課號 |
-| `plan.add` | `id` | 加入課表（同科目的其他班會被換掉） |
-| `plan.remove` | `id` | 移出課表 |
-| `plan.clear` | | 清空目前方案 |
-| `plan.select` | `v` | 切換方案 |
-| `plan.duplicate` | | 複製成新方案 |
-| `plan.delete` | | 刪除目前方案 |
-| `plan.move` | `id` | 開啟換班選單 |
-| `plan.swap` | `from`、`to` | 換到同科目其他班 |
-| `plan.drop` | `id`、`d`、`p` | 週課表拖曳放下 |
-| `plan.day` | `v` | 手機版課表切換星期 |
-| `plan.emptySlot` | `d`、`p` | 點空堂：列出那一節可修的課 |
-| `plan.copy` | | 複製課號 |
-| `iclass.open` | `id` | 進入 iClass 某門課 |
-| `iclass.all` | | 回到全部課程 |
-| `portfolio.open` | `t`、`go` | e-profolio 項目；有 `go` 就跳到該頁，否則提示正式版會開啟的系統 |
-| `auth.showLogin` | | 前往登入頁 |
-| `auth.login` | `id`、`password` | 登入 |
-| `auth.guest` | | 以訪客身分查課 |
-| `auth.logout` | | 登出 |
-| `account.email` | `value` | 儲存聯絡信箱 |
-| `account.password` | `current`、`next`、`confirm` | 修改密碼（原型不會真的改） |
-| `egg.toggle` | | 點頁首大圖示：進入或離開彩蛋 |
-| `egg.exit` | | Esc、返回手勢 |
-| `egg.frame` | `dt`、`drag` | 每一幀：經過秒數、這一幀的滑動距離 |
-| `egg.tap` | `x`、`y` | 單點 |
-| `egg.hold` | `on` | 原地長按開始或結束 |
-| `egg.pause` | | 暫停鍵 |
-| `egg.resume` | | 暫停時點畫面繼續 |
-| `egg.restart` | | 結束後點畫面重新開始 |
-
-## 存檔
-
-沿用重構前的 localStorage 鍵與格式，舊版存下的收藏與課表照樣讀得到。
-
-| 鍵 | 內容 | 負責的 Model |
-| --- | --- | --- |
-| `dabiaoge-proto-v4` | `{ user: 's' 或 null, favs, plans, plan, email }`（`email` 是新增的欄位） | UserDataStore |
-| `bgstep` | 背景花紋方向（0–7） | PatternDirection |
-| `egg-best` | 各頁彩蛋最高分 | EggScores |
+GitHub Actions 的「測試」流程在每次推送到 main 與每個 PR 都會跑上面全部的檢查與端對端測試。
 
 ## 怎麼新增功能
 
-- **新的查課條件**：選項加在 `model/codes.js`，規則加在 `SearchCriteria` 與 `courseSearch`，先寫單元測試；`QueryController.pageData()` 帶出去，`view/pages/QueryPage.js` 畫出來。
-- **新的按鈕**：View 在按鈕加 `data-act="功能.動詞"` 與參數；在負責的 Controller 的 `actions()` 登記同名的動作。`npm run check` 會確認兩邊對得上。
-- **新的頁面**：`view/pages/` 加模板（輸入畫面資料、輸出 HTML），登記在 `AppView.js` 的 `TEMPLATES`；新增或沿用 Controller 提供 `pageData()`，在 main.js 的 `registerPages` 登記；`UiState` 的頁面順序決定導覽列與轉場方向。
-- **要存檔的資料**：Model 透過注入的 `KeyValueStore` 讀寫，不要直接用 localStorage。
+1. 在 `openapi.yaml` 加操作，決定 `x-model`：用到共用資料或規則的放後端，只用裝置上的資料的放前端。
+2. `npm run protocol`。
+3. 後端操作：在 `model/backend/service` 加方法（權限在這裡檢查），在 `controller/backend/httpapi/routes.go` 加路由，並在 `httpapi_test.go` 至少測一次成功的回應。前端操作：在 `model/frontend` 加實作，並在 `model/frontend/tests` 測試。
+4. View 用 `call('新操作', 輸入)` 取得結果、重畫。
+5. `npm run check`、`npm test`、`go test ./...`，畫面有變動時再跑 `npm run e2e`。
 
-## 重構時修正的問題
+## 和第二版的差別
 
-逐步比對（`tests/e2e/parity.py`）把這些列為預期中的差異：
+第一版是單檔的網頁原型。2026-12-17 的第二版把它重構成純前端的 MVC：Model、View、Controller 都是瀏覽器裡的 JavaScript 類別，課程資料是靜態 JSON（commit `982c09d`）。第三版改成上面的定義後：
 
-1. 刪除方案後再「複製成新方案」，新方案用「方案數＋1」的字母命名，會蓋掉還在的方案（例如刪掉方案 B 後新增，蓋掉方案 C）。現在用第一個沒用過的字母。
-2. 關鍵字比對課號時沒有統一大小寫（課名、教室都有）。現在一律不分大小寫；目前資料的課號都是數字，畫面上看不出差別。
-3. 永久刪除收藏的確認彈窗，「取消」按鈕沒有作用。現在會關閉彈窗。
-4. 聯絡信箱儲存後重新整理就回到預設值。現在會存檔。
-5. 時段選擇器打開時，焦點落在關閉鈕（設定焦點時其他按鈕還沒畫出來）。現在落在目前選的條件。
-6. 背景花紋方向的存檔若是無效值，花紋方向會一直是 NaN。現在視為重新開始。
-7. 系統設定「減少動態」時，從導覽列換頁不會捲回頂端。現在會。
-8. `<html>` 沒有 `lang`，瀏覽器不知道是繁體中文，部分字形會用到其他語系的寫法。現在是 `lang="zh-Hant"`。
-9. 收藏「全部加入課表」在沒有新加入時也重畫整頁，鍵盤焦點掉到頁面最上方。現在只顯示訊息。
-10. 最愛頁彩蛋（愛心節拍）點錯時扣兩條命：點錯扣一次，圈又被當成逾時再扣一次。現在扣一條。
-11. Service Worker 會把錯誤頁面（例如 404）存成離線頁面。現在只存成功的回應。
-
-保留的行為：有關鍵字時，查課不看系所、學制、年級條件（搜尋全校），和重構前相同。
+- 課程資料、查課、衝堂與門檻的規則搬到後端 Model（Go），課程資料改由管理頁維護。
+- View 換成排版 C「今天首頁」，並新增公告河道與管理頁。
+- 舊版的類別、彩蛋遊戲與逐步比對測試（`tests/e2e/parity.py` 等）已移除，改用 `tests/e2e/app.test.js`。
+- 舊版存在瀏覽器裡的課表與收藏不會搬過來，第一次打開會是示範資料。
