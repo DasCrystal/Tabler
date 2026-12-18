@@ -9,18 +9,21 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = resolve(fileURLToPath(import.meta.url), '../../../..');
+export const ROOT = resolve(fileURLToPath(import.meta.url), '../../..');
 
 export function hasGo() {
   return spawnSync('go', ['version'], { stdio: 'ignore' }).status === 0;
 }
 
-/** @returns {Promise<{url: string, stop: () => void}>} */
-export async function startBackend() {
+/**
+ * @param {{web?: string}} [options] web：前端檔案目錄（端對端測試用建置好的 dist）
+ * @returns {Promise<{url: string, stop: () => void}>}
+ */
+export async function startBackend({ web } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dbg-backend-'));
   const bin = join(dir, 'devserver');
   execFileSync('go', ['build', '-o', bin, './controller/backend/cmd/devserver'], { cwd: ROOT, stdio: 'inherit' });
-  const proc = spawn(bin, ['-addr', '127.0.0.1:0', '-quiet', '-web', dir], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
+  const proc = spawn(bin, ['-addr', '127.0.0.1:0', '-quiet', '-web', web || dir], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] });
   const url = await new Promise((ok, fail) => {
     let log = '';
     const timer = setTimeout(() => fail(new Error('開發伺服器沒有啟動：' + log)), 60000);

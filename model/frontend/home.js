@@ -43,6 +43,9 @@ export function homeOperations(ctx, device) {
       const periods = meta?.periods || [];
       const segs = (ev?.courses || []).flatMap(c => (c.segments || []).filter(s => s.day === day).map(s => ({ c, s })))
         .sort((x, y) => x.s.from - y.s.from || x.s.to - y.s.to);
+      // 衝堂只由後端 Model 判斷：這裡只看那門課的時段有沒有落在後端算出的衝堂時段裡
+      const conflict = new Set(ev?.conflictSlots || []);
+      const clashes = s => Array.from({ length: s.to - s.from + 1 }, (_, k) => `${s.day}-${s.from + k}`).some(k => conflict.has(k));
       const minutes = now.getHours() * 60 + now.getMinutes();
       const endOf = n => {
         const end = periods[n - 1]?.end || '23:59';
@@ -58,7 +61,7 @@ export function homeOperations(ctx, device) {
         start: periods[x.s.from - 1]?.start || '',
         room: x.s.room || '',
         teacher: (x.c.teachers || [])[0] || '',
-        clash: segs.some((o, j) => j !== i && o.s.from <= x.s.to && x.s.from <= o.s.to),
+        clash: clashes(x.s),
         next: i === nextIndex,
       }));
 

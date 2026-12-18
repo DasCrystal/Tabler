@@ -7,7 +7,7 @@ import { DEMO_PLAN } from '../demo.js';
 import { createFrontendModel } from '../index.js';
 import { createStore } from '../store.js';
 import { createVault } from '../vault.js';
-import { hasGo, startBackend, validate } from './backend.js';
+import { hasGo, startBackend, validate } from '../../../tests/support/backend.js';
 
 // 前端 Model ＋ Controller ＋ 真的後端 Model（開發伺服器）。
 // 每個前端操作的輸出（包含錯誤）都記下來，最後用定義檔檢查格式。
@@ -74,6 +74,20 @@ test('首頁：今天的課、預選、待辦、補課、收藏、門檻與公�
   assert.deepEqual(home.grad.rows.map(r => r.category), ['專業必修', '專業選修', '通識', '自由選修']);
   assert.ok(home.feed.unread > 0 && home.feed.top.length > 0 && home.feed.top.length <= 3);
   assert.equal(home.term.term, '1151');
+});
+
+test('首頁今天的課：衝堂標示照後端算出的衝堂時段', { skip }, async () => {
+  // 示範課表在週四有衝堂
+  const { call } = device({ now: () => new Date(2026, 8, 17, 8, 0) });
+  const home = await call('getHome');
+  assert.equal(home.today.day, 4);
+  const slots = new Set(home.plan.conflictSlots);
+  const clashing = home.today.classes.filter(c => c.clash);
+  assert.ok(clashing.length >= 2, '週四應該有兩門以上的課標成衝堂');
+  for (const c of home.today.classes) {
+    const hit = Array.from({ length: c.to - c.from + 1 }, (_, k) => `4-${c.from + k}`).some(k => slots.has(k));
+    assert.equal(c.clash, hit, `${c.name} 的衝堂標示要和後端一致`);
+  }
 });
 
 test('週末時首頁顯示下週一的課', { skip }, async () => {
