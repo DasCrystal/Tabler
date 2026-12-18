@@ -1,0 +1,86 @@
+# 部署到 Cloudflare Workers（前端靜態檔＋後端 WebAssembly＋D1）。只能手動執行。
+#
+# 事先在 GitHub 的 Settings → Secrets and variables → Actions 加上：
+#   CLOUDFLARE_API_TOKEN    Cloudflare API 權杖（Workers Scripts 編輯、D1 編輯）
+#   CLOUDFLARE_ACCOUNT_ID   Cloudflare 帳號 ID
+#   TABLER_SETUP_TOKEN      （選填）第一次建立 yggdrasil 用的設定權杖；有設定才會更新 Worker 的 SETUP_TOKEN
+#
+# Worker 名稱是 tabler（wrangler.jsonc），部署會蓋掉同名的 Worker。
+name: 部署到 Cloudflare
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 輸入 deploy 確認部署（會更新同名的 Worker）
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      HAS_SETUP_TOKEN: ${{ secrets.TABLER_SETUP_TOKEN != '' }}
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER: npx --yes wrangler@4
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: 檢查設定
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "請先在 GitHub secrets 加上 CLOUDFLARE_API_TOKEN 與 CLOUDFLARE_ACCOUNT_ID"; exit 1
+          fi
+
+      - name: 測試
+        run: |
+          go test ./...
+          node tools/check-architecture.js
+          npm test
+
+      - name: 建置前端與 Worker
+        run: |
+          python3 view/web/build.py
+          sh tools/build-worker.sh
+
+      - name: 找出或建立 D1 資料庫 tabler
+        run: |
+          find_id() { $WRANGLER d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(x=>x.name==="tabler");process.stdout.write(db?(db.uuid||db.id||""):"")})'; }
+          id="$(find_id)"
+          if [ -z "$id" ]; then
+            $WRANGLER d1 create tabler
+            id="$(find_id)"
+          fi
+          if [ -z "$id" ]; then echo "找不到 D1 資料庫 tabler"; exit 1; fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
+
+      - name: 資料庫結構
+        run: $WRANGLER d1 migrations apply tabler --remote
+
+      - name: 初始課程資料（資料庫已經有課程就不動）
+        run: $WRANGLER d1 execute tabler --remote --file build/seed.sql
+
+      - name: 更新設定權杖
+        if: env.HAS_SETUP_TOKEN == 'true'
+        env:
+          TABLER_SETUP_TOKEN: ${{ secrets.TABLER_SETUP_TOKEN }}
+        run: printf '%s' "$TABLER_SETUP_TOKEN" | $WRANGLER secret put SETUP_TOKEN
+
+      - name: 部署
+        run: $WRANGLER deploy
