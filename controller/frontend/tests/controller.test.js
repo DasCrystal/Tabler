@@ -76,6 +76,13 @@ test('前端 Model 少實作或多實作操作，都在啟動時就發現', () =
   );
 });
 
+test('只用後端操作的頁面（管理頁）不必建立前端 Model', async () => {
+  const c = createController({ operations, backend: async op => ({ op }), frontend: null });
+  assert.deepEqual(await c.call('login', { username: 'root', password: 'x' }), { op: 'login' });
+  await assert.rejects(c.call('getProfile'), e => e instanceof ControllerError && e.code === 'not_found');
+  assert.throws(() => createController({ operations, backend: async () => null, frontend: undefined }));
+});
+
 test('呼叫慣例：路徑參數、網址參數、JSON 內容與 CSRF 標頭', () => {
   let r = buildRequest(operations.getCourse, { term: '1151', id: 'A B/1' });
   assert.equal(r.url, '/api/v1/terms/1151/courses/A%20B%2F1');
