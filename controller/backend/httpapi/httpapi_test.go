@@ -62,7 +62,7 @@ func newEnv(t *testing.T) *env {
 	if err := svc.SeedTerm(ctx, fixture.Term, recs, true); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.New(svc, httpapi.Options{Insecure: true}))
+	srv := httptest.NewServer(validating(t, httpapi.New(svc, httpapi.Options{Insecure: true})))
 	t.Cleanup(srv.Close)
 	return &env{t: t, srv: srv, svc: svc, clock: clk}
 }
@@ -414,6 +414,35 @@ func TestAccountsAndFeed(t *testing.T) {
 	}
 	poster.expect(201, "POST", "/api/v1/console/announcements", map[string]any{"title": "期中考週圖書館延長開放", "body": "考試週延長到 23 點。", "category": "生活", "publish": true}, &second)
 
+	// 修改自己的公告：帶讀到的版本；舊版本回 409
+	var edited struct {
+		ID    int64  `json:"id"`
+		Rev   int    `json:"rev"`
+		Title string `json:"title"`
+	}
+	secondPath := fmt.Sprintf("/api/v1/console/announcements/%d", second.ID)
+	poster.expect(200, "PUT", secondPath, map[string]any{"rev": second.Rev, "title": "期中考週圖書館延長開放到 23 點", "body": "考試週延長到 23 點。", "category": "生活"}, &edited)
+	if edited.Rev != second.Rev+1 || edited.Title != "期中考週圖書館延長開放到 23 點" {
+		t.Fatalf("修改後的公告：%+v", edited)
+	}
+	poster.expect(409, "PUT", secondPath, map[string]any{"rev": second.Rev, "title": "又改", "body": "x", "category": "生活"}, nil)
+	second.Rev = edited.Rev
+
+	// 草稿可以刪；刪掉後就找不到
+	var scrap struct {
+		ID     int64  `json:"id"`
+		Rev    int    `json:"rev"`
+		Status string `json:"status"`
+	}
+	poster.expect(201, "POST", "/api/v1/console/announcements", map[string]any{"title": "寫錯的草稿", "body": "x", "category": "活動"}, &scrap)
+	if scrap.Status != "draft" {
+		t.Fatalf("沒有 publish 應為草稿：%s", scrap.Status)
+	}
+	scrapPath := fmt.Sprintf("/api/v1/console/announcements/%d", scrap.ID)
+	poster.expect(409, "DELETE", fmt.Sprintf("%s?rev=%d", scrapPath, scrap.Rev+1), nil, nil)
+	poster.expect(204, "DELETE", fmt.Sprintf("%s?rev=%d", scrapPath, scrap.Rev), nil, nil)
+	poster.expect(404, "DELETE", fmt.Sprintf("%s?rev=%d", scrapPath, scrap.Rev), nil, nil)
+
 	// 另一個 poster 改不到別人的公告
 	nurse := e.client()
 	nurse.expect(200, "POST", "/api/v1/auth/login", map[string]any{"username": "nursing", "password": other.TempPassword}, nil)
@@ -489,6 +518,17 @@ func TestAccountsAndFeed(t *testing.T) {
 	}
 	poster.expect(403, "GET", "/api/v1/console/audit-log", nil, nil)
 	poster.expect(403, "GET", "/api/v1/console/accounts", nil, nil)
+	var accounts struct {
+		Items []struct {
+			Username     string `json:"username"`
+			Role         string `json:"role"`
+			PasswordHash string `json:"passwordHash"`
+		} `json:"items"`
+	}
+	r = admin.expect(200, "GET", "/api/v1/console/accounts", nil, &accounts)
+	if len(accounts.Items) != 3 || strings.Contains(string(r.body), "pbkdf2") {
+		t.Fatalf("帳號清單：%s", r.body)
+	}
 
 	// 停用帳號：要寫原因，停用後那個帳號立刻登出
 	acc := fmt.Sprintf("/api/v1/console/accounts/%d", other.Account.ID)
@@ -679,7 +719,7 @@ func TestSecureCookie(t *testing.T) {
 	}
 	defer db.Close()
 	svc := service.New(store.New(db), service.Config{SetupToken: setupToken})
-	api := httpapi.New(svc, httpapi.Options{})
+	api := validating(t, httpapi.New(svc, httpapi.Options{}))
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "https://tabler.example"+path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
