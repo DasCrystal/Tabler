@@ -74,7 +74,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.serve(rec, r)
 	}
 	if a.opt.Logger != nil {
-		a.opt.Logger.Printf("%s %s %d %dms", r.Method, r.URL.Path, rec.status, time.Since(start).Milliseconds())
+		a.opt.Logger.Printf("%s %q %d %dms", r.Method, r.URL.Path, rec.status, time.Since(start).Milliseconds())
 	}
 }
 
