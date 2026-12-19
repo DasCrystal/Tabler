@@ -18,9 +18,7 @@ const records = [];
 let online = true;
 
 /** 一台裝置：自己的儲存空間、Controller 與前端 Model */
-function device({ now = () => new Date(2026, 8, 16, 10, 0) } = {}) {
-  const store = createStore({ backing: null });
-  const cache = new Map();
+function device({ now = () => new Date(2026, 8, 16, 10, 0), store = createStore({ backing: null }), cache = new Map() } = {}) {
   const https = createHttpsGateway({
     operations,
     base: backend.url,
@@ -42,7 +40,7 @@ function device({ now = () => new Date(2026, 8, 16, 10, 0) } = {}) {
       throw e;
     }
   };
-  return { call, store };
+  return { call, store, cache };
 }
 
 function memoryKeys() {
@@ -76,7 +74,7 @@ test('首頁：今天的課、預選、待辦、補課、收藏、門檻與公�
   assert.equal(home.term.term, '1151');
 });
 
-test('首頁今天的課：衝堂標示照後端算出的衝堂時段', { skip }, async () => {
+test('首頁今天的課：衝堂標示照課表檢查算出的衝堂時段', { skip }, async () => {
   // 示範課表在週四有衝堂
   const { call } = device({ now: () => new Date(2026, 8, 17, 8, 0) });
   const home = await call('getHome');
@@ -86,7 +84,7 @@ test('首頁今天的課：衝堂標示照後端算出的衝堂時段', { skip }
   assert.ok(clashing.length >= 2, '週四應該有兩門以上的課標成衝堂');
   for (const c of home.today.classes) {
     const hit = Array.from({ length: c.to - c.from + 1 }, (_, k) => `4-${c.from + k}`).some(k => slots.has(k));
-    assert.equal(c.clash, hit, `${c.name} 的衝堂標示要和後端一致`);
+    assert.equal(c.clash, hit, `${c.name} 的衝堂標示要和課表檢查一致`);
   }
 });
 
@@ -111,7 +109,7 @@ test('查課與詳細資料帶著裝置上的課表：標出已在課表、衝�
   await assert.rejects(call('getCourseForMe', { id: '../meta' }), e => e.code === 'invalid');
 });
 
-test('預選課表：加入、換班、移出、復原，衝堂由後端計算', { skip }, async () => {
+test('預選課表：加入、換班、移出、復原，衝堂在裝置上計算', { skip }, async () => {
   const { call } = device();
   const plan = await call('getPlan');
   assert.deepEqual(plan.ids, [...DEMO_PLAN]);
@@ -162,7 +160,7 @@ test('收藏與畢業門檻', { skip }, async () => {
   for (const s of req.suggestions) assert.deepEqual([s.inPlan, s.conflictsWith.length, s.contribution.status], [false, 0, 'counts']);
 });
 
-test('公告河道：已讀、追蹤、靜音只在裝置上，排序由後端計算', { skip }, async () => {
+test('公告河道：已讀、追蹤、靜音只在裝置上，排序也在裝置上', { skip }, async () => {
   const { call, store } = device();
   const feed = await call('getMyFeed', {});
   assert.ok(feed.items.length >= 5);
@@ -234,26 +232,39 @@ test('學校帳密加密存在裝置，操作的輸出從不含密碼', { skip }
   await call('resetLocalData');
 });
 
-test('離線：用上次的結果，新加的課等連線才檢查衝堂', { skip }, async () => {
-  const { call } = device();
-  await call('getHome');
-  const slot = await call('getMyCandidates', { slot: '2-8' });
+test('離線：用上次下載的課程資料照樣查課與檢查衝堂；從沒下載過的裝置，新加的課等連線才檢查', { skip }, async () => {
+  const first = device();
+  await first.call('getHome');
+  const slot = await first.call('getMyCandidates', { slot: '2-8' });
   const pick = slot.items[0].course;
   online = false;
   try {
-    const home = await call('getHome');
+    // 重新打開 App：記憶體裡什麼都沒有，只剩裝置上存的資料與 Controller 的離線快取
+    const again = device({ store: first.store, cache: first.cache });
+    const home = await again.call('getHome');
     assert.equal(home.offline, true);
-    assert.equal(home.plan.count, 5);
-    const added = await call('addToPlan', { id: pick.id });
-    assert.deepEqual([added.offline, added.course.name], [true, pick.name]);
-    const plan = await call('getPlan');
-    assert.deepEqual([plan.stale, plan.unchecked, plan.count], [true, [pick.id], 6]);
-    await assert.rejects(call('findCourses', { criteria: { q: '沒查過的字' } }), e => e.code === 'offline');
+    assert.deepEqual([home.plan.count, home.plan.conflictSlots.length], [5, 4]);
+    const found = await again.call('findCourses', { criteria: { q: '解剖' } });
+    assert.deepEqual([found.total, found.stale], [19, true]);
+    assert.equal((await again.call('findCourses', { criteria: { q: '沒查過的字' } })).total, 0);
+    const added = await again.call('addToPlan', { id: pick.id });
+    assert.deepEqual([added.offline, added.course.name, added.conflictsWith], [true, pick.name, []]);
+    const plan = await again.call('getPlan');
+    assert.deepEqual([plan.stale, plan.unchecked, plan.count], [true, [], 6]);
+
+    // 從沒連上網路的裝置：沒有課程資料，查課說明原因；加課照樣可以，等有資料再檢查
+    const fresh = device();
+    await assert.rejects(fresh.call('findCourses', { criteria: { q: '解剖' } }), e => e.code === 'unavailable' && e.message.includes('離線'));
+    const blind = await fresh.call('addToPlan', { id: pick.id });
+    assert.deepEqual([blind.offline, blind.course], [true, undefined]);
+    const freshPlan = await fresh.call('getPlan');
+    assert.deepEqual([freshPlan.stale, freshPlan.unchecked.length, freshPlan.count, freshPlan.courses], [true, 6, 6, []]);
+    online = true;
+    const checked = await fresh.call('getPlan');
+    assert.deepEqual([checked.stale, checked.unchecked, checked.count], [undefined, [], 6]);
   } finally {
     online = true;
   }
-  const plan = await call('getPlan');
-  assert.deepEqual([plan.stale, plan.unchecked, plan.count], [undefined, [], 6]);
 });
 
 test('所有前端操作的輸出都符合 Controller 定義檔', { skip }, () => {

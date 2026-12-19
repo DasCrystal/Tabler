@@ -1,47 +1,38 @@
 import { fail } from '../../controller/frontend/errors.js';
 import { courseId } from './context.js';
+import { parseSlotKey } from './rules/catalog.js';
+import { MAX_PLAN_SIZE, clashes, resolve, slotCandidates, swapCandidates } from './rules/planner.js';
 
 /**
- * 預選課表：課表存在裝置上，衝堂、學分與門檻請後端 Model 計算（帶著課表，算完就丟）。
- * 離線時一樣可以加課、換班、移出，新加的課標成「還沒檢查」，連上網路後再檢查。
+ * 預選課表：課表存在裝置上，衝堂、學分與門檻也在裝置上算（用後端給的課程資料）。
+ * 離線時用上次下載的課程資料；這台裝置從沒下載過時一樣可以加課、換班、移出，
+ * 新加的課標成「還沒檢查」，有課程資料後再檢查。
  *
  * @param {ReturnType<import('./context.js').createContext>} ctx
  */
 export function planOperations(ctx) {
-  const maxSize = async () => {
-    try {
-      return (await ctx.meta()).maxPlanSize || 60;
-    } catch {
-      return 60;
-    }
-  };
-
-  /** 查一門課對「課表扣掉 except」的狀態；離線時回傳 null */
+  /** 查一門課對課表（base）的衝堂；沒有課程資料時回傳 null。offline 表示用的是離線時手上的舊資料 */
   const check = async (term, id, base) => {
-    let look;
-    try {
-      look = await ctx.call('lookupCourses', { term, ids: [id], plan: base, student: ctx.student() });
-    } catch (e) {
-      if (ctx.isOffline(e)) return null;
-      throw e;
-    }
-    if (look.missing.includes(id)) throw fail('invalid', '找不到這門課，可能已經不在這學期的資料裡', { id: '找不到這門課' });
-    const item = look.items[0];
-    ctx.remember([item.course]);
-    return look.stale ? null : item;
+    const state = {};
+    const cat = await ctx.catalog(term, state);
+    if (!cat) return null;
+    const course = cat.get(id);
+    if (!course) throw fail('invalid', '找不到這門課，可能已經不在這學期的資料裡', { id: '找不到這門課' });
+    const { ids, names } = clashes(course, resolve(cat, base).courses);
+    return { course, conflictsWith: ids, conflictNames: names, offline: state.offline === true };
   };
 
   /** 換掉或加入一門課，回傳 PlanChange */
   const change = async (term, previous, next, id, base) => {
-    const item = await check(term, id, base);
+    const checked = await check(term, id, base);
     ctx.savePlan(term, next);
     const out = { ids: next, previous };
-    if (item) {
-      Object.assign(out, { course: item.course, conflictsWith: item.conflictsWith || [], conflictNames: item.conflictNames || [] });
+    if (checked) {
+      const { offline, ...rest } = checked;
+      Object.assign(out, rest);
+      if (offline) out.offline = true;
     } else {
       ctx.markUnchecked(term, id);
-      const known = ctx.course(id);
-      if (known) out.course = known;
       out.offline = true;
     }
     return out;
@@ -58,8 +49,7 @@ export function planOperations(ctx) {
       const term = await ctx.term();
       const previous = ctx.planIds(term);
       if (previous.includes(id)) return { ids: previous, previous };
-      const max = await maxSize();
-      if (previous.length >= max) throw fail('invalid', `預選課表最多 ${max} 門課，先移出一些再加`);
+      if (previous.length >= MAX_PLAN_SIZE) throw fail('invalid', `預選課表最多 ${MAX_PLAN_SIZE} 門課，先移出一些再加`);
       return change(term, previous, [...previous, id], id, previous);
     },
 
@@ -86,21 +76,27 @@ export function planOperations(ctx) {
     async restorePlan({ ids }) {
       if (!Array.isArray(ids)) throw fail('invalid', '課表格式不正確', { ids: '要是課程代碼的清單' });
       ids.forEach(x => courseId(x, 'ids'));
-      const max = await maxSize();
-      if (ids.length > max) throw fail('invalid', `預選課表最多 ${max} 門課`);
+      if (ids.length > MAX_PLAN_SIZE) throw fail('invalid', `預選課表最多 ${MAX_PLAN_SIZE} 門課`);
       const term = await ctx.term();
       const previous = ctx.planIds(term);
       ctx.savePlan(term, [...new Set(ids)]);
       return { ids: [...new Set(ids)], previous };
     },
 
+    /** 空堂能修的課（slot），或同名課程的其他班（swap） */
     async getMyCandidates({ slot = '', swap = '' } = {}) {
-      if (!slot && !swap) throw fail('invalid', '要指定空堂（slot）或要換班的課（swap）');
+      if (!slot === !swap) throw fail('invalid', '要指定一個空堂（slot）或一門要換班的課（swap）');
+      if (slot && !parseSlotKey(slot)) throw fail('invalid', '時段要寫成「星期-節次」，例如 3-6', { slot: '時段格式不正確' });
       if (swap) courseId(swap, 'swap');
       const term = await ctx.term();
-      const res = await ctx.call('getCandidates', { term, plan: ctx.planIds(term), student: ctx.student(), slot, swap });
-      ctx.remember((res.items || []).map(x => x.course));
-      return { items: res.items || [] };
+      const cat = await ctx.requireCatalog(term);
+      const plan = resolve(cat, ctx.planIds(term)).courses;
+      const audit = ctx.audit();
+      const cap = await ctx.creditCap();
+      if (slot) return { items: slotCandidates(cat, plan, audit, slot, cap) };
+      const from = cat.get(swap);
+      if (!from) throw fail('not_found', '找不到要換班的課');
+      return { items: swapCandidates(cat, plan, audit, from, cap) };
     },
   };
 }

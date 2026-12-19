@@ -57,7 +57,7 @@ export function installCourses(app) {
         sub: c.englishName,
         act: favBtn(c, d.favorite, 'ib') + addBtn(c, d.inPlan),
         body: `<div class="r2"><div class="kv"><span><span>時間</span><span class="num">${esc(timeText(c))}</span></span><span><span>教室</span><span>${esc(roomsText(c))}</span></span><span><span>學分</span><span class="num">${c.credits}</span></span><span><span>修課</span><span class="num">${c.enrolled} 人</span></span></div></div>
-<div class="r2 det"><p>${esc(c.type)}　${esc(c.className)}　${esc(c.weeks)}</p><p>授課教師：${esc((c.teachers || []).join('、') || '未定')}</p>${st.t ? `<p class="${st.k}">${esc(st.t)}</p>` : ''}${c.withdrawn ? '<p class="bad b">這門課已停開</p>' : ''}${d.stale ? '<p class="s12">目前離線，這是上次看到的資料。</p>' : ''}</div>
+<div class="r2 det"><p>${esc(c.type)}　${esc(c.className)}　${esc(c.weeks)}</p><p>授課教師：${esc((c.teachers || []).join('、') || '未定')}</p>${st.t ? `<p class="${st.k}">${esc(st.t)}</p>` : ''}${c.withdrawn ? '<p class="bad b">這門課已停開</p>' : ''}${d.stale ? '<p class="s12">目前離線，這是上次下載的資料。</p>' : ''}</div>
 <div class="r2 det"><h3>課程摘要</h3><p>${lines(c.abstract || '暫無摘要')}</p></div>
 ${c.note ? `<div class="r2 det"><h3>修課限制</h3><p>${lines(c.note.replace(/^修課限制：/, ''))}</p></div>` : ''}
 ${alts.length ? `<div class="r2 det"><h3>同名課程的其他班</h3>${alts.map(o => `<p class="it"><span class="grow s13">${esc(o.className)}　${esc(timeText(o))}</span><button class="btn sm" data-act="detail" data-id="${esc(o.id)}">看這班</button></p>`).join('')}</div>` : ''}`,
@@ -72,7 +72,7 @@ ${alts.length ? `<div class="r2 det"><h3>同名課程的其他班</h3>${alts.map
     if (!r) return;
     app.changed();
     const name = r.course?.name || '這門課';
-    const msg = r.offline ? `已加入 ${name}，連上網路後再檢查衝堂` : r.conflictNames?.length ? `已加入 ${name}，與 ${r.conflictNames[0]} 衝堂` : `已加入 ${name}`;
+    const msg = r.offline && !r.course ? `已加入 ${name}，連上網路後再檢查衝堂` : r.conflictNames?.length ? `已加入 ${name}，與 ${r.conflictNames[0]} 衝堂` : `已加入 ${name}`;
     app.toast(msg, () => app.restore(r.previous));
   };
 

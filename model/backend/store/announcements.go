@@ -89,25 +89,25 @@ func (s *DB) Announcements(ctx context.Context, f AnnouncementFilter) ([]announc
 	return out, total, rows.Err()
 }
 
-// FeedCandidates 此刻可能出現在河道的公告（已發布、到了發布時間、沒過下架時間）。
-func (s *DB) FeedCandidates(ctx context.Context, now time.Time, limit int) ([]announce.Announcement, error) {
+// FeedJSON 此刻看得到的公告（已發布、到了發布時間、沒過下架時間）的精簡版，新發布的在前，
+// 由 SQLite 組成一個 JSON 陣列字串：欄位與 announce.Announcement 同名，不含內文、連結與管理欄位。
+func (s *DB) FeedJSON(ctx context.Context, now time.Time, limit int) (string, error) {
 	t := FormatTime(now)
-	rows, err := s.db.QueryContext(ctx, `SELECT `+announcementColumns+announcementFrom+`
-		WHERE n.status = 'published' AND n.publish_at <= ? AND (n.expires_at IS NULL OR n.expires_at > ?)
-		ORDER BY n.publish_at DESC LIMIT ?`, t, t, limit)
+	var body sql.NullString
+	err := s.db.QueryRowContext(ctx, `SELECT json_group_array(json_object('id', id, 'posterId', poster_id, 'posterName', poster_name,
+		'posterDept', poster_dept, 'title', title, 'category', category, 'priority', priority, 'audience', json(audience),
+		'publishAt', publish_at, 'expiresAt', expires_at, 'deadlineAt', deadline_at, 'pinnedUntil', pinned_until))
+		FROM (SELECT n.id, n.poster_id, COALESCE(a.display_name, '') AS poster_name, COALESCE(a.dept, '') AS poster_dept, n.title,
+			n.category, n.priority, n.audience, n.publish_at, n.expires_at, n.deadline_at, n.pinned_until`+announcementFrom+`
+			WHERE n.status = 'published' AND n.publish_at <= ? AND (n.expires_at IS NULL OR n.expires_at > ?)
+			ORDER BY n.publish_at DESC, n.id DESC LIMIT ?)`, t, t, limit).Scan(&body)
 	if err != nil {
-		return nil, wrap("讀取公告", err)
+		return "", wrap("讀取公告", err)
 	}
-	defer rows.Close()
-	out := []announce.Announcement{}
-	for rows.Next() {
-		x, err := scanAnnouncement(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, x)
+	if !body.Valid {
+		return "[]", nil
 	}
-	return out, rows.Err()
+	return body.String, nil
 }
 
 // CreateAnnouncement 新增公告。

@@ -8,8 +8,8 @@
 
 | | 負責什麼 | 技術 | 程式在 |
 | --- | --- | --- | --- |
-| 後端 Model | 大家共用的資料與規則：課程、查課、衝堂、學分上限、畢業門檻、公告與河道排序、yggdrasil 與 poster 帳號、異動紀錄 | Go，編成 WebAssembly，在 Cloudflare Workers 執行；資料在 D1 | `model/backend/` |
-| 前端 Model | 只屬於使用者的資料：預選課表、收藏、已讀、追蹤與靜音的單位、待辦打勾、身分與系級、學校單一簽入的帳密 | JavaScript；資料存在使用者的裝置（localStorage、IndexedDB） | `model/frontend/` |
+| 後端 Model | 只做兩件事：提供大家共用的資料（課程、系所與節次、門檻規則、公告），以及驗證（登入、權限、寫入時的檢查）；另外管 yggdrasil 與 poster 帳號、異動紀錄 | Go，編成 WebAssembly，在 Cloudflare Workers 執行；資料在 D1 | `model/backend/` |
+| 前端 Model | 所有計算：查課、衝堂、學分上限、換班與空堂找課、畢業門檻、河道排序；以及只屬於使用者的資料：預選課表、收藏、修課紀錄、已讀、追蹤與靜音的單位、待辦打勾、身分與系級、學校單一簽入的帳密 | JavaScript；資料存在使用者的裝置（localStorage、IndexedDB） | `model/frontend/` |
 | View | 畫面：學生用的 App（排版 C「今天首頁」）與管理頁 | Web（原生 JavaScript，不用套件）；之後的手機 App 用 Flutter | `view/web/` |
 | Controller | 兩個 Model 和 View 之間唯一的溝通方式：一份定義檔，加上前後端各一半的實作 | 定義檔是 OpenAPI 3.1；後端操作走 HTTPS，前端操作在 App 裡呼叫，兩種格式相同 | `controller/` |
 
@@ -19,7 +19,7 @@
 2. 每個操作在定義檔裡用 `x-model` 標明由哪一個 Model 回答（`backend` 或 `frontend`）。
 3. 前端 Model 要用共用的資料時，也是透過 Controller，而且只能呼叫後端操作。後端 Model 不會反過來呼叫前端。
 4. 同一條規則只放一邊（見「規則放哪邊」）。
-5. 學生與教職員在伺服器上沒有帳號，也不留紀錄。前端 Model 每次只把這次需要的資料放進請求，後端算完就丟。
+5. 學生與教職員在伺服器上沒有帳號，也不留紀錄。課表、修課紀錄、已讀這些資料不會送到伺服器：前端 Model 下載共用的資料，在裝置上算。
 
 ## 和傳統 MVC 的差別
 
@@ -47,7 +47,7 @@
 
 第一，Controller 從「處理輸入的程式」變成「協定」。傳統 Controller 要讀輸入、做判斷、改 Model；這裡的 Controller 只管「有哪些操作、每個操作長什麼樣子、由誰回答、怎麼送過去」，不做任何業務判斷。處理輸入的工作移到了 View。這比較接近六角形架構（ports and adapters）：定義檔是 port，HTTPS 與 App 內呼叫是兩個 adapter。
 
-第二，Model 依資料的擁有者切開。好處是使用者的資料不必上伺服器，這正是「user 在伺服器上不留紀錄」需要的；後端只服務 yggdrasil 與 poster 兩種帳號。代價是每個請求要帶齊需要的資料（例如檢查衝堂時要把課表裡的課號一起送上去），而且離線時能做的事以前端 Model 為準。
+第二，Model 依資料的擁有者切開。好處是使用者的資料不必上伺服器，這正是「user 在伺服器上不留紀錄」需要的；後端只服務 yggdrasil 與 poster 兩種帳號。代價是計算都要放在前端 Model（例如查課與衝堂要先把整學期的課程下載到裝置），好處是伺服器的 CPU 用量很低，而且下載過一次之後離線也能查課與檢查衝堂。
 
 相近的模式還有 MVP（View 是被動的，由中間層把資料交給它）與 BFF（後端為前端量身做 API）。不同的是，大表哥的 Controller 不組畫面資料；像首頁這種要合併很多資料的畫面，由前端 Model 的操作一次回答（`getHome`），View 不自己拼湊。
 
@@ -56,11 +56,8 @@
 ```
 model/
   backend/                後端 Model（Go）
-    catalog/              課程欄位、系所代碼、學制、節次
-    search/               查課：篩選、排序、分頁，並標出和課表、門檻的關係
-    planner/              預選課表：衝堂、學分上限、換班、空堂找課
-    audit/                畢業門檻：一門課計入哪一類、還差多少學分
-    announce/             公告、狀態轉換、河道排序（feed.go）
+    catalog/              課程欄位、匯入格式的檢查、系所代碼、學制、節次
+    announce/             公告的欄位檢查、狀態轉換、此刻看不看得到
     account/              yggdrasil 與 poster 帳號、密碼雜湊
     importer/             匯入原系統的課程檔：驗證、和目前資料比對
     service/              後端 Model 對外的操作：權限檢查都在這裡，Controller 只呼叫這一層
@@ -71,6 +68,9 @@ model/
   frontend/               前端 Model（JavaScript）
     index.js              回答定義檔裡 x-model: frontend 的操作
     home.js、courses.js、plan.js、feed.js、device.js
+    context.js            共用的資料：下載並記住課程資料表、代碼表
+    rules/                計算：catalog（推導課程欄位）、search（查課）、planner（衝堂、學分、換班、空堂找課）、
+                          audit（畢業門檻）、ranking（河道排序）
     store.js              裝置上的儲存空間
     vault.js              學校帳密的加密保存
 view/
@@ -88,7 +88,7 @@ controller/
   protocol/               定義檔 openapi.yaml，與由它產生的 operations.js、Go 的檢查工具
   backend/                Controller 的後端一半（Go）
     httpapi/              HTTPS ⇄ service：解析 JSON、登入 Cookie、防跨站請求、狀態碼
-    cmd/worker/           Cloudflare Workers 進入點（WebAssembly）
+    cmd/worker/           Cloudflare Workers 進入點（WebAssembly）與 worker.mjs（同一個 isolate 共用已啟動的 Go）
     cmd/devserver/        本機開發伺服器（SQLite）
   frontend/               Controller 的前端一半（JavaScript）
     controller.js         View 唯一的入口：依定義檔把操作交給 HTTPS 或前端 Model
@@ -105,23 +105,28 @@ tools/                    分層檢查、Worker 建置腳本
 
 ## 規則放哪邊
 
-判斷原則：資料屬於大家的，規則跟著資料放後端；資料只屬於使用者的，放前端。前端需要用到後端的規則時，把自己的資料帶上去請後端算，不在前端另寫一份。
+判斷原則（2026-12-19 使用者定下）：後端只做「提供資料」與「驗證」，不放運算。計算一律放前端 Model；後端只在寫入時做必要的檢查。
 
 | 資料或規則 | 放在 | 說明 |
 | --- | --- | --- |
-| 課程資料、查課的篩選與排序 | 後端（catalog、search） | 由 yggdrasil 在管理頁維護，不再用靜態 JSON，也不向學校伺服器要資料 |
-| 衝堂、學分上限、換班、空堂找課 | 後端（planner） | 前端送課表的課號，後端算完不留 |
-| 畢業門檻 | 後端（audit） | 前端送修課紀錄與系級 |
+| 課程資料 | 後端提供（`listCourses`、`getCourse`） | 由 yggdrasil 在管理頁維護；整學期一次下載，沒變時回 304 |
+| 系所、學制、節次、學分上限、公告分類 | 後端提供（`getMeta`） | |
+| 查課的篩選與排序 | 前端（rules/search.js） | |
+| 衝堂、學分上限、換班、空堂找課 | 前端（rules/planner.js） | 課表不送到伺服器 |
+| 畢業門檻 | 前端（rules/audit.js） | 修課紀錄不送到伺服器 |
+| 公告 | 後端提供（`listAnnouncements`、`getAnnouncement`） | 後端決定哪些已發布、看得到 |
+| 河道排序 | 前端（rules/ranking.js） | 系級、已讀、追蹤、靜音不送到伺服器 |
+| 登入、權限、寫入的檢查 | 後端（account、service、importer） | 匯入格式、公告欄位、同時修改；同教室同時段的提醒也是寫入時的檢查 |
 | 公告狀態能怎麼變、管理頁能按哪些按鈕 | 後端（announce、service） | 管理頁的按鈕照後端回的 `next`、`canEdit`、`canDelete`、`canPin` 顯示 |
-| 河道排序 | 後端（announce/feed.go） | 前端送系級、已讀、追蹤、靜音，後端排完就丟 |
-| yggdrasil、poster 帳號與權限 | 後端（account、service） | |
-| 預選課表、收藏、已讀、追蹤、靜音、待辦打勾、設定、身分 | 前端（store.js） | 只存在這台裝置 |
+| 預選課表、收藏、修課紀錄、已讀、追蹤、靜音、待辦打勾、設定、身分 | 前端（store.js） | 只存在這台裝置 |
 | 學校單一簽入的帳密 | 前端（vault.js） | 加密後才存，見 `06-公告系統與帳號.md` |
-| 首頁要顯示哪些東西 | 前端（home.js） | 只負責組合；首頁上的衝堂標示也是照後端算出的衝堂時段 |
+| 首頁要顯示哪些東西 | 前端（home.js） | 只負責組合 |
+
+為什麼這樣分：Workers 免費方案每個請求只有 10 ms CPU。把查課放在後端時，每次都要解開整學期的課程，加上每個請求重新啟動 Go，合計 22–28 ms；改成後端只給資料、而且共用已啟動的 Go 之後，每個請求約 1–3 ms（量法見 `04-技術說明與部署.md`）。
 
 ## 一個操作怎麼走
 
-### 後端操作：找課
+### 前端操作：找課
 
 ```mermaid
 sequenceDiagram
@@ -131,40 +136,46 @@ sequenceDiagram
   participant FM as 前端 Model（courses.js）
   participant H as https.js
   participant API as Controller 後端（httpapi）
-  participant BM as 後端 Model（service → search）
+  participant BM as 後端 Model（service）
   U->>V: 輸入「解剖」
   V->>C: call('findCourses', {criteria})
   C->>FM: findCourses（x-model: frontend）
-  FM->>C: call('searchCourses', {term, criteria, context: 課表與修課紀錄})
+  FM->>C: call('getMeta')
   C->>H: 後端操作
-  H->>API: POST /api/v1/terms/1151/search（X-Dbg-Csrf: 1）
-  API->>BM: Search(...)
-  BM-->>API: 結果（每門課標出在不在課表、會不會衝堂、算哪一類門檻）
-  API-->>H: 200 JSON
-  H-->>FM: 結果（同時存進離線快取）
+  H->>API: GET /api/v1/meta
+  API-->>FM: 代碼表與各學期課程資料的版本（etag）
+  Note over FM: 版本和手上的課程資料一樣就不下載
+  FM->>C: call('listCourses', {term})（版本不同或還沒有時）
+  C->>H: 後端操作
+  H->>API: GET /api/v1/terms/1151/courses（If-None-Match）
+  API->>BM: CourseVersion、CourseRows
+  BM-->>API: 存好的快照字串（不解開）
+  API-->>H: 200 JSON 或 304
+  H-->>FM: 課程資料表（同時存進離線快取）
+  FM->>FM: rules/search.js 用裝置上的課表與修課紀錄查課
   FM-->>C: 結果
   C-->>V: 結果（經過 JSON 轉換）
   V->>V: 重畫結果清單
 ```
 
-`findCourses` 是前端操作，因為它要把裝置上的課表與修課紀錄放進請求；真正的查詢是後端操作 `searchCourses`。如果 View 不需要裝置上的資料，就直接呼叫後端操作（例如管理頁全部都是後端操作）。
+使用者的課表與修課紀錄一直留在裝置上。如果 View 不需要裝置上的資料，就直接呼叫後端操作（例如管理頁全部都是後端操作）。
 
 ### 前端操作：加入課表
 
 1. View 呼叫 `call('addToPlan', {id})`。
-2. 前端 Model（plan.js）呼叫後端操作 `lookupCourses`，帶著「課表扣掉這門課」與修課紀錄，請後端判斷這門課會不會衝堂。
+2. 前端 Model（plan.js）用手上的課程資料，算這門課和「課表扣掉這門課」會不會衝堂。
 3. 前端 Model 把新的課表存在裝置上，回傳新課表與衝堂的課名。
 4. View 顯示「已加入 生理學，與 基本護理學與實作 衝堂」。
 
-離線時第 2 步拿不到結果：課照樣加進課表，標成「還沒檢查」，連線後再檢查；View 顯示「已加入 生理學，連上網路後再檢查衝堂」。
+離線時用上次下載的課程資料照樣檢查。只有這台裝置從沒下載過課程資料時，課照樣加進課表、標成「還沒檢查」，連線後再檢查；View 顯示「已加入 這門課，連上網路後再檢查衝堂」。
 
 ## Controller 定義檔
 
 `controller/protocol/openapi.yaml` 是唯一的定義。檔案開頭寫了完整的呼叫慣例，重點如下：
 
-- 64 個操作：後端 35 個（路徑 `/api/v1/…`），前端 29 個（路徑 `/app/v1/…` 只是名字，不會送出網路請求）。
+- 61 個操作：後端 32 個（路徑 `/api/v1/…`），前端 29 個（路徑 `/app/v1/…` 只是名字，不會送出網路請求）。
 - `x-model`：由哪一個 Model 回答。
-- `x-safe: true`：這個 POST 只是查詢（因為要帶課表，所以不用 GET）。
+- `x-safe: true`：這個 POST 不會改資料（目前沒有這種操作，查詢一律用 GET）。
 - `x-offline: true`：離線時可以回最近一次的結果，回應會加上 `"stale": true`。
 - 路徑裡的 `{參數}` 取自輸入的同名欄位；GET、DELETE 其餘欄位放網址參數，其他方法放 JSON 內容。
 - GET 以外的請求都要帶 `X-Dbg-Csrf: 1`（防跨站請求）；登入狀態放在 HttpOnly Cookie。
@@ -194,7 +205,7 @@ GitHub Actions 的「測試」流程在每次推送到 main 與每個 PR 都會�
 
 ## 怎麼新增功能
 
-1. 在 `openapi.yaml` 加操作，決定 `x-model`：用到共用資料或規則的放後端，只用裝置上的資料的放前端。
+1. 在 `openapi.yaml` 加操作，決定 `x-model`：提供共用資料或需要驗證（登入、權限、寫入）的放後端，計算與只用裝置上資料的放前端。
 2. `npm run protocol`。
 3. 後端操作：在 `model/backend/service` 加方法（權限在這裡檢查），在 `controller/backend/httpapi/routes.go` 加路由，並在 `httpapi_test.go` 至少測一次成功的回應。前端操作：在 `model/frontend` 加實作，並在 `model/frontend/tests` 測試。
 4. View 用 `call('新操作', 輸入)` 取得結果、重畫。
@@ -204,7 +215,7 @@ GitHub Actions 的「測試」流程在每次推送到 main 與每個 PR 都會�
 
 第一版是單檔的網頁原型。2026-12-17 的第二版把它重構成純前端的 MVC：Model、View、Controller 都是瀏覽器裡的 JavaScript 類別，課程資料是靜態 JSON（commit `982c09d`）。第三版改成上面的定義後：
 
-- 課程資料、查課、衝堂與門檻的規則搬到後端 Model（Go），課程資料改由管理頁維護。
+- 課程資料搬到後端（Go＋D1），改由管理頁維護；查課、衝堂、門檻與河道排序在前端 Model 計算（2026-12-19 起，之前一度放在後端）。
 - View 換成排版 C「今天首頁」，並新增公告河道與管理頁。
 - 舊版的類別、彩蛋遊戲與逐步比對測試（`tests/e2e/parity.py` 等）已移除，改用 `tests/e2e/app.test.js`。
 - 舊版存在瀏覽器裡的課表與收藏不會搬過來，第一次打開會是示範資料。

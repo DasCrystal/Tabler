@@ -43,7 +43,7 @@ export function installQuery(app) {
     if (!d.total) html += `<p class="end">${f.mode === 'day' ? `週${DAYN[f.day]}沒有符合的課，換一天或放寬條件。` : '沒有符合的課程，換個條件試試。'}</p>`;
     else if (items.length < d.total) html += `<p class="end sent">已顯示 ${items.length} ／ ${d.total} 門，往下捲載入更多</p>`;
     else html += `<p class="end">${f.mode === 'day' ? `週${DAYN[f.day]}共` : '已列出全部'} ${d.total} 門</p>`;
-    if (d.stale) html += '<p class="s12 pad">目前離線，這是上次查到的結果。</p>';
+    if (d.stale) html += '<p class="s12 pad">目前離線，用的是上次下載的課程資料。</p>';
     return html;
   };
 

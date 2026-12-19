@@ -180,47 +180,36 @@ func TestCatalogOperations(t *testing.T) {
 		t.Fatalf("內容沒變應回 304，得到 %d", again.status)
 	}
 
-	// 查課：關鍵字
-	var res struct {
-		Total int `json:"total"`
-		Items []struct {
-			Course        catalog.Course `json:"course"`
-			InPlan        bool           `json:"inPlan"`
-			ConflictsWith []string       `json:"conflictsWith"`
-		} `json:"items"`
-		ETag string `json:"etag"`
-	}
-	r = c.expect(200, "POST", "/api/v1/terms/current/search", map[string]any{"criteria": map[string]any{"q": "解剖"}}, &res)
-	if res.Total != 19 || res.ETag != meta.Terms[0].ETag || r.header.Get("Cache-Control") != "no-store" {
-		t.Fatalf("查「解剖」：total=%d etag=%s cache=%s", res.Total, res.ETag, r.header.Get("Cache-Control"))
+	if len(meta.SystemCodes) == 0 || len(meta.Departments) == 0 {
+		t.Fatalf("代碼表少了系所或學制：%+v", meta)
 	}
 
-	// 帶課表與學生資料：伺服器只計算，不保存
-	cat, _ := fixture.Catalog()
-	plan := fixture.DemoPlan(cat)
-	student := fixture.Student(cat)
-	c.expect(200, "POST", "/api/v1/terms/1151/search", map[string]any{
-		"criteria": map[string]any{"types": []string{"專業必修"}, "dept": fixture.NursingDept, "grades": []int{2}, "limit": 50},
-		"context":  map[string]any{"plan": plan, "student": student},
-	}, &res)
-	inPlan, conflicted := 0, 0
-	for _, it := range res.Items {
-		if it.InPlan {
-			inPlan++
-		}
-		if len(it.ConflictsWith) > 0 {
-			conflicted++
-		}
+	// 整學期的課程：後端只給存好的欄位，查課、衝堂都在前端算
+	var table courseTable
+	r = c.expect(200, "GET", "/api/v1/terms/current/courses", nil, &table)
+	if table.Term != "1151" || table.ETag != meta.Terms[0].ETag || r.header.Get("ETag") != table.ETag || r.header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("課程資料：term=%s etag=%s 標頭 %v", table.Term, table.ETag, r.header)
 	}
-	if inPlan == 0 || conflicted == 0 {
-		t.Fatalf("查詢結果應標出已在課表與衝堂的課：inPlan=%d conflicted=%d", inPlan, conflicted)
+	recs, _ := fixture.Records()
+	if len(table.Rows) != len(recs) || len(table.Columns) != 19 || table.Columns[0] != "id" || table.Columns[16] != "withdrawn" {
+		t.Fatalf("課程資料：%d 門（應有 %d）、欄位 %v", len(table.Rows), len(recs), table.Columns)
+	}
+	if note := table.col(0, "note"); note != "" {
+		t.Fatalf("整學期的資料不含備註與摘要：%v", note)
+	}
+	if again := c.send("GET", "/api/v1/terms/1151/courses", nil, map[string]string{"If-None-Match": table.ETag}); again.status != 304 || len(again.body) != 0 {
+		t.Fatalf("課程沒變應回 304，得到 %d", again.status)
+	}
+	if code := c.expect(404, "GET", "/api/v1/terms/1149/courses", nil, nil).errorCode(t); code != "not_found" {
+		t.Fatalf("沒有資料的學期：%s", code)
 	}
 
-	// 一門課的詳細資料
+	// 一門課的詳細資料（含摘要與備註）
+	plan := fixture.DemoPlan()
 	var detail service.CourseDetail
 	r = c.expect(200, "GET", "/api/v1/terms/1151/courses/"+plan[3], nil, &detail)
-	if detail.Course.Name != "身體評估與實作" || len(detail.Alternatives) != 5 || detail.Course.Abstract == "" {
-		t.Fatalf("課程詳細資料：%s 其他班 %d", detail.Course.Name, len(detail.Alternatives))
+	if detail.Course.Name != "身體評估與實作" || detail.Course.Abstract == "" || detail.Course.Term != "1151" || detail.ETag != table.ETag {
+		t.Fatalf("課程詳細資料：%+v", detail)
 	}
 	if !strings.Contains(r.header.Get("Cache-Control"), "max-age=60") {
 		t.Fatalf("課程詳細資料的快取標頭：%s", r.header.Get("Cache-Control"))
@@ -230,13 +219,6 @@ func TestCatalogOperations(t *testing.T) {
 	}
 	if code := c.expect(404, "GET", "/api/v1/terms/1149/courses/"+plan[0], nil, nil).errorCode(t); code != "not_found" {
 		t.Fatalf("沒有資料的學期：%s", code)
-	}
-
-	// 一次查多門課（收藏、課表）
-	var look service.LookupResult
-	c.expect(200, "POST", "/api/v1/terms/current/courses/lookup", map[string]any{"ids": append([]string{"NOPE"}, plan...), "plan": plan}, &look)
-	if len(look.Items) != 5 || len(look.Missing) != 1 || look.Missing[0] != "NOPE" {
-		t.Fatalf("lookup：%d 門、缺 %v", len(look.Items), look.Missing)
 	}
 
 	// 開課單位（使用者選自己的系級）
@@ -254,67 +236,77 @@ func TestCatalogOperations(t *testing.T) {
 		t.Fatalf("開課單位：%d 個，有護理系四技 %v", len(units.Items), nursing)
 	}
 
-	// 課表評估：衝堂、學分、門檻
-	var ev service.PlanEvaluation
-	c.expect(200, "POST", "/api/v1/terms/current/plan/evaluate", map[string]any{"plan": plan, "student": student}, &ev)
-	if ev.Count != 5 || ev.Credits != 13 || len(ev.ConflictSlots) != 4 || len(ev.Progress) == 0 || len(ev.Week) != 5 {
-		t.Fatalf("課表評估：%+v 門檻 %d 項、%d 天", ev.Summary, len(ev.Progress), len(ev.Week))
+	// 以前要把課表與修課紀錄送上來計算的操作都已經拿掉
+	for _, path := range []string{"/api/v1/terms/current/search", "/api/v1/terms/current/plan/evaluate", "/api/v1/terms/current/plan/candidates", "/api/v1/feed"} {
+		if r := c.do("POST", path, map[string]any{}); r.status != 404 && r.status != 405 {
+			t.Fatalf("%s 應該不存在了：%d", path, r.status)
+		}
 	}
+}
 
-	// 空堂候選與換班
-	var cand struct {
-		Items []struct {
-			Course        catalog.Course `json:"course"`
-			ConflictsWith []string       `json:"conflictsWith"`
-		} `json:"items"`
+// courseTable 是 listCourses 的回應。
+type courseTable struct {
+	Term    string              `json:"term"`
+	ETag    string              `json:"etag"`
+	Columns []string            `json:"columns"`
+	Rows    [][]json.RawMessage `json:"rows"`
+}
+
+// col 第 i 門課的某一欄。
+func (t courseTable) col(i int, name string) any {
+	for j, c := range t.Columns {
+		if c == name {
+			var v any
+			_ = json.Unmarshal(t.Rows[i][j], &v)
+			return v
+		}
 	}
-	c.expect(200, "POST", "/api/v1/terms/current/plan/candidates", map[string]any{"plan": plan, "student": student, "slot": "4-6"}, &cand)
-	if len(cand.Items) == 0 {
-		t.Fatal("週四第 6 節應有候選課")
+	return nil
+}
+
+// find 依開課代碼找到第幾列。
+func (t courseTable) find(id string) int {
+	for i := range t.Rows {
+		if t.col(i, "id") == id {
+			return i
+		}
 	}
-	c.expect(200, "POST", "/api/v1/terms/current/plan/candidates", map[string]any{"plan": plan, "swap": plan[3]}, &cand)
-	if len(cand.Items) == 0 || len(cand.Items[0].ConflictsWith) != 0 {
-		t.Fatalf("換班第一個候選應該不衝堂：%+v", cand.Items)
-	}
+	return -1
 }
 
 func TestProtocolErrors(t *testing.T) {
 	e := newEnv(t)
 	c := e.client()
-	search := map[string]any{"criteria": map[string]any{"q": "解剖"}}
+	login := map[string]any{"username": "nobody", "password": "Wrong-password-1"}
 
 	// 沒有 X-Dbg-Csrf 的寫入請求（例如其他網站的表單）一律拒絕
-	if r := c.send("POST", "/api/v1/terms/current/search", search, map[string]string{"X-Dbg-Csrf": ""}); r.status != 403 {
+	if r := c.send("POST", "/api/v1/auth/login", login, map[string]string{"X-Dbg-Csrf": ""}); r.status != 403 {
 		t.Fatalf("沒有 CSRF 標頭：%d", r.status)
 	}
-	if r := c.send("POST", "/api/v1/terms/current/search", search, map[string]string{"Sec-Fetch-Site": "cross-site"}); r.status != 403 {
+	if r := c.send("POST", "/api/v1/auth/login", login, map[string]string{"Sec-Fetch-Site": "cross-site"}); r.status != 403 {
 		t.Fatalf("跨站請求：%d", r.status)
 	}
-	if r := c.send("POST", "/api/v1/terms/current/search", search, map[string]string{"Origin": "https://evil.example"}); r.status != 403 {
+	if r := c.send("POST", "/api/v1/auth/login", login, map[string]string{"Origin": "https://evil.example"}); r.status != 403 {
 		t.Fatalf("其他來源：%d", r.status)
 	}
-	if r := c.send("POST", "/api/v1/terms/current/search", search, map[string]string{"Origin": e.srv.URL}); r.status != 200 {
-		t.Fatalf("同一來源應該可以：%d %s", r.status, r.body)
+	if r := c.send("POST", "/api/v1/auth/login", login, map[string]string{"Origin": e.srv.URL}); r.status != 401 {
+		t.Fatalf("同一來源應該進得來（帳密錯誤回 401）：%d %s", r.status, r.body)
 	}
 
 	// 格式錯誤
-	if r := c.send("POST", "/api/v1/terms/current/search", search, map[string]string{"Content-Type": "text/plain"}); r.status != 415 {
+	if r := c.send("POST", "/api/v1/auth/login", login, map[string]string{"Content-Type": "text/plain"}); r.status != 415 {
 		t.Fatalf("不是 JSON：%d", r.status)
 	}
-	r := c.do("POST", "/api/v1/terms/current/search", map[string]any{"criteria": map[string]any{"query": "解剖"}})
-	if r.status != 400 || !strings.Contains(string(r.body), "query") {
+	r := c.do("POST", "/api/v1/auth/login", map[string]any{"user": "nobody", "password": "x"})
+	if r.status != 400 || !strings.Contains(string(r.body), "user") {
 		t.Fatalf("不認識的欄位：%d %s", r.status, r.body)
 	}
-	r = c.do("POST", "/api/v1/terms/current/search", map[string]any{"criteria": map[string]any{"limit": "很多"}})
+	r = c.do("POST", "/api/v1/auth/login", map[string]any{"username": 12, "password": "x"})
 	if r.status != 400 || r.errorCode(t) != "invalid" {
 		t.Fatalf("型別錯誤：%d %s", r.status, r.body)
 	}
-	r = c.do("POST", "/api/v1/terms/current/search", map[string]any{"criteria": map[string]any{"grades": []int{9}}})
-	if r.status != 400 {
-		t.Fatalf("年級超出範圍：%d %s", r.status, r.body)
-	}
-	big := map[string]any{"plan": []string{strings.Repeat("x", 300<<10)}}
-	if r := c.do("POST", "/api/v1/terms/current/plan/evaluate", big); r.status != 413 {
+	big := map[string]any{"username": strings.Repeat("x", 300<<10), "password": "x"}
+	if r := c.do("POST", "/api/v1/auth/login", big); r.status != 413 {
 		t.Fatalf("太大的請求：%d", r.status)
 	}
 
@@ -490,26 +482,23 @@ func TestAccountsAndFeed(t *testing.T) {
 		t.Fatalf("護理系應該只看到自己的公告：%d", nurseList.Total)
 	}
 
-	// 學生看河道：不用登入，帶自己的系級與已讀（不會存在伺服器）
+	// 學生看公告：不用登入，也不送任何個人資料；依系級、已讀排序在裝置上做
 	student := e.client()
-	var feed service.FeedPage
-	reader := map[string]any{"dept": "11140", "grade": 2, "role": "student"}
-	student.expect(200, "POST", "/api/v1/feed", map[string]any{"reader": reader}, &feed)
-	if len(feed.Items) != 2 || feed.Items[0].ID != ann.ID || feed.Unread != 2 {
-		t.Fatalf("河道：%d 則、第一則 %d、未讀 %d", len(feed.Items), feed.Items[0].ID, feed.Unread)
+	var brief struct {
+		Items []map[string]any `json:"items"`
 	}
-	if !strings.Contains(strings.Join(feed.Items[0].Reasons, "、"), "3 天後截止") {
-		t.Fatalf("排序理由：%v", feed.Items[0].Reasons)
+	r = student.expect(200, "GET", "/api/v1/announcements", nil, &brief)
+	if len(brief.Items) != 2 || brief.Items[0]["id"] != float64(second.ID) || brief.Items[1]["id"] != float64(ann.ID) {
+		t.Fatalf("公告清單應是新發布的在前：%s", r.body)
 	}
-	reader["read"] = []int64{ann.ID}
-	student.expect(200, "POST", "/api/v1/feed", map[string]any{"reader": reader}, &feed)
-	if feed.Unread != 1 || feed.Items[0].ID != second.ID {
-		t.Fatalf("讀過的公告應往後排：第一則 %d、未讀 %d", feed.Items[0].ID, feed.Unread)
+	if _, ok := brief.Items[0]["body"]; ok || brief.Items[1]["posterName"] != "教務處" || brief.Items[1]["deadlineAt"] == nil {
+		t.Fatalf("公告清單是不含內文的精簡版：%v", brief.Items[1])
 	}
-	// 教職員看不到只給學生的公告
-	student.expect(200, "POST", "/api/v1/feed", map[string]any{"reader": map[string]any{"role": "staff"}}, &feed)
-	if len(feed.Items) != 1 {
-		t.Fatalf("教職員河道：%d 則", len(feed.Items))
+	if r.header.Get("Cache-Control") != "no-cache" || r.header.Get("ETag") == "" {
+		t.Fatalf("公告清單的快取標頭：%v", r.header)
+	}
+	if again := student.send("GET", "/api/v1/announcements", nil, map[string]string{"If-None-Match": r.header.Get("ETag")}); again.status != 304 {
+		t.Fatalf("公告沒變應回 304：%d", again.status)
 	}
 	student.expect(200, "GET", fmt.Sprintf("/api/v1/announcements/%d", ann.ID), nil, nil)
 	var posters struct {
@@ -527,9 +516,9 @@ func TestAccountsAndFeed(t *testing.T) {
 	admin.expect(400, "POST", path, map[string]any{"rev": ann.Rev, "status": "hidden"}, nil)
 	admin.expect(409, "POST", path, map[string]any{"rev": ann.Rev + 5, "status": "hidden", "reason": "內容有誤"}, nil)
 	admin.expect(200, "POST", path, map[string]any{"rev": ann.Rev, "status": "hidden", "reason": "內容有誤"}, &ann)
-	student.expect(200, "POST", "/api/v1/feed", map[string]any{"reader": map[string]any{"dept": "11140", "grade": 2, "role": "student"}}, &feed)
-	if len(feed.Items) != 1 {
-		t.Fatalf("下架後河道：%d 則", len(feed.Items))
+	student.expect(200, "GET", "/api/v1/announcements", nil, &brief)
+	if len(brief.Items) != 1 {
+		t.Fatalf("下架後公告清單：%d 則", len(brief.Items))
 	}
 	student.expect(404, "GET", fmt.Sprintf("/api/v1/announcements/%d", ann.ID), nil, nil)
 	// poster 不能自己重新上架被下架的公告
@@ -627,8 +616,7 @@ func TestCourseDataMaintenance(t *testing.T) {
 	anon := e.client()
 
 	recs, _ := fixture.Records()
-	cat, _ := fixture.Catalog()
-	plan := fixture.DemoPlan(cat)
+	plan := fixture.DemoPlan()
 
 	// 新的匯入檔：拿掉一門、改一門的教師、加一門
 	var rows []any
@@ -669,11 +657,14 @@ func TestCourseDataMaintenance(t *testing.T) {
 	if detail.Course.Teacher != "新老師" {
 		t.Fatalf("匯入後教師：%s", detail.Course.Teacher)
 	}
-	// 檔案裡沒有的課變成已下架：一般查詢看不到，課表查得到並標示下架
-	var look service.LookupResult
-	anon.expect(200, "POST", "/api/v1/terms/1151/courses/lookup", map[string]any{"ids": []string{removed}}, &look)
-	if len(look.Items) != 1 || !look.Items[0].Course.Withdrawn {
-		t.Fatalf("下架的課：%+v", look.Items)
+	// 檔案裡沒有的課變成已下架：整學期的資料裡還在、標示下架（前端查課時略過，課表裡的仍查得到）
+	var table courseTable
+	anon.expect(200, "GET", "/api/v1/terms/1151/courses", nil, &table)
+	if i := table.find(removed); i < 0 || table.col(i, "withdrawn") != float64(1) || table.ETag != info.ETag {
+		t.Fatalf("下架的課：第 %d 列、版本 %s", i, table.ETag)
+	}
+	if i := table.find(extra.ID); i < 0 || table.col(i, "withdrawn") != float64(0) {
+		t.Fatalf("新開的課：第 %d 列", i)
 	}
 	var meta service.Meta
 	anon.expect(200, "GET", "/api/v1/meta", nil, &meta)
@@ -701,7 +692,7 @@ func TestCourseDataMaintenance(t *testing.T) {
 
 	// 逐筆修改：要帶讀到的版本，別人先改過就回 409
 	var course struct {
-		Course catalog.Course `json:"course"`
+		Course catalog.StoredCourse `json:"course"`
 	}
 	admin.expect(200, "GET", "/api/v1/console/terms/1151/courses/"+plan[1], nil, &course)
 	rec := course.Course.Record
@@ -720,19 +711,25 @@ func TestCourseDataMaintenance(t *testing.T) {
 	newRec.ID = "88888000000000"
 	newRec.Name = "臨時加開"
 	admin.expect(201, "POST", "/api/v1/console/terms/1151/courses", newRec, &saved)
+	if len(saved.Warnings) == 0 || !strings.Contains(strings.Join(saved.Warnings, "；"), recs[5].Name) {
+		t.Fatalf("和原本那門課同教室同時段，應提醒：%v", saved.Warnings)
+	}
 	admin.expect(409, "POST", "/api/v1/console/terms/1151/courses", newRec, nil)
 
-	// 下架：學生查不到，管理者查課時可以選擇看已下架
-	admin.expect(200, "POST", "/api/v1/console/terms/1151/courses/88888000000000/withdrawn", map[string]any{"rev": saved.Course.Rev, "withdrawn": true}, nil)
-	q := map[string]any{"criteria": map[string]any{"q": "臨時加開", "includeWithdrawn": true}}
-	var res service.SearchResult
-	anon.expect(200, "POST", "/api/v1/terms/1151/search", q, &res)
-	if res.Total != 0 {
-		t.Fatalf("學生不應查到已下架的課：%d", res.Total)
+	// 下架：整學期的資料標示下架，版本跟著變，瀏覽器下次會重新下載
+	anon.expect(200, "GET", "/api/v1/meta", nil, &meta)
+	oldETag := meta.Terms[0].ETag
+	admin.expect(200, "POST", "/api/v1/console/terms/1151/courses/88888000000000/withdrawn", map[string]any{"rev": saved.Course.Rev, "withdrawn": true}, &saved)
+	if !saved.Course.Withdrawn {
+		t.Fatal("應已下架")
 	}
-	admin.expect(200, "POST", "/api/v1/terms/1151/search", q, &res)
-	if res.Total != 1 {
-		t.Fatalf("管理者應可查到已下架的課：%d", res.Total)
+	anon.expect(200, "GET", "/api/v1/terms/1151/courses", nil, &table)
+	if i := table.find("88888000000000"); i < 0 || table.col(i, "withdrawn") != float64(1) {
+		t.Fatalf("下架後：第 %d 列", i)
+	}
+	anon.expect(200, "GET", "/api/v1/meta", nil, &meta)
+	if meta.Terms[0].ETag != table.ETag || table.ETag == oldETag {
+		t.Fatalf("下架後版本：%s（之前 %s）", table.ETag, oldETag)
 	}
 
 	// 預設學期：沒有資料的學期不能設
@@ -776,8 +773,8 @@ func TestSecureCookie(t *testing.T) {
 	if len(c) != 1 || c[0].Name != "__Host-dbg_session" || !c[0].Secure || !c[0].HttpOnly || c[0].SameSite != http.SameSiteStrictMode || c[0].Path != "/" || c[0].Domain != "" {
 		t.Fatalf("Cookie：%+v", c)
 	}
-	// 沒有課程資料時，查課回 503 並說明原因
-	if w := call("POST", "/api/v1/terms/current/search", `{}`); w.Code != 503 {
+	// 沒有課程資料時回 503 並說明原因
+	if w := call("GET", "/api/v1/terms/current/courses", ``); w.Code != 503 {
 		t.Fatalf("沒有資料：%d %s", w.Code, w.Body)
 	}
 }

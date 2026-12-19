@@ -1,8 +1,11 @@
 import { isoDate } from './context.js';
+import { feedTop } from './feed.js';
+import { resolve } from './rules/planner.js';
+import { itemOf } from './rules/search.js';
 
 /**
  * 首頁：一次給齊今天的課、預選課表、待辦、這週哪天能補課、收藏、門檻與公告。
- * 每一塊各自向後端要資料；離線時能給的先給，並標示 offline。
+ * 全部在裝置上算；後端只提供課程與公告資料。離線時用上次下載的資料，能給的先給，並標示 offline。
  *
  * @param {ReturnType<import('./context.js').createContext>} ctx
  * @param {{listTodos: () => Promise<any>, getProfile: () => Promise<any>}} device
@@ -20,18 +23,24 @@ export function homeOperations(ctx, device) {
       const term = meta?.defaultTerm || (await ctx.term());
       const plan = ctx.planIds(term);
       const favorites = ctx.favorites(term);
-      const student = ctx.student();
 
-      const [ev, fav, feed, todos, profile] = await Promise.all([
+      const [ev, feed, todos, profile] = await Promise.all([
         ctx.evaluate(term, state).catch(e => {
           if (e.code !== 'unavailable') throw e;
           return null;
         }),
-        favorites.length ? ctx.soft('lookupCourses', { term, ids: favorites.slice(0, 4), plan, student }, state) : null,
-        ctx.soft('getFeed', { reader: ctx.reader(), limit: 3 }, state),
+        feedTop(ctx, 3, state),
         device.listTodos(),
         device.getProfile(),
       ]);
+      // 收藏的前 4 門：和課表的關係（課程資料在檢查課表時已經準備好）
+      const cat = ev ? await ctx.catalog(term) : null;
+      let fav = null;
+      if (cat && favorites.length) {
+        const mine = resolve(cat, plan).courses;
+        const inPlan = new Set(mine.map(c => c.id));
+        fav = { items: resolve(cat, favorites.slice(0, 4)).courses.map(c => itemOf(c, mine, inPlan, ctx.audit())) };
+      }
 
       // 今天（週末時是下週一）的課
       let day = now.getDay();
@@ -43,7 +52,7 @@ export function homeOperations(ctx, device) {
       const periods = meta?.periods || [];
       const segs = (ev?.courses || []).flatMap(c => (c.segments || []).filter(s => s.day === day).map(s => ({ c, s })))
         .sort((x, y) => x.s.from - y.s.from || x.s.to - y.s.to);
-      // 衝堂只由後端 Model 判斷：這裡只看那門課的時段有沒有落在後端算出的衝堂時段裡
+      // 衝堂照課表檢查算出的衝堂時段：只看那門課的時段有沒有落在裡面
       const conflict = new Set(ev?.conflictSlots || []);
       const clashes = s => Array.from({ length: s.to - s.from + 1 }, (_, k) => `${s.day}-${s.from + k}`).some(k => conflict.has(k));
       const minutes = now.getHours() * 60 + now.getMinutes();

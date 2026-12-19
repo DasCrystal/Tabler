@@ -1,4 +1,7 @@
 // Package service 是後端 Model 對外的操作：Controller（HTTPS 處理）只呼叫這裡。
+//
+// 後端只做兩件事：提供資料（課程、代碼表、公告），以及驗證（登入、權限、寫入時的檢查）。
+// 查課、衝堂、學分上限、畢業門檻、河道排序這些計算都在前端 Model，使用者的課表與修課紀錄不會送到伺服器。
 // 每個操作自己檢查輸入、權限與業務規則；Controller 只負責把 HTTP 轉成呼叫、把結果與錯誤轉回 HTTP。
 package service
 
@@ -6,14 +9,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/DasCrystal/Tabler/model/backend/account"
 	"github.com/DasCrystal/Tabler/model/backend/announce"
 	"github.com/DasCrystal/Tabler/model/backend/catalog"
-	"github.com/DasCrystal/Tabler/model/backend/planner"
-	"github.com/DasCrystal/Tabler/model/backend/search"
 	"github.com/DasCrystal/Tabler/model/backend/store"
 )
 
@@ -69,23 +69,18 @@ func fromStore(err error, what string) error {
 type Config struct {
 	// SetupToken 第一次建立 yggdrasil 帳號用的權杖（正式環境放在 Workers 的 secret）。空白時關閉這個功能。
 	SetupToken string
-	// CacheCatalog 在同一個行程裡記住課程目錄（本機開發伺服器用；Workers 每個請求是新的執行環境，不需要）。
-	CacheCatalog bool
 }
 
-// Service 是後端 Model。
+// Service 是後端 Model。不在記憶體裡留資料，同一個 Service 可以同時處理很多請求。
 type Service struct {
 	db  *store.DB
 	cfg Config
 	Now func() time.Time
-
-	mu    sync.Mutex
-	cache map[string]*catalog.Catalog
 }
 
 // New 建立後端 Model。
 func New(db *store.DB, cfg Config) *Service {
-	return &Service{db: db, cfg: cfg, Now: func() time.Time { return time.Now().UTC() }, cache: map[string]*catalog.Catalog{}}
+	return &Service{db: db, cfg: cfg, Now: func() time.Time { return time.Now().UTC() }}
 }
 
 func (s *Service) now() time.Time { return s.Now().UTC().Truncate(time.Second) }
@@ -122,19 +117,17 @@ type TermInfo struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// Meta 是前端需要的選項與代碼表。
+// Meta 是代碼表、學校規定與各學期課程資料的版本。
 type Meta struct {
-	Terms         []TermInfo           `json:"terms"`
-	DefaultTerm   string               `json:"defaultTerm"`
-	Periods       []catalog.Period     `json:"periods"`
-	Types         []string             `json:"types"`
-	Systems       []string             `json:"systems"`
-	Departments   []catalog.Department `json:"departments"`
-	Sorts         []string             `json:"sorts"`
-	CreditCap     int                  `json:"creditCap"`
-	Categories    []string             `json:"categories"`
-	MaxPlanSize   int                  `json:"maxPlanSize"`
-	MaxCandidates int                  `json:"maxCandidates"`
+	Terms       []TermInfo       `json:"terms"`
+	DefaultTerm string           `json:"defaultTerm"`
+	Periods     []catalog.Period `json:"periods"`
+	Types       []string         `json:"types"`
+	Systems     []string         `json:"systems"`
+	Departments []catalog.Code   `json:"departments"` // 開課單位代碼前兩碼 → 系所
+	SystemCodes []catalog.Code   `json:"systemCodes"` // 開課單位代碼第 4 碼 → 學制
+	CreditCap   int              `json:"creditCap"`
+	Categories  []string         `json:"categories"`
 }
 
 // Meta 代碼表與各學期的資料版本。
@@ -144,14 +137,13 @@ func (s *Service) Meta(ctx context.Context) (Meta, error) {
 		return Meta{}, err
 	}
 	m := Meta{Terms: []TermInfo{}, Periods: catalog.Periods, Types: catalog.Types, Systems: catalog.Systems,
-		Departments: catalog.Departments(), Sorts: search.Sorts, CreditCap: planner.CreditCap, Categories: announce.Categories,
-		MaxPlanSize: planner.MaxPlanSize, MaxCandidates: planner.MaxCandidates}
+		Departments: catalog.Departments(), SystemCodes: catalog.SystemCodes(), CreditCap: catalog.CreditCap,
+		Categories: announce.Categories}
 	for _, t := range terms {
 		if t.CurrentVersion == 0 {
 			continue
 		}
-		m.Terms = append(m.Terms, TermInfo{Term: t.Term, Name: t.Name, IsDefault: t.IsDefault, UpdatedAt: t.UpdatedAt,
-			ETag: catalog.NewCatalog(t.Term, t.CurrentVersion, t.Rev, nil).ETag()})
+		m.Terms = append(m.Terms, termInfo(t))
 		if m.DefaultTerm == "" { // 學期已依「預設在前、其餘由新到舊」排序
 			m.DefaultTerm = t.Term
 		}
@@ -159,45 +151,9 @@ func (s *Service) Meta(ctx context.Context) (Meta, error) {
 	return m, nil
 }
 
-// Catalog 取得某學期目前版本的課程目錄（不含摘要與備註）。term 空白時用預設學期。
-func (s *Service) Catalog(ctx context.Context, term string) (*catalog.Catalog, error) {
-	t, err := s.term(ctx, term)
-	if err != nil {
-		return nil, err
-	}
-	if s.cfg.CacheCatalog {
-		s.mu.Lock()
-		c := s.cache[t.Term]
-		s.mu.Unlock()
-		if c != nil && c.Version == t.CurrentVersion && c.Rev == t.Rev {
-			return c, nil
-		}
-	}
-	body, err := s.db.Snapshot(ctx, t.Term, t.CurrentVersion, t.Rev)
-	if errors.Is(err, store.ErrNotFound) {
-		if body, err = s.db.CoursesJSON(ctx, t.CurrentVersion, false); err == nil {
-			// 快照存不進去也不影響這次查詢，下次再試。
-			_ = s.db.SaveSnapshot(ctx, t.Term, t.CurrentVersion, t.Rev, body, s.now())
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	rows, err := store.DecodeCourses(body)
-	if err != nil {
-		return nil, err
-	}
-	courses := make([]*catalog.Course, len(rows))
-	for i, r := range rows {
-		courses[i] = catalog.New(t.Term, r.Record, r.Withdrawn, r.Rev)
-	}
-	c := catalog.NewCatalog(t.Term, t.CurrentVersion, t.Rev, courses)
-	if s.cfg.CacheCatalog {
-		s.mu.Lock()
-		s.cache[t.Term] = c
-		s.mu.Unlock()
-	}
-	return c, nil
+func termInfo(t store.Term) TermInfo {
+	return TermInfo{Term: t.Term, Name: t.Name, IsDefault: t.IsDefault, UpdatedAt: t.UpdatedAt,
+		ETag: catalog.ETag(t.Term, t.CurrentVersion, t.Rev)}
 }
 
 // term 讀學期；空白時用預設學期。

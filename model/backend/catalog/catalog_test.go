@@ -20,31 +20,6 @@ func TestSeedLoads(t *testing.T) {
 	}
 }
 
-func TestNewDerivesFields(t *testing.T) {
-	r := catalog.Record{ID: "11140039401200", Name: "基本護理學與實作", DeptCode: "11140", Type: "專業必修", Grade: 2,
-		Teacher: "王小明、陳大華", Meetings: []catalog.Meeting{{Day: 4, Periods: []int{1, 2, 4}, Room: "S401"}, {Day: 5, Periods: []int{6, 7}, Room: ""}}}
-	c := catalog.New("1151", r, false, 1)
-	if c.DeptName != "護理系" || c.System != "四技" {
-		t.Errorf("系所與學制：%s %s", c.DeptName, c.System)
-	}
-	if !reflect.DeepEqual(c.Teachers, []string{"王小明", "陳大華"}) {
-		t.Errorf("教師：%v", c.Teachers)
-	}
-	if !reflect.DeepEqual(c.Slots, []string{"4-1", "4-2", "4-4", "5-6", "5-7"}) {
-		t.Errorf("時段：%v", c.Slots)
-	}
-	want := []catalog.Segment{{Day: 4, From: 1, To: 2, Room: "S401"}, {Day: 4, From: 4, To: 4, Room: "S401"}, {Day: 5, From: 6, To: 7}}
-	if !reflect.DeepEqual(c.Segments, want) {
-		t.Errorf("方塊：%v", c.Segments)
-	}
-	if !reflect.DeepEqual(c.Rooms, []string{"S401"}) {
-		t.Errorf("教室：%v", c.Rooms)
-	}
-	if c.FirstMeetingOrder() != 401 {
-		t.Errorf("排序值 %d", c.FirstMeetingOrder())
-	}
-}
-
 func TestRunsAndSlotKeys(t *testing.T) {
 	if got := catalog.Runs([]int{5, 1, 2, 3, 3}); !reflect.DeepEqual(got, [][2]int{{1, 3}, {5, 5}}) {
 		t.Errorf("Runs %v", got)
@@ -64,9 +39,8 @@ func TestRepeatedPeriodsForTwoRooms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := catalog.New("1151", r, false, 1)
-	if !reflect.DeepEqual(c.Slots, []string{"2-1", "2-2"}) || len(r.Validate()) != 0 {
-		t.Errorf("同時用兩間教室的課應整理成不重複的節次：%v %v", c.Slots, r.Validate())
+	if !reflect.DeepEqual(r.Meetings[0].Periods, []int{1, 2}) || len(r.Validate()) != 0 {
+		t.Errorf("同時用兩間教室的課應整理成不重複的節次：%v %v", r.Meetings[0].Periods, r.Validate())
 	}
 }
 
@@ -128,20 +102,24 @@ func TestDiff(t *testing.T) {
 	}
 }
 
-func TestCatalogLookups(t *testing.T) {
-	cat, err := fixture.Catalog()
-	if err != nil {
-		t.Fatal(err)
+func TestCodesAndETag(t *testing.T) {
+	if got := catalog.DepartmentName("11140"); got != "護理系" {
+		t.Errorf("系所：%s", got)
 	}
-	c, ok := cat.Get("111400303012B0")
-	if !ok || c.Name != "身體評估與實作" {
-		t.Fatalf("找不到身體評估與實作（二Ｂ）")
+	if got := catalog.SystemName("11140"); got != "四技" {
+		t.Errorf("學制：%s", got)
 	}
-	alts := cat.Alternatives(c)
-	if len(alts) != 5 {
-		t.Errorf("身體評估與實作應有 5 個其他班，實際 %d", len(alts))
+	depts, systems := catalog.Departments(), catalog.SystemCodes()
+	if len(depts) != 16 || depts[0] != (catalog.Code{Code: "11", Name: "護理系"}) {
+		t.Errorf("系所代碼表：%v", depts)
 	}
-	if cat.ETag() != `"1151-1-0"` {
-		t.Errorf("ETag %s", cat.ETag())
+	if len(systems) != 9 || systems[3] != (catalog.Code{Code: "4", Name: "四技"}) {
+		t.Errorf("學制代碼表：%v", systems)
+	}
+	if got := catalog.ETag("1151", 1, 0); got != `"1151-1-0"` {
+		t.Errorf("ETag %s", got)
+	}
+	if got := catalog.SlotText([]string{"3-7", "3-6", "1-2", "x"}); got != "週一第 2 節、週三第 6–7 節" {
+		t.Errorf("時段文字：%s", got)
 	}
 }

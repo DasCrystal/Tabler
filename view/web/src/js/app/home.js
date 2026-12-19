@@ -60,7 +60,7 @@ function planTile(h, clash) {
   let mini = '';
   for (let n = 1; n <= 8; n++) for (let d = 1; d <= 5; d++) mini += `<i class="${cx.has(`${d}-${n}`) ? 'x' : used.has(`${d}-${n}`) ? 'on' : ''}"></i>`;
   const note = p.unchecked.length
-    ? `<p class="s13 b">有 ${p.unchecked.length} 門離線時加入的課，連上網路後才會檢查衝堂。</p>`
+    ? `<p class="s13 b">有 ${p.unchecked.length} 門課還沒檢查衝堂，連上網路後才會檢查。</p>`
     : clash
       ? `<p class="s13 bad b">有 ${clash} 節衝堂，選課前要先處理。</p>`
       : '<p class="s13">沒有衝堂。</p>';

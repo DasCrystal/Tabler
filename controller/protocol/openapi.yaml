@@ -18,15 +18,18 @@ info:
     - 路徑裡的 {參數} 取自輸入物件的同名欄位。
     - GET 與 DELETE 其餘的欄位放在網址參數；POST、PUT、PATCH 其餘的欄位是 JSON 內容。
     - 會改資料的請求要帶 X-Dbg-Csrf: 1 標頭（防跨站請求），登入狀態放在 HttpOnly Cookie。
-    - x-safe: true 表示這個 POST 只是查詢、不會改資料（因為要帶使用者自己的課表與修課紀錄，所以用 POST）。
+    - x-safe: true 表示這個 POST 不會改資料（目前沒有這種操作；GET 一律是 safe）。
     - x-offline: true 表示離線時可以回最近一次的結果，並在回應加上 "stale": true。
 
     每個操作只列出它特有的狀態碼。x-common-errors 列的是所有操作都可能回的共通錯誤，格式都是 Error：
     400 格式不對、401 需要登入、403 跨站請求或沒有權限、405 方法不對、413 內容太大、415 不是 JSON、
     500 伺服器出錯、503 資料還沒準備好。GET 操作有 ETag 時，帶 If-None-Match 可能回 304（沒有內容）。
 
-    學生與教職員（user）在伺服器上沒有帳號也沒有任何紀錄：課表、收藏、已讀、學校帳密都只存在自己的裝置，
-    查詢時才把需要的部分放在請求裡，伺服器算完就丟。
+    後端 Model 只做兩件事：提供資料（課程、代碼表、公告）與驗證（登入、權限、寫入時的檢查）。
+    查課、衝堂、學分上限、換班與空堂找課、畢業門檻、河道排序都由前端 Model 在裝置上計算。
+
+    學生與教職員（user）在伺服器上沒有帳號也沒有任何紀錄：課表、收藏、修課紀錄、已讀、學校帳密都只存在自己的裝置，
+    也不會送到伺服器。
 x-common-errors: [400, 401, 403, 405, 413, 415, 500, 503]
 servers:
   - url: /
@@ -51,64 +54,31 @@ paths:
       summary: 代碼表與各學期的資料版本
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Meta' } } } }
-  /api/v1/terms/{term}/search:
-    post:
-      operationId: searchCourses
+  /api/v1/terms/{term}/courses:
+    get:
+      operationId: listCourses
       x-model: backend
-      x-safe: true
       x-offline: true
       tags: [查課]
-      summary: 查課（關鍵字、課別、系所、年級、時段、不衝堂、適合我）
+      summary: 一個學期的全部課程（存的欄位，不含摘要與備註）；資料沒變時回 304
+      description: |
+        每門課是 rows 裡的一個陣列，欄位順序見 columns。meetings 是 [[星期, [節次…], 教室]…]，withdrawn 是 0 或 1。
+        回應的 ETag 和 etag 欄位、getMeta 裡這學期的 etag 相同，前端 Model 用它判斷要不要重新下載。
       parameters: [{ $ref: '#/components/parameters/term' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                criteria: { $ref: '#/components/schemas/Criteria' }
-                context: { $ref: '#/components/schemas/SearchContext' }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SearchResult' } } } }
-        '400': { $ref: '#/components/responses/Error' }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CourseTable' } } } }
         '404': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
   /api/v1/terms/{term}/courses/{id}:
     get:
       operationId: getCourse
       x-model: backend
       x-offline: true
       tags: [查課]
-      summary: 一門課的完整資料與同名的其他班
+      summary: 一門課存的全部欄位（含摘要與備註）
       parameters: [{ $ref: '#/components/parameters/term' }, { $ref: '#/components/parameters/courseId' }]
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CourseDetail' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/StoredCourseDetail' } } } }
         '404': { $ref: '#/components/responses/Error' }
-  /api/v1/terms/{term}/courses/lookup:
-    post:
-      operationId: lookupCourses
-      x-model: backend
-      x-safe: true
-      x-offline: true
-      tags: [查課]
-      summary: 一次查多門課（收藏、課表），標出已在課表、衝堂與門檻
-      parameters: [{ $ref: '#/components/parameters/term' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                ids: { type: array, items: { type: string }, maxItems: 200 }
-                plan: { $ref: '#/components/schemas/PlanIds' }
-                student: { $ref: '#/components/schemas/StudentProfile' }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LookupResult' } } } }
-        '400': { $ref: '#/components/responses/Error' }
   /api/v1/terms/{term}/units:
     get:
       operationId: listUnits
@@ -139,49 +109,13 @@ paths:
                   etag: { type: string }
                   stale: { type: boolean }
         '404': { $ref: '#/components/responses/Error' }
-  /api/v1/terms/{term}/plan/evaluate:
-    post:
-      operationId: evaluatePlan
+  /api/v1/announcements:
+    get:
+      operationId: listAnnouncements
       x-model: backend
-      x-safe: true
       x-offline: true
-      tags: [預選課表]
-      summary: 檢查預選課表：衝堂、學分、畢業門檻、這週哪天還能補課
-      parameters: [{ $ref: '#/components/parameters/term' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                plan: { $ref: '#/components/schemas/PlanIds' }
-                student: { $ref: '#/components/schemas/StudentProfile' }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PlanEvaluation' } } } }
-        '400': { $ref: '#/components/responses/Error' }
-  /api/v1/terms/{term}/plan/candidates:
-    post:
-      operationId: getCandidates
-      x-model: backend
-      x-safe: true
-      x-offline: true
-      tags: [預選課表]
-      summary: 空堂能修的課（slot），或同名課程的其他班（swap）
-      parameters: [{ $ref: '#/components/parameters/term' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                plan: { $ref: '#/components/schemas/PlanIds' }
-                student: { $ref: '#/components/schemas/StudentProfile' }
-                slot: { type: string, description: 星期-節次，例如 3-6 }
-                swap: { type: string, description: 要換班的開課代碼 }
+      tags: [公告]
+      summary: 此刻看得到的公告（不含內文），新發布的在前，最多 500 則；依讀者排序由前端 Model 做
       responses:
         '200':
           description: OK
@@ -189,32 +123,11 @@ paths:
             application/json:
               schema:
                 type: object
+                additionalProperties: false
                 required: [items]
                 properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Candidate' } }
-        '400': { $ref: '#/components/responses/Error' }
-  /api/v1/feed:
-    post:
-      operationId: getFeed
-      x-model: backend
-      x-safe: true
-      x-offline: true
-      tags: [公告]
-      summary: 公告河道（依讀者的系級、已讀、追蹤與靜音排序）
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                reader: { $ref: '#/components/schemas/Reader' }
-                cursor: { type: string }
-                limit: { type: integer, minimum: 0, maximum: 50 }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/FeedPage' } } } }
-        '400': { $ref: '#/components/responses/Error' }
+                  items: { type: array, items: { $ref: '#/components/schemas/AnnouncementBrief' } }
+                  stale: { type: boolean }
   /api/v1/announcements/{id}:
     get:
       operationId: getAnnouncement
@@ -655,7 +568,7 @@ paths:
                 type: object
                 required: [course]
                 properties:
-                  course: { $ref: '#/components/schemas/Course' }
+                  course: { $ref: '#/components/schemas/StoredCourse' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
     put:
@@ -705,7 +618,8 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
 
   # ─────────────────────────── 前端 Model ───────────────────────────
-  # 以下操作由裝置上的前端 Model 回答。需要後端資料時，前端 Model 會帶著使用者自己的資料呼叫上面的後端操作。
+  # 以下操作由裝置上的前端 Model 回答。需要後端資料時，前端 Model 呼叫上面的後端操作下載資料，
+  # 計算都在裝置上做，使用者自己的資料不會送出去。
   /app/v1/home:
     post:
       operationId: getHome
@@ -747,7 +661,7 @@ paths:
       operationId: findCourses
       x-model: frontend
       tags: [查課]
-      summary: 查課；前端 Model 補上自己的課表與修課紀錄後呼叫 searchCourses
+      summary: 查課（關鍵字、課別、系所、年級、時段、不衝堂、適合我）；用 listCourses 下載的課程在裝置上查
       requestBody:
         content:
           application/json:
@@ -779,7 +693,7 @@ paths:
       operationId: getPlan
       x-model: frontend
       tags: [預選課表]
-      summary: 預選課表與檢查結果；離線時用上次的檢查結果，新加的課標為還沒檢查
+      summary: 預選課表與檢查結果；離線時用上次下載的課程資料檢查，裝置上還沒有課程資料時新加的課標為還沒檢查
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MyPlan' } } } }
   /app/v1/plan/add:
@@ -829,7 +743,7 @@ paths:
       operationId: getMyCandidates
       x-model: frontend
       tags: [預選課表]
-      summary: 空堂能修的課或換班的選擇（帶自己的課表與修課紀錄呼叫 getCandidates）
+      summary: 空堂能修的課（slot）或同名課程的其他班（swap），在裝置上計算
       requestBody:
         content:
           application/json:
@@ -882,7 +796,7 @@ paths:
       operationId: getMyFeed
       x-model: frontend
       tags: [公告]
-      summary: 我的公告河道（帶自己的系級、已讀、追蹤與靜音呼叫 getFeed）
+      summary: 我的公告河道：listAnnouncements 的公告依自己的系級、已讀、追蹤與靜音在裝置上排序
       requestBody:
         content:
           application/json:
@@ -1119,7 +1033,41 @@ components:
         meetings: { type: [array, 'null'], items: { $ref: '#/components/schemas/Meeting' } }
         note: { type: string }
         abstract: { type: string }
+    StoredCourse:
+      description: 後端存的一門課：原系統的欄位加上學期、是否下架與 rev
+      allOf:
+        - { $ref: '#/components/schemas/Record' }
+        - type: object
+          required: [term, withdrawn, rev]
+          properties:
+            term: { type: string }
+            withdrawn: { type: boolean }
+            rev: { type: integer, description: 每次修改加一，修改時要帶回來 }
+    StoredCourseDetail:
+      type: object
+      additionalProperties: false
+      required: [course, etag]
+      properties:
+        course: { $ref: '#/components/schemas/StoredCourse' }
+        etag: { type: string }
+        stale: { type: boolean }
+    CourseTable:
+      type: object
+      additionalProperties: false
+      required: [term, etag, columns, rows]
+      properties:
+        term: { type: string }
+        etag: { type: string }
+        columns:
+          type: array
+          items: { type: string }
+          description: id, group, className, name, englishName, deptCode, grade, type, credits, enrolled, weeks, weeklyHours, teacher, meetings, note, abstract, withdrawn, rev, updatedAt
+        rows:
+          type: array
+          items: { type: array, minItems: 19, maxItems: 19 }
+        stale: { type: boolean }
     Course:
+      description: 前端 Model 從 StoredCourse 推導出系所名稱、學制、教師、時段與課表方塊
       allOf:
         - { $ref: '#/components/schemas/Record' }
         - type: object
@@ -1156,27 +1104,6 @@ components:
       type: [array, 'null']
       maxItems: 60
       items: { type: string }
-    StudentProfile:
-      type: [object, 'null']
-      description: 學生自己的系級與修課紀錄；只用來計算，不會保存
-      properties:
-        dept: { type: string }
-        grade: { type: integer }
-        passed: { type: [array, 'null'], items: { type: string } }
-        requirements:
-          type: [array, 'null']
-          items:
-            type: object
-            properties:
-              category: { type: string }
-              have: { type: integer }
-              need: { type: integer }
-    SearchContext:
-      type: object
-      additionalProperties: false
-      properties:
-        plan: { $ref: '#/components/schemas/PlanIds' }
-        student: { $ref: '#/components/schemas/StudentProfile' }
     Contribution:
       type: object
       required: [status]
@@ -1290,7 +1217,7 @@ components:
         updatedAt: { type: string, format: date-time }
     Meta:
       type: object
-      required: [terms, defaultTerm, periods, types, systems, departments, sorts, creditCap, categories, maxPlanSize, maxCandidates]
+      required: [terms, defaultTerm, periods, types, systems, departments, systemCodes, creditCap, categories]
       properties:
         terms: { type: array, items: { $ref: '#/components/schemas/TermInfo' } }
         defaultTerm: { type: string }
@@ -1305,20 +1232,17 @@ components:
               end: { type: string }
         types: { type: array, items: { type: string } }
         systems: { type: array, items: { type: string } }
-        departments:
-          type: array
-          items:
-            type: object
-            required: [code, name]
-            properties:
-              code: { type: string }
-              name: { type: string }
-        sorts: { type: array, items: { type: string } }
-        creditCap: { type: integer }
+        departments: { type: array, items: { $ref: '#/components/schemas/Code' }, description: 開課單位代碼前兩碼對應的系所 }
+        systemCodes: { type: array, items: { $ref: '#/components/schemas/Code' }, description: 開課單位代碼第 4 碼對應的學制 }
+        creditCap: { type: integer, description: 每學期學分上限 }
         categories: { type: array, items: { type: string } }
-        maxPlanSize: { type: integer }
-        maxCandidates: { type: integer }
         stale: { type: boolean }
+    Code:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
     Audience:
       type: object
       properties:
@@ -1366,26 +1290,33 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         stale: { type: boolean }
+    AnnouncementBrief:
+      type: object
+      description: 河道用的精簡版公告（不含內文、連結與管理欄位）
+      required: [id, posterId, posterName, posterDept, title, category, priority, audience, publishAt, expiresAt, deadlineAt, pinnedUntil]
+      properties:
+        id: { type: integer }
+        posterId: { type: integer }
+        posterName: { type: string }
+        posterDept: { type: string }
+        title: { type: string }
+        category: { type: string }
+        priority: { type: integer }
+        audience: { $ref: '#/components/schemas/Audience' }
+        publishAt: { type: string, format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        deadlineAt: { type: [string, 'null'], format: date-time }
+        pinnedUntil: { type: [string, 'null'], format: date-time }
     ScoredAnnouncement:
+      description: 前端 Model 依讀者排序後的公告
       allOf:
-        - { $ref: '#/components/schemas/Announcement' }
+        - { $ref: '#/components/schemas/AnnouncementBrief' }
         - type: object
           required: [score, reasons, read]
           properties:
             score: { type: number }
             reasons: { type: [array, 'null'], items: { type: string } }
             read: { type: boolean }
-    Reader:
-      type: object
-      additionalProperties: false
-      description: 讀者自己的資料；只用來排序，不會保存
-      properties:
-        dept: { type: string }
-        grade: { type: integer }
-        role: { type: string, enum: ['', student, staff] }
-        read: { type: [array, 'null'], items: { type: integer } }
-        muted: { type: [array, 'null'], items: { type: integer } }
-        followed: { type: [array, 'null'], items: { type: integer } }
     FeedPage:
       type: object
       required: [items, next, at, unread]
@@ -1530,7 +1461,7 @@ components:
       type: object
       required: [course, warnings]
       properties:
-        course: { $ref: '#/components/schemas/Course' }
+        course: { $ref: '#/components/schemas/StoredCourse' }
         warnings: { type: [array, 'null'], items: { type: string } }
 
     # ── 前端 Model 的資料 ──

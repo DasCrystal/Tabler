@@ -1,16 +1,21 @@
 import { fail } from '../../controller/frontend/errors.js';
 import { DEMO_FAVORITES, DEMO_PLAN, DEMO_PROFILE, DEMO_RECORD, DEMO_TERM } from './demo.js';
+import { createAudit } from './rules/audit.js';
+import { createCatalog, createCodes } from './rules/catalog.js';
+import { CREDIT_CAP, evaluate } from './rules/planner.js';
 
 /**
  * 前端 Model 各部分共用的資料與工具。
  *
  * 裝置上存的東西（鍵）：
  *   profile                身分、姓名、系級（demo 表示示範資料）
- *   record                 修課紀錄（已修課名與各類門檻），只用來請後端計算，不會保存在伺服器
- *   plan:<學期> / unchecked:<學期> / evaluation:<學期>   預選課表、離線時加入還沒檢查的課、上次的檢查結果
+ *   record                 修課紀錄（已修課名與各類門檻），只在裝置上計算門檻
+ *   plan:<學期> / unchecked:<學期>   預選課表、沒有課程資料時加入、還沒檢查的課
  *   favorites:<學期>       收藏
  *   feed                   公告已讀、追蹤、靜音
  *   todos / settings / school-account / meta
+ *
+ * 課程資料表與公告清單由 Controller 的離線快取保存（離線時用上次下載的）。
  *
  * @param {object} deps
  * @param {(op: string, input?: object) => Promise<any>} deps.call 只能呼叫後端操作的 Controller
@@ -18,8 +23,30 @@ import { DEMO_FAVORITES, DEMO_PLAN, DEMO_PROFILE, DEMO_RECORD, DEMO_TERM } from 
  * @param {() => Date} deps.now
  */
 export function createContext({ call, store, now }) {
-  const courses = new Map(); // 開課代碼 → 最近看過的課（離線時顯示課名用）
   let metaMemo = null;
+  const catalogs = new Map(); // 學期 → { etag, stale, value }
+  const loading = new Map(); // 學期 → 下載中的 Promise（同一學期同時只下載一次）
+
+  /** 下載（或從離線快取拿）課程資料表並建成目錄；離線又沒有快取時，有舊的就用舊的 */
+  const load = (term, meta, previous) => {
+    if (!loading.has(term)) {
+      const job = (async () => {
+        let table = null;
+        try {
+          table = await call('listCourses', { term });
+        } catch (e) {
+          if (!ctx.isOffline(e)) throw e;
+        }
+        if (!table) return previous ? { ...previous, stale: true } : null;
+        const value = previous && previous.etag === table.etag ? previous.value : createCatalog(table, createCodes(meta));
+        const memo = { etag: table.etag, stale: table.stale === true, value };
+        catalogs.set(term, memo);
+        return memo;
+      })().finally(() => loading.delete(term));
+      loading.set(term, job);
+    }
+    return loading.get(term);
+  };
 
   const ctx = {
     call,
@@ -42,7 +69,7 @@ export function createContext({ call, store, now }) {
       }
     },
 
-    /** 代碼表與預設學期；一分鐘內重用，離線時用上次存的 */
+    /** 代碼表、門檻規則與各學期的資料版本；一分鐘內重用，離線時用上次存的 */
     async meta() {
       if (metaMemo && now() - metaMemo.at < 60_000) return metaMemo.value;
       try {
@@ -58,13 +85,48 @@ export function createContext({ call, store, now }) {
       }
     },
 
-    async term() {
+    /** 離線又沒有存過時回傳 null */
+    async metaOrNull() {
       try {
-        return (await ctx.meta()).defaultTerm;
+        return await ctx.meta();
       } catch (e) {
-        if (ctx.isOffline(e)) return DEMO_TERM;
+        if (ctx.isOffline(e)) return null;
         throw e;
       }
+    },
+
+    async term() {
+      return (await ctx.metaOrNull())?.defaultTerm || DEMO_TERM;
+    },
+
+    /** 系所與學制的代碼表 */
+    async codes() {
+      return createCodes(await ctx.metaOrNull());
+    },
+
+    /** 每學期學分上限 */
+    async creditCap() {
+      return (await ctx.metaOrNull())?.creditCap || CREDIT_CAP;
+    },
+
+    /**
+     * 這學期的課程目錄。資料版本（getMeta 的 etag）沒變就用記住的，不必再下載；
+     * 離線時用上次下載的（每次都再試一次連網），並記下 state.offline。離線又從來沒下載過時回傳 null。
+     */
+    async catalog(term, state = {}) {
+      const meta = await ctx.metaOrNull();
+      const etag = meta?.terms?.find(t => t.term === term)?.etag;
+      let memo = catalogs.get(term);
+      if (!memo || memo.stale || (etag && memo.etag !== etag)) memo = await load(term, meta, memo);
+      if (!memo || memo.stale) state.offline = true;
+      return memo ? memo.value : null;
+    },
+
+    /** 課程目錄；沒有時（離線又沒下載過）丟出 unavailable */
+    async requireCatalog(term, state) {
+      const cat = await ctx.catalog(term, state);
+      if (!cat) throw fail('unavailable', '目前離線，這台裝置還沒有這學期的課程資料，連上網路後再試');
+      return cat;
     },
 
     profile() {
@@ -80,13 +142,16 @@ export function createContext({ call, store, now }) {
       return { passed: Array.isArray(r.passed) ? r.passed : [], requirements: Array.isArray(r.requirements) ? r.requirements : [] };
     },
 
-    /** 請後端計算門檻與「適合我」用的學生資料；教職員與訪客為 null */
+    /** 計算門檻與「適合我」用的學生資料；教職員與訪客為 null */
     student() {
       const p = ctx.profile();
       if (p.role !== 'student' || !p.dept) return null;
       const r = ctx.record();
       return { dept: p.dept, grade: p.grade, passed: r.passed, requirements: r.requirements };
     },
+
+    /** 門檻計算；教職員與訪客為 null */
+    audit: () => createAudit(ctx.student()),
 
     // 示範學期還沒動過課表與收藏時用示範資料（「還原示範資料」就是把它們刪掉）
     planIds(term) {
@@ -123,67 +188,37 @@ export function createContext({ call, store, now }) {
       store.set('feed', { read: s.read.slice(-500), followed: s.followed, muted: s.muted });
     },
 
-    /** 公告河道用的讀者資料（系級、身分、已讀、追蹤、靜音），只用來排序 */
+    /** 公告河道用的讀者資料（系級、身分、已讀、追蹤、靜音），只在裝置上排序 */
     reader() {
       const p = ctx.profile();
       const s = ctx.feedState();
-      return { dept: p.dept, grade: p.grade, role: p.role, read: s.read, muted: s.muted, followed: s.followed };
+      return { dept: p.dept || '', grade: p.grade, role: p.role || '', read: s.read, muted: s.muted, followed: s.followed };
     },
-
-    /** 記住看過的課，離線時還能顯示課名 */
-    remember(list) {
-      for (const c of list || []) {
-        if (c && typeof c.id === 'string') {
-          courses.delete(c.id);
-          courses.set(c.id, c);
-        }
-      }
-      while (courses.size > 600) courses.delete(courses.keys().next().value);
-    },
-    course: id => courses.get(id) || null,
 
     /**
-     * 檢查預選課表（衝堂、學分、門檻、每週狀況）。連線時清掉「還沒檢查」的標記並存下結果；
-     * 離線時用上次的結果，加上之後加入、還沒檢查的課。
+     * 檢查預選課表（衝堂、學分、門檻、每週狀況），全部在裝置上算。
+     * 離線時用上次下載的課程資料（stale）；這台裝置從沒下載過時丟出 unavailable。
      */
     async evaluate(term, state = {}) {
       const ids = ctx.planIds(term);
-      let ev = null;
+      const local = {};
+      let cat;
       try {
-        ev = await call('evaluatePlan', { term, plan: ids, student: ctx.student() });
-      } catch (e) {
-        if (!ctx.isOffline(e)) throw e;
+        cat = await ctx.catalog(term, local);
+      } finally {
+        if (local.offline) state.offline = true;
       }
-      if (ev && !ev.stale) {
-        ctx.remember(ev.courses);
-        store.set('evaluation:' + term, ev);
-        store.set('unchecked:' + term, []);
-        return { ...ev, unchecked: [] };
+      if (!cat) {
+        // 離線又從沒下載過課程資料：課表照樣列出，每門課都標成還沒檢查
+        const cap = await ctx.creditCap();
+        return { count: ids.length, credits: 0, cap, overCap: false, conflictSlots: [], conflictIds: [], ids, missing: [], withdrawn: [],
+          conflicts: [], courses: [], etag: '', unchecked: [...ids], stale: true };
       }
-      state.offline = true;
-      const last = ev || store.get('evaluation:' + term);
-      if (!last) throw fail('unavailable', '目前離線，連上網路後才能檢查課表');
-      ctx.remember(last.courses);
-      const keep = (last.courses || []).filter(c => ids.includes(c.id));
-      const added = ids.filter(id => !keep.some(c => c.id === id)).map(ctx.course).filter(Boolean);
-      const list = [...keep, ...added].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-      const unchecked = ids.filter(id => !(last.courses || []).some(c => c.id === id));
-      const conflicts = (last.conflicts || []).filter(x => ids.includes(x.a) && ids.includes(x.b));
-      const credits = list.reduce((n, c) => n + (c.credits || 0), 0);
-      return {
-        ...last,
-        ids: list.map(c => c.id),
-        count: list.length,
-        credits,
-        overCap: credits > last.cap,
-        conflicts,
-        conflictIds: [...new Set(conflicts.flatMap(x => [x.a, x.b]))],
-        conflictSlots: [...new Set(conflicts.flatMap(x => x.slots))].sort(),
-        courses: list,
-        missing: [],
-        unchecked,
-        stale: true,
-      };
+      const ev = evaluate(cat, ids, ctx.audit(), await ctx.creditCap());
+      store.set('unchecked:' + term, []);
+      const out = { ...ev, etag: cat.etag, unchecked: [] };
+      if (local.offline) out.stale = true;
+      return out;
     },
   };
   return ctx;

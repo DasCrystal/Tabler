@@ -351,3 +351,28 @@ func isUniqueViolation(err error) bool {
 	msg := err.Error()
 	return strings.Contains(msg, "UNIQUE constraint failed") || strings.Contains(msg, "PRIMARY KEY")
 }
+
+// UnitCount 是一個開課單位代碼在某一版有幾門（沒下架的）課。
+type UnitCount struct {
+	Code    string
+	Courses int
+}
+
+// UnitCounts 某一版各開課單位代碼（5 碼）的課數。
+func (s *DB) UnitCounts(ctx context.Context, version int64) ([]UnitCount, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT dept_code, COUNT(*) FROM courses
+		WHERE version_id = ? AND withdrawn = 0 AND length(dept_code) = 5 GROUP BY dept_code`, version)
+	if err != nil {
+		return nil, wrap("讀取開課單位", err)
+	}
+	defer rows.Close()
+	out := []UnitCount{}
+	for rows.Next() {
+		var u UnitCount
+		if err := rows.Scan(&u.Code, &u.Courses); err != nil {
+			return nil, wrap("讀取開課單位", err)
+		}
+		out = append(out, u)
+	}
+	return out, wrap("讀取開課單位", rows.Err())
+}

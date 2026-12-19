@@ -4,10 +4,10 @@
 
 架構依專案的 MVC 定義：
 
-- 後端 Model：Go 編成 WebAssembly，在 Cloudflare Workers 執行，資料在 D1。負責課程、查課、衝堂、畢業門檻、公告與河道排序、管理者與公告帳號。
-- 前端 Model：JavaScript，資料只存在使用者的裝置。負責預選課表、收藏、已讀、待辦、學校帳密。學生與教職員在伺服器上沒有任何紀錄。
+- 後端 Model：Go 編成 WebAssembly，在 Cloudflare Workers 執行，資料在 D1。只做兩件事：提供資料（課程、代碼表、公告）與驗證（登入、權限、寫入時的檢查）。
+- 前端 Model：JavaScript，在使用者的裝置上執行。查課、衝堂、學分上限、換班與空堂找課、畢業門檻、河道排序都在這裡算；預選課表、收藏、修課紀錄、已讀、待辦、學校帳密只存在裝置，不會送到伺服器。學生與教職員在伺服器上沒有任何紀錄。
 - View：Web（原生 JavaScript，不用套件）；之後的手機 App 用 Flutter。
-- Controller：一份定義檔（`controller/protocol/openapi.yaml`，64 個操作）加上前後端各一半。View 只能透過它和兩個 Model 溝通。
+- Controller：一份定義檔（`controller/protocol/openapi.yaml`，61 個操作）加上前後端各一半。View 只能透過它和兩個 Model 溝通。
 
 ## 快速開始
 
@@ -23,7 +23,7 @@ npm run e2e       # 端對端測試（先 npm i --no-save playwright@1 && npx pl
 
 開發伺服器有示範資料。管理頁在 http://127.0.0.1:8787/console.html ，帳號 `root`（管理者）或 `nursing`、`registrar` 等（公告帳號），密碼都是 `DemoPass2026`。
 
-正式環境用 GitHub Actions 手動部署到 Cloudflare，步驟見 `docs/04-技術說明與部署.md`。
+部署到 Cloudflare 是手動的，指令見 `docs/04-技術說明與部署.md`。
 
 ## 資料夾
 
@@ -37,7 +37,7 @@ npm run e2e       # 端對端測試（先 npm i --no-save playwright@1 && npx pl
 | `controller/frontend/` | Controller 的前端一半：View 唯一的入口、HTTPS 呼叫、離線快取 |
 | `tests/` | 端對端測試與測試共用的工具 |
 | `tools/` | 分層檢查、Worker 建置腳本 |
-| `.github/workflows/` | 測試（每次推送與 PR）、部署到 Cloudflare（手動） |
+| `.github/workflows/` | 測試（每次推送與 PR） |
 | `wrangler.jsonc` | Cloudflare Workers 設定 |
 | `reference/` | 第一版的單檔原型與使用者附圖 |
 

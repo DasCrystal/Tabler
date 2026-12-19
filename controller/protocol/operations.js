@@ -6,6 +6,7 @@
 
 export const operations = Object.freeze({
   getAnnouncement: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/announcements/{id}', safe: true, offline: true }), // 一則已發布的公告
+  listAnnouncements: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/announcements', safe: true, offline: true }), // 此刻看得到的公告（不含內文），新發布的在前，最多 500 則；依讀者排序由前端 Model 做
   login: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/auth/login', safe: false, offline: false }), // yggdrasil 或 poster 登入；成功時設定 HttpOnly Cookie
   logout: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/auth/logout', safe: false, offline: false }), // 登出這個裝置
   getMe: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/auth/me', safe: true, offline: false }), // 目前登入的帳號
@@ -30,33 +31,29 @@ export const operations = Object.freeze({
   stageImport: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/console/terms/{term}/imports', safe: false, offline: false }), // 上傳原系統的課程檔（JSON 或 CSV），回傳差異預覽；確認前不影響使用者
   rollbackTerm: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/console/terms/{term}/rollback', safe: false, offline: false }), // 回復到上一次匯入前（只能回一次）
   listVersions: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/console/terms/{term}/versions', safe: true, offline: false }), // 學期的匯入版本紀錄
-  getFeed: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/feed', safe: true, offline: true }), // 公告河道（依讀者的系級、已讀、追蹤與靜音排序）
   getMeta: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/meta', safe: true, offline: true }), // 代碼表與各學期的資料版本
   listPosters: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/posters', safe: true, offline: true }), // 有發布公告的單位（讀者追蹤或靜音用）
   setup: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/setup', safe: false, offline: false }), // 系統還沒有 yggdrasil 時，用部署時設定的權杖建立第一個
-  lookupCourses: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/courses/lookup', safe: true, offline: true }), // 一次查多門課（收藏、課表），標出已在課表、衝堂與門檻
-  getCourse: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/terms/{term}/courses/{id}', safe: true, offline: true }), // 一門課的完整資料與同名的其他班
-  getCandidates: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/plan/candidates', safe: true, offline: true }), // 空堂能修的課（slot），或同名課程的其他班（swap）
-  evaluatePlan: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/plan/evaluate', safe: true, offline: true }), // 檢查預選課表：衝堂、學分、畢業門檻、這週哪天還能補課
-  searchCourses: Object.freeze({ model: 'backend', method: 'POST', path: '/api/v1/terms/{term}/search', safe: true, offline: true }), // 查課（關鍵字、課別、系所、年級、時段、不衝堂、適合我）
+  getCourse: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/terms/{term}/courses/{id}', safe: true, offline: true }), // 一門課存的全部欄位（含摘要與備註）
+  listCourses: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/terms/{term}/courses', safe: true, offline: true }), // 一個學期的全部課程（存的欄位，不含摘要與備註）；資料沒變時回 304
   listUnits: Object.freeze({ model: 'backend', method: 'GET', path: '/api/v1/terms/{term}/units', safe: true, offline: true }), // 這學期有開課的開課單位（使用者在裝置上選自己的系級用）
   openAnnouncement: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 打開一則公告（會標成已讀）
   getCourseForMe: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 課程詳細資料，加上對我的狀態（已在課表、衝堂、門檻、收藏）
-  findCourses: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 查課；前端 Model 補上自己的課表與修課紀錄後呼叫 searchCourses
+  findCourses: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 查課（關鍵字、課別、系所、年級、時段、不衝堂、適合我）；用 listCourses 下載的課程在裝置上查
   toggleFavorite: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 收藏或取消收藏
   listFavorites: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 收藏的課與對我的狀態
   setPosterPreference: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 追蹤、取消追蹤、靜音或取消靜音一個單位
   getFeedPreferences: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 追蹤與靜音的單位
   markRead: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 標成已讀（ids 空白表示目前河道全部）
-  getMyFeed: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 我的公告河道（帶自己的系級、已讀、追蹤與靜音呼叫 getFeed）
+  getMyFeed: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 我的公告河道：listAnnouncements 的公告依自己的系級、已讀、追蹤與靜音在裝置上排序
   getGraduation: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 畢業門檻：各類已修、這次預選、還差多少，以及能補、不會衝堂的課
   getHome: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 首頁需要的所有資料：今天的課、預選、待辦、這週哪天能補課、收藏、門檻、公告
   addToPlan: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 加入一門課
-  getMyCandidates: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 空堂能修的課或換班的選擇（帶自己的課表與修課紀錄呼叫 getCandidates）
+  getMyCandidates: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 空堂能修的課（slot）或同名課程的其他班（swap），在裝置上計算
   removeFromPlan: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 移出一門課
   replaceInPlan: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 換班：把 from 換成 to，位置不變
   restorePlan: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 復原：把課表還原成之前的樣子
-  getPlan: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 預選課表與檢查結果；離線時用上次的檢查結果，新加的課標為還沒檢查
+  getPlan: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 預選課表與檢查結果；離線時用上次下載的課程資料檢查，裝置上還沒有課程資料時新加的課標為還沒檢查
   getPortfolio: Object.freeze({ model: 'frontend', safe: false, offline: false }), // e-profolio 學習歷程（示範資料）
   updateProfile: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 修改身分與系級
   getProfile: Object.freeze({ model: 'frontend', safe: false, offline: false }), // 這台裝置上的使用者資料（身分、系級；示範時是林小安）

@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -208,9 +209,17 @@ func TestAnnouncementsAndLog(t *testing.T) {
 	if err != nil || got.PosterName != "護理系辦" || got.Audience.Grades[0] != 3 || got.Rev != 1 || got.Audience.Roles == nil {
 		t.Fatalf("讀回公告：%+v %v", got, err)
 	}
-	feed, _ := s.FeedCandidates(ctx, now, 100)
-	if len(feed) != 1 || feed[0].ID != id {
-		t.Fatalf("河道候選只有已到發布時間的：%d", len(feed))
+	body, err := s.FeedJSON(ctx, now, 100)
+	var feed []map[string]any
+	if err != nil || json.Unmarshal([]byte(body), &feed) != nil || len(feed) != 1 || feed[0]["id"] != float64(id) {
+		t.Fatalf("看得到的只有已到發布時間的：%s %v", body, err)
+	}
+	if feed[0]["posterName"] != "護理系辦" || feed[0]["body"] != nil || feed[0]["expiresAt"] != nil ||
+		feed[0]["publishAt"] != store.FormatTime(now.Add(-time.Hour)) {
+		t.Fatalf("精簡版欄位：%v", feed[0])
+	}
+	if empty, _ := s.FeedJSON(ctx, now.Add(-48*time.Hour), 100); empty != "[]" {
+		t.Fatalf("沒有公告時：%s", empty)
 	}
 	got.Title = "實習說明會（改時間）"
 	if err := s.UpdateAnnouncement(ctx, got, 1, now); err != nil {

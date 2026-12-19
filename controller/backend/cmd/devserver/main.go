@@ -42,7 +42,7 @@ func main() {
 		log.Fatal(err)
 	}
 	st := store.New(db)
-	svc := service.New(st, service.Config{SetupToken: *setupToken, CacheCatalog: true})
+	svc := service.New(st, service.Config{SetupToken: *setupToken})
 	recs, err := fixture.Records()
 	if err != nil {
 		log.Fatal(err)

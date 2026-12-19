@@ -1,10 +1,14 @@
-// Package catalog 是課程資料：一門課的欄位、從資料表列建立課程、整學期的課程目錄。
+// Package catalog 是課程資料：一門課存的欄位、匯入檔一列的格式與檢查、代碼表。
+//
+// 後端只提供存起來的欄位；系所名稱、學制、時段、課表方塊這些推導欄位，以及查課、衝堂、門檻都由前端 Model 計算。
 package catalog
 
 import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -13,14 +17,6 @@ type Meeting struct {
 	Day     int    `json:"day"`
 	Periods []int  `json:"periods"`
 	Room    string `json:"room"`
-}
-
-// Segment 是課表上的一個方塊：同一天連續的節次。
-type Segment struct {
-	Day  int    `json:"day"`
-	From int    `json:"from"`
-	To   int    `json:"to"`
-	Room string `json:"room"`
 }
 
 // Record 是資料庫裡存的課程欄位，也是匯入檔一列的內容。
@@ -43,19 +39,12 @@ type Record struct {
 	Abstract    string    `json:"abstract"` // 課程摘要
 }
 
-// Course 是一門課：存的欄位加上由它們推導出來、畫面常用的欄位。
-type Course struct {
+// StoredCourse 是存在資料庫裡的一門課：存的欄位加上學期、是否下架與 rev。
+type StoredCourse struct {
 	Record
 	Term      string `json:"term"`
 	Withdrawn bool   `json:"withdrawn"` // 已下架（軟刪除）
 	Rev       int    `json:"rev"`       // 每次修改加一，用來偵測同時修改
-
-	DeptName string    `json:"deptName"`
-	System   string    `json:"system"`   // 學制
-	Teachers []string  `json:"teachers"` // 教師逐一拆開
-	Slots    []string  `json:"slots"`    // 佔用的時段「星期-節次」
-	Segments []Segment `json:"segments"` // 課表方塊
-	Rooms    []string  `json:"rooms"`    // 不重複的教室
 }
 
 // Types 是課別的選項。
@@ -63,97 +52,6 @@ var Types = []string{"專業必修", "專業選修", "通識必修", "通識選�
 
 // MaxPeriod 是一天最後一節。
 const MaxPeriod = 14
-
-// New 由存的欄位建立課程，並算出推導欄位。
-func New(term string, r Record, withdrawn bool, rev int) *Course {
-	c := &Course{Record: r, Term: term, Withdrawn: withdrawn, Rev: rev}
-	c.DeptName = DepartmentName(r.DeptCode)
-	c.System = SystemName(r.DeptCode)
-	c.Teachers = splitNames(r.Teacher)
-	seenRoom := map[string]bool{}
-	seenSlot := map[string]bool{}
-	for _, m := range r.Meetings {
-		for _, p := range m.Periods {
-			if k := SlotKey(m.Day, p); !seenSlot[k] {
-				seenSlot[k] = true
-				c.Slots = append(c.Slots, k)
-			}
-		}
-		for _, run := range Runs(m.Periods) {
-			c.Segments = append(c.Segments, Segment{Day: m.Day, From: run[0], To: run[1], Room: m.Room})
-		}
-		if m.Room != "" && !seenRoom[m.Room] {
-			seenRoom[m.Room] = true
-			c.Rooms = append(c.Rooms, m.Room)
-		}
-	}
-	if c.Teachers == nil {
-		c.Teachers = []string{}
-	}
-	if c.Slots == nil {
-		c.Slots = []string{}
-	}
-	if c.Segments == nil {
-		c.Segments = []Segment{}
-	}
-	if c.Rooms == nil {
-		c.Rooms = []string{}
-	}
-	return c
-}
-
-// IsGeneral 是否為通識課（通識必修、通識選修）。
-func (c *Course) IsGeneral() bool { return strings.HasPrefix(c.Type, "通識") }
-
-// HasMeetings 是否已排上課時間。
-func (c *Course) HasMeetings() bool { return len(c.Slots) > 0 }
-
-// MeetsOn 是否在這一天上課。
-func (c *Course) MeetsOn(day int) bool {
-	for _, m := range c.Meetings {
-		if m.Day == day {
-			return true
-		}
-	}
-	return false
-}
-
-// HasSlot 是否佔用這個時段。
-func (c *Course) HasSlot(key string) bool { return slices.Contains(c.Slots, key) }
-
-// Overlaps 兩門課共同佔用的時段。
-func (c *Course) Overlaps(o *Course) []string {
-	var out []string
-	for _, k := range c.Slots {
-		if slices.Contains(o.Slots, k) {
-			out = append(out, k)
-		}
-	}
-	return out
-}
-
-// FirstMeetingOrder 第一次上課的排序值（星期 × 100 + 最早節次），沒有上課時間排最後。
-func (c *Course) FirstMeetingOrder() int {
-	if len(c.Meetings) == 0 || len(c.Meetings[0].Periods) == 0 {
-		return 999
-	}
-	return c.Meetings[0].Day*100 + slices.Min(c.Meetings[0].Periods)
-}
-
-// SearchText 關鍵字比對用的文字（課名、英文課名、教師、班級、開課代碼、教室）。
-func (c *Course) SearchText() string {
-	return strings.ToLower(strings.Join([]string{c.Name, c.EnglishName, c.Teacher, c.ClassName, c.ID, strings.Join(c.Rooms, " ")}, " "))
-}
-
-func splitNames(s string) []string {
-	var out []string
-	for _, part := range strings.FieldsFunc(s, func(r rune) bool { return r == '、' || r == ',' || r == '，' }) {
-		if p := strings.TrimSpace(part); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
 
 // SlotKey 時段鍵「星期-節次」，例如 "3-5" 是週三第 5 節。
 func SlotKey(day, period int) string { return fmt.Sprintf("%d-%d", day, period) }
@@ -188,6 +86,37 @@ func Runs(periods []int) [][2]int {
 		from, to = p, p
 	}
 	return append(out, [2]int{from, to})
+}
+
+// SlotText 時段鍵轉成文字，例如 [3-6 3-7] → 「週三第 6–7 節」。給管理頁的提醒與紀錄用。
+func SlotText(keys []string) string {
+	byDay := map[int][]int{}
+	var days []int
+	for _, k := range keys {
+		d, p, ok := ParseSlotKey(k)
+		if !ok {
+			continue
+		}
+		if _, seen := byDay[d]; !seen {
+			days = append(days, d)
+		}
+		byDay[d] = append(byDay[d], p)
+	}
+	sort.Ints(days)
+	names := []string{"", "一", "二", "三", "四", "五", "六", "日"}
+	var parts []string
+	for _, d := range days {
+		var runs []string
+		for _, r := range Runs(byDay[d]) {
+			if r[0] == r[1] {
+				runs = append(runs, strconv.Itoa(r[0]))
+			} else {
+				runs = append(runs, strconv.Itoa(r[0])+"–"+strconv.Itoa(r[1]))
+			}
+		}
+		parts = append(parts, "週"+names[d]+"第 "+strings.Join(runs, "、")+" 節")
+	}
+	return strings.Join(parts, "、")
 }
 
 // rowFields 是原系統修課資料表一列的 16 個欄位，順序固定。

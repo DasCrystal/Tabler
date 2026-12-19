@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/DasCrystal/Tabler/model/backend/account"
 	"github.com/DasCrystal/Tabler/model/backend/catalog"
 	"github.com/DasCrystal/Tabler/model/backend/importer"
-	"github.com/DasCrystal/Tabler/model/backend/planner"
 	"github.com/DasCrystal/Tabler/model/backend/store"
 )
 
@@ -235,8 +235,7 @@ func (s *Service) termInfo(ctx context.Context, term string) (TermInfo, error) {
 	if err != nil {
 		return TermInfo{}, err
 	}
-	return TermInfo{Term: t.Term, Name: t.Name, IsDefault: t.IsDefault, UpdatedAt: t.UpdatedAt,
-		ETag: catalog.NewCatalog(t.Term, t.CurrentVersion, t.Rev, nil).ETag()}, nil
+	return termInfo(t), nil
 }
 
 // TermVersions 是管理頁的學期資料狀態。
@@ -266,35 +265,37 @@ type CourseEdit struct {
 
 // CourseSaved 是修改後的課程與提醒（例如同教室同時段已有別的課）。
 type CourseSaved struct {
-	Course   *catalog.Course `json:"course"`
-	Warnings []string        `json:"warnings"`
+	Course   catalog.StoredCourse `json:"course"`
+	Warnings []string             `json:"warnings"`
 }
 
 // roomClashes 同一學期同一教室同一時段的其他課（FR-CRS-03 只提示、不阻擋：有些課本來就共用教室）。
-func roomClashes(cat *catalog.Catalog, c *catalog.Course) []string {
+// 這是寫入時的檢查，用的是查課那份快照。
+func roomClashes(all []store.CourseRow, c catalog.Record) []string {
 	var out []string
-	for _, o := range cat.All() {
-		if o.ID == c.ID || o.Withdrawn {
+	for _, o := range all {
+		if o.Record.ID == c.ID || o.Withdrawn {
 			continue
 		}
 		for _, m := range c.Meetings {
-			if m.Room == "" {
+			room := strings.TrimSpace(m.Room)
+			if room == "" {
 				continue
 			}
-			for _, om := range o.Meetings {
-				if om.Day != m.Day || om.Room != m.Room {
+			for _, om := range o.Record.Meetings {
+				if om.Day != m.Day || strings.TrimSpace(om.Room) != room {
 					continue
 				}
 				var shared []string
 				for _, p := range m.Periods {
-					for _, q := range om.Periods {
-						if p == q {
-							shared = append(shared, catalog.SlotKey(m.Day, p))
+					if slices.Contains(om.Periods, p) {
+						if k := catalog.SlotKey(m.Day, p); !slices.Contains(shared, k) {
+							shared = append(shared, k)
 						}
 					}
 				}
 				if len(shared) > 0 {
-					out = append(out, fmt.Sprintf("%s 在%s和「%s」（%s）共用教室", m.Room, planner.SlotText(shared), o.Name, o.ClassName))
+					out = append(out, fmt.Sprintf("%s 在%s和「%s」（%s）共用教室", room, catalog.SlotText(shared), o.Record.Name, o.Record.ClassName))
 				}
 			}
 		}
@@ -302,28 +303,20 @@ func roomClashes(cat *catalog.Catalog, c *catalog.Course) []string {
 	return out
 }
 
-func (s *Service) adminCatalog(ctx context.Context, term string) (*catalog.Catalog, error) {
-	cat, err := s.Catalog(ctx, term)
-	if err != nil {
-		return nil, err
-	}
-	return cat, nil
-}
-
 // AdminCourse 一門課的完整資料（含 rev，修改時要帶回來）。
-func (s *Service) AdminCourse(ctx context.Context, p *Principal, term, id string) (*catalog.Course, error) {
+func (s *Service) AdminCourse(ctx context.Context, p *Principal, term, id string) (catalog.StoredCourse, error) {
 	if err := requireRole(p, account.Yggdrasil); err != nil {
-		return nil, err
+		return catalog.StoredCourse{}, err
 	}
 	t, err := s.term(ctx, term)
 	if err != nil {
-		return nil, err
+		return catalog.StoredCourse{}, err
 	}
 	row, err := s.db.Course(ctx, t.CurrentVersion, id)
 	if err != nil {
-		return nil, fromStore(err, "課程")
+		return catalog.StoredCourse{}, fromStore(err, "課程")
 	}
-	return catalog.New(t.Term, row.Record, row.Withdrawn, row.Rev), nil
+	return stored(t.Term, row), nil
 }
 
 // UpdateCourse 修改一門課（FR-CRS-03）：同時有人改過時回傳衝突；異動前後的值寫進紀錄。
@@ -355,20 +348,27 @@ func (s *Service) UpdateCourse(ctx context.Context, p *Principal, term, id strin
 }
 
 func (s *Service) savedCourse(ctx context.Context, term, id string) (CourseSaved, error) {
-	cat, err := s.adminCatalog(ctx, term)
+	t, err := s.term(ctx, term)
 	if err != nil {
 		return CourseSaved{}, err
 	}
-	row, err := s.db.Course(ctx, cat.Version, id)
+	row, err := s.db.Course(ctx, t.CurrentVersion, id)
 	if err != nil {
 		return CourseSaved{}, fromStore(err, "課程")
 	}
-	c := catalog.New(term, row.Record, row.Withdrawn, row.Rev)
-	warnings := roomClashes(cat, c)
+	body, err := s.CourseRows(ctx, t)
+	if err != nil {
+		return CourseSaved{}, err
+	}
+	all, err := store.DecodeCourses(body)
+	if err != nil {
+		return CourseSaved{}, err
+	}
+	warnings := roomClashes(all, row.Record)
 	if warnings == nil {
 		warnings = []string{}
 	}
-	return CourseSaved{Course: c, Warnings: warnings}, nil
+	return CourseSaved{Course: stored(t.Term, row), Warnings: warnings}, nil
 }
 
 // CreateCourse 在目前版本新增一門課（FR-CRS-02）。

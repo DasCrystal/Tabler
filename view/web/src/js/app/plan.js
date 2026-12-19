@@ -53,14 +53,14 @@ export function installPlan(app) {
           return a && b ? `<div class="r2"><p><b>${esc(a.name)}</b> 和 <b>${esc(b.name)}</b> 在${esc(slotsText(x.slots))}衝堂。</p><div class="acts"><button class="btn acc sm" data-act="pswap" data-id="${esc(a.id)}">換${esc(a.name)}的班</button><button class="btn acc sm" data-act="pswap" data-id="${esc(b.id)}">換${esc(b.name)}的班</button></div></div>` : '';
         }).join('')}</section>`
       : '';
-    const unchecked = d.unchecked?.length ? `<p class="s13 pad b">有 ${d.unchecked.length} 門離線時加入的課還沒檢查衝堂，連上網路後會自動檢查。</p>` : '';
+    const unchecked = d.unchecked?.length ? `<p class="s13 pad b">有 ${d.unchecked.length} 門課還沒檢查衝堂：這台裝置還沒有課程資料，連上網路後會自動檢查。</p>` : '';
     const missing = d.missing?.length ? `<p class="s13 pad bad">有 ${d.missing.length} 門課已經不在這學期的資料裡，可以從課表移出。</p>` : '';
     const withdrawn = (d.withdrawn || []).map(id => map.get(id)?.name).filter(Boolean);
     const stopped = withdrawn.length ? `<p class="s13 pad bad">${esc(withdrawn.join('、'))} 已停開。</p>` : '';
     return `${fix}${unchecked}${missing}${stopped}
 <div class="ptabs" role="group" aria-label="跳到星期">${[1, 2, 3, 4, 5].map(n => `<button data-act="pjump" data-v="${n}" style="background:${DC[n]}">${DAYN[n]}</button>`).join('')}</div>
 <div class="pboard${ed ? ' editing' : ''}"><div class="prail" style="grid-template-rows:auto repeat(${N},var(--ph))" aria-hidden="true"><span></span>${[...Array(N)].map((_, i) => `<span><b class="num">${i + 1}</b><span class="s12 num">${esc(periods[i]?.start || '')}</span></span>`).join('')}</div>${[1, 2, 3, 4, 5].map(n => dayCol(n, N, list, conflictSlots, pv, periods)).join('')}</div>
-${tray(d)}${d.stale ? '<p class="s12 pad">目前離線，衝堂與學分是上次檢查的結果。</p>' : ''}`;
+${tray(d)}${d.stale ? '<p class="s12 pad">目前離線，衝堂與學分是用上次下載的課程資料算的。</p>' : ''}`;
   }
 
   function dayCol(d, N, list, cx, pv, periods) {

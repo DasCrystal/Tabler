@@ -38,21 +38,34 @@ func SystemName(deptCode string) string {
 	return "其他"
 }
 
-// Department 是一個系所的代碼與名稱。
-type Department struct {
-	Code string `json:"code"` // 前兩碼
+// Code 是代碼表的一項。
+type Code struct {
+	Code string `json:"code"`
 	Name string `json:"name"`
 }
 
-// Departments 列出所有已知系所，依代碼排序。
-func Departments() []Department {
-	out := make([]Department, 0, len(departmentNames))
+// Departments 系所代碼表（開課單位代碼前兩碼 → 系所名稱），依代碼排序。
+func Departments() []Code {
+	out := make([]Code, 0, len(departmentNames))
 	for code, name := range departmentNames {
-		out = append(out, Department{Code: code, Name: name})
+		out = append(out, Code{Code: code, Name: name})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Code < out[j].Code })
 	return out
 }
+
+// SystemCodes 學制代碼表（開課單位代碼第 4 碼 → 學制），依代碼排序。
+func SystemCodes() []Code {
+	out := make([]Code, 0, len(systemNames))
+	for code, name := range systemNames {
+		out = append(out, Code{Code: string(code), Name: name})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Code < out[j].Code })
+	return out
+}
+
+// CreditCap 每學期學分上限（學校規定）。
+const CreditCap = 25
 
 // Period 是一節課的時間。
 type Period struct {

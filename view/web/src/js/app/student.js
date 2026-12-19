@@ -43,7 +43,7 @@ export function installStudent(app) {
             return `<section class="blk"><div class="gh"><h2>${esc(r.category)}</h2><span class="num"><b>${r.have + r.add}</b>／${r.need} 學分</span></div><div class="bar"><i style="width:${pct(r.have, r.need)}%"></i><i style="width:${pct(r.add, r.need)}%"></i></div>
 <p class="s13">已修 ${r.have}，這次預選 ${r.add}，${left ? `還差 ${left} 學分。` : '已經夠了。'}</p>${r.planned.length ? `<p class="s12">預選裡算這類的：${esc(r.planned.join('、'))}</p>` : ''}
 ${left && !sug && r.category !== '自由選修' ? '<p class="s12">這學期這類的課都會和你的課表衝堂，或還沒排時間。</p>' : ''}${sug ? `<h3>這學期能補、不會衝堂的</h3>${sug}` : ''}</section>`;
-          }).join('') + (g.stale ? '<p class="s12 pad">目前離線，這是上次檢查的結果。</p>' : '')
+          }).join('') + (g.stale ? '<p class="s12 pad">目前離線，用的是上次下載的課程資料。</p>' : '')
         : '<p class="s13 pad">還沒有修課紀錄，所以算不出門檻。</p>',
     }),
   });

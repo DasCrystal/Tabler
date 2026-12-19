@@ -10,7 +10,6 @@ import (
 
 	"github.com/DasCrystal/Tabler/model/backend/announce"
 	"github.com/DasCrystal/Tabler/model/backend/catalog"
-	"github.com/DasCrystal/Tabler/model/backend/search"
 	"github.com/DasCrystal/Tabler/model/backend/service"
 )
 
@@ -26,15 +25,12 @@ type Route struct {
 // Routes 列出所有後端操作。
 func (a *API) Routes() []Route {
 	return []Route{
-		// 查課與公告：任何人都能用。使用者自己的課表與修課紀錄只放在請求裡，伺服器算完就丟。
+		// 課程與公告資料：任何人都能讀。查課、衝堂、河道排序都在前端 Model 算，使用者的資料不會送過來。
 		{"getMeta", "GET", "/api/v1/meta", a.getMeta},
-		{"searchCourses", "POST", "/api/v1/terms/{term}/search", a.searchCourses},
+		{"listCourses", "GET", "/api/v1/terms/{term}/courses", a.listCourses},
 		{"getCourse", "GET", "/api/v1/terms/{term}/courses/{id}", a.getCourse},
-		{"lookupCourses", "POST", "/api/v1/terms/{term}/courses/lookup", a.lookupCourses},
 		{"listUnits", "GET", "/api/v1/terms/{term}/units", a.listUnits},
-		{"evaluatePlan", "POST", "/api/v1/terms/{term}/plan/evaluate", a.evaluatePlan},
-		{"getCandidates", "POST", "/api/v1/terms/{term}/plan/candidates", a.getCandidates},
-		{"getFeed", "POST", "/api/v1/feed", a.getFeed},
+		{"listAnnouncements", "GET", "/api/v1/announcements", a.listAnnouncements},
 		{"getAnnouncement", "GET", "/api/v1/announcements/{id}", a.getAnnouncement},
 		{"listPosters", "GET", "/api/v1/posters", a.listPosters},
 
@@ -133,7 +129,7 @@ func (a *API) principal(w http.ResponseWriter, r *http.Request) (*service.Princi
 	return p, nil
 }
 
-// maybePrincipal 不登入也能用的操作：有有效的 Cookie 才帶上登入者（例如管理者查課可以看已下架的課）。
+// maybePrincipal 不登入也能用的操作：有有效的 Cookie 才帶上登入者。
 func (a *API) maybePrincipal(r *http.Request) *service.Principal {
 	c, err := r.Cookie(a.opt.CookieName)
 	if err != nil || c.Value == "" {
@@ -154,19 +150,32 @@ func writeCached(w http.ResponseWriter, r *http.Request, v any, cacheControl str
 	if err != nil {
 		return err
 	}
+	writeRaw(w, r, body, cacheControl)
+	return nil
+}
+
+// writeRaw 同 writeCached，但內容已經是 JSON（例如資料庫組好的字串），不再解開重組。
+func writeRaw(w http.ResponseWriter, r *http.Request, body []byte, cacheControl string) {
 	sum := sha256.Sum256(body)
-	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	if notModified(w, r, `"`+hex.EncodeToString(sum[:8])+`"`, cacheControl) {
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(append(body, '\n'))
+}
+
+// notModified 設好 ETag 與 Cache-Control；瀏覽器手上的版本和 etag 相同時回 304 並回傳 true。
+func notModified(w http.ResponseWriter, r *http.Request, etag, cacheControl string) bool {
 	h := w.Header()
 	h.Set("ETag", etag)
 	h.Set("Cache-Control", cacheControl)
 	if match := r.Header.Get("If-None-Match"); match != "" && etagMatches(match, etag) {
 		w.WriteHeader(http.StatusNotModified)
-		return nil
+		return true
 	}
-	h.Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(append(body, '\n'))
-	return nil
+	return false
 }
 
 func etagMatches(header, etag string) bool {
@@ -189,21 +198,33 @@ func (a *API) getMeta(w http.ResponseWriter, r *http.Request) error {
 	return writeCached(w, r, m, "no-cache")
 }
 
-type searchRequest struct {
-	Criteria search.Criteria `json:"criteria"`
-	Context  search.Context  `json:"context"`
-}
+// courseColumns 是 listCourses 回應裡 columns 的 JSON，只組一次。
+var courseColumns, _ = json.Marshal(service.CourseColumns)
 
-func (a *API) searchCourses(w http.ResponseWriter, r *http.Request) error {
-	var in searchRequest
-	if err := decode(w, r, &in, maxBody); err != nil {
-		return err
-	}
-	res, err := a.svc.Search(r.Context(), term(r), in.Criteria, in.Context, a.maybePrincipal(r))
+// listCourses 一個學期的全部課程。先用學期的版本比對瀏覽器手上的資料，沒變就回 304，不讀課程；
+// 有變時直接寫出存好的快照字串，後端不解開、不計算。
+func (a *API) listCourses(w http.ResponseWriter, r *http.Request) error {
+	t, etag, err := a.svc.CourseVersion(r.Context(), term(r))
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, res)
+	if notModified(w, r, etag, "no-cache") {
+		return nil
+	}
+	rows, err := a.svc.CourseRows(r.Context(), t)
+	if err != nil {
+		return err
+	}
+	head, _ := json.Marshal(map[string]string{"term": t.Term, "etag": etag})
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	// {"etag":…,"term":…,"columns":[…],"rows":[…]}
+	_, _ = w.Write(head[:len(head)-1])
+	_, _ = w.Write([]byte(`,"columns":`))
+	_, _ = w.Write(courseColumns)
+	_, _ = w.Write([]byte(`,"rows":`))
+	_, _ = w.Write([]byte(rows))
+	_, _ = w.Write([]byte("}\n"))
 	return nil
 }
 
@@ -223,55 +244,13 @@ func (a *API) listUnits(w http.ResponseWriter, r *http.Request) error {
 	return writeCached(w, r, u, "public, max-age=300")
 }
 
-func (a *API) lookupCourses(w http.ResponseWriter, r *http.Request) error {
-	var in service.LookupInput
-	if err := decode(w, r, &in, maxBody); err != nil {
-		return err
-	}
-	res, err := a.svc.Lookup(r.Context(), term(r), in)
+// listAnnouncements 此刻看得到的公告（精簡版），資料庫組好的 JSON 直接寫出。
+func (a *API) listAnnouncements(w http.ResponseWriter, r *http.Request) error {
+	items, err := a.svc.Announcements(r.Context())
 	if err != nil {
 		return err
 	}
-	writeJSON(w, http.StatusOK, res)
-	return nil
-}
-
-func (a *API) evaluatePlan(w http.ResponseWriter, r *http.Request) error {
-	var in service.PlanInput
-	if err := decode(w, r, &in, maxBody); err != nil {
-		return err
-	}
-	res, err := a.svc.EvaluatePlan(r.Context(), term(r), in)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, res)
-	return nil
-}
-
-func (a *API) getCandidates(w http.ResponseWriter, r *http.Request) error {
-	var in service.CandidateInput
-	if err := decode(w, r, &in, maxBody); err != nil {
-		return err
-	}
-	res, err := a.svc.Candidates(r.Context(), term(r), in)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": res})
-	return nil
-}
-
-func (a *API) getFeed(w http.ResponseWriter, r *http.Request) error {
-	var in service.FeedInput
-	if err := decode(w, r, &in, maxBody); err != nil {
-		return err
-	}
-	res, err := a.svc.Feed(r.Context(), in)
-	if err != nil {
-		return err
-	}
-	writeJSON(w, http.StatusOK, res)
+	writeRaw(w, r, []byte(`{"items":`+items+`}`), "no-cache")
 	return nil
 }
 
