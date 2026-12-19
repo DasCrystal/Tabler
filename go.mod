@@ -2,6 +2,8 @@ module github.com/DasCrystal/Tabler
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/syumai/workers-go v0.36.0
 	gopkg.in/yaml.v3 v3.0.1

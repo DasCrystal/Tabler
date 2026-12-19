@@ -82,7 +82,7 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (a *API) serve(w *statusRecorder, r *http.Request) {
 	defer func() {
 		if v := recover(); v != nil {
-			log.Printf("處理 %s %s 時發生 panic：%v\n%s", r.Method, r.URL.Path, v, debug.Stack())
+			log.Printf("處理 %s %q 時發生 panic：%v\n%s", r.Method, r.URL.Path, v, debug.Stack())
 			if !w.wrote {
 				writeError(w, fmt.Errorf("panic: %v", v))
 			}
