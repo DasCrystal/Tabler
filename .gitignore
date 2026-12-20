@@ -1,8 +1,21 @@
-# 套件與虛擬環境（專案本身不需要套件；端對端測試用的 Playwright 自行安裝）
+# 套件與虛擬環境（端對端測試用的 Playwright 自行安裝）
 node_modules/
 .venv/
 __pycache__/
 *.pyc
+
+# 建置產物：前端 dist、Worker 的 WebAssembly 與種子 SQL
+view/web/dist/
+build/
+
+# wrangler 本機狀態與本機密鑰（SETUP_TOKEN 等，不要提交）
+.wrangler/
+.dev.vars
+
+# 本機開發伺服器的 SQLite 檔
+*.db
+*.db-shm
+*.db-wal
 
 # 截圖比對另存的圖片
 shots/

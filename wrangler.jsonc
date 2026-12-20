@@ -1,0 +1,25 @@
+// 大表哥的 Cloudflare Workers 設定。
+// 前端（view/web/dist）由 Workers 靜態資源直接回應；只有 /api/ 會進到 Go 編成的 WebAssembly（controller/backend/cmd/worker）。
+// 部署是手動的，指令見 docs/04-技術說明與部署.md。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tabler",
+  "main": "./build/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./view/web/dist",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tabler",
+      // 部署前換成自己的 D1 資料庫 ID（npx wrangler@4 d1 create tabler 會印出來）；本機開發不需要真的 ID。
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "model/backend/migrations"
+    }
+  ],
+  // 每天台灣時間 03:17 清理過期的登入狀態、舊的異動紀錄與放太久的匯入暫存。
+  "triggers": { "crons": ["17 19 * * *"] },
+  "observability": { "enabled": true }
+}

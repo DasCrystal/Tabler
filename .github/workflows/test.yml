@@ -1,0 +1,57 @@
+# 每次推送與 PR 都跑：後端 Model 與 Controller（Go）、定義檔、分層檢查、前端測試、建置、端對端測試。
+name: 測試
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Go 格式與靜態檢查
+        run: |
+          unformatted="$(gofmt -l ./model ./controller)"
+          if [ -n "$unformatted" ]; then echo "請先 gofmt：$unformatted"; exit 1; fi
+          go vet ./...
+
+      - name: 後端 Model 與 Controller 後端（含每個回應對照定義檔）
+        run: go test ./...
+
+      - name: 密碼雜湊在 WebAssembly 上的版本
+        run: GOOS=js GOARCH=wasm go test -exec="$PWD/tools/go_js_wasm_exec.sh" ./model/backend/account/...
+
+      - name: operations.js 和定義檔一致
+        run: |
+          go generate ./controller/protocol
+          git diff --exit-code controller/protocol/operations.js
+
+      - name: 分層檢查
+        run: node tools/check-architecture.js
+
+      - name: 前端測試（Controller、前端 Model、View）
+        run: npm test
+
+      - name: 建置前端與 Worker
+        run: |
+          python3 view/web/build.py
+          sh tools/build-worker.sh
+
+      - name: 端對端測試
+        run: |
+          npm i --no-save playwright@1
+          npx playwright install --with-deps chromium
+          npm run e2e
