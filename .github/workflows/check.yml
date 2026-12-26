@@ -1,0 +1,32 @@
+# 每次推送都跑：語法檢查，再用本機開發伺服器建立示範資料、試登入和讀幾個 API。不需要安裝套件。
+name: 檢查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 語法檢查
+        run: for f in src/*.js public/js/*.js tools/*.mjs dev/*.mjs; do node --check "$f"; done
+      - name: 啟動開發伺服器並試用 API
+        run: |
+          node dev/server.mjs 8788 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8788/api/bootstrap >/dev/null && break; sleep 1; done
+          curl -sf -c c.txt -H 'content-type: application/json' -d '{"id":"an.lin","password":"DemoPass2026"}' http://127.0.0.1:8788/api/login
+          curl -sf -b c.txt http://127.0.0.1:8788/api/posts | grep -q '"posts"'
+          curl -sf -b c.txt http://127.0.0.1:8788/api/threads | grep -q '"threads"'
+          curl -sf -b c.txt http://127.0.0.1:8788/api/timetables | grep -q '"timetables"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt http://127.0.0.1:8788/api/admin/accounts)" = 403
+          curl -sf http://127.0.0.1:8788/ | grep -q '北護 NOW'
