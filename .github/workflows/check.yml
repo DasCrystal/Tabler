@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 22
       - name: 語法檢查
-        run: for f in src/*.js public/js/*.js tools/*.mjs dev/*.mjs; do node --check "$f"; done
+        run: for f in src/*.js public/js/*.js dev/*.mjs; do node --check "$f"; done
       - name: 啟動開發伺服器並試用 API
         run: |
           node dev/server.mjs 8788 &

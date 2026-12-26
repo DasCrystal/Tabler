@@ -7,8 +7,6 @@
   "scripts": {
     "build": "node -e \"console.log('北護 NOW 不需要建置')\"",
     "dev": "node dev/server.mjs",
-    "seed": "node tools/seed.mjs",
-    "migrate": "npx wrangler@4 d1 migrations apply now --remote",
     "deploy": "npx wrangler@4 deploy"
   },
   "engines": { "node": ">=22" }

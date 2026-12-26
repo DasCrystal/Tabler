@@ -92,12 +92,20 @@ export function sees(me, aud, author) {
 // ---------- 密碼與登入 ----------
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-export const ITER = 100000; // Workers 的 PBKDF2 上限
-export async function hashPassword(pw, saltHex) {
+// 免費方案每個請求只有約 10 ms 的 CPU 時間，所以疊代次數用 20000；次數存在雜湊值前面，之後可以調高
+export const ITER = 20000;
+export async function hashPassword(pw, saltHex, iter = ITER) {
   const salt = saltHex || hex(crypto.getRandomValues(new Uint8Array(16)));
   const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: ITER }, key, 256);
-  return { hash: hex(bits), salt };
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: iter }, key, 256);
+  return { hash: `${iter}:${hex(bits)}`, salt };
+}
+// 比對密碼；帳號不存在時也算一次，回應時間才不會洩漏帳號是否存在
+export async function checkPassword(pw, a) {
+  if (!a?.pw_hash) { await hashPassword(pw, '0'.repeat(32)); return false; }
+  const [it, h] = a.pw_hash.includes(':') ? a.pw_hash.split(':') : ['100000', a.pw_hash];
+  const r = await hashPassword(pw, a.pw_salt, Number(it));
+  return timingSafeEqual(r.hash, `${it}:${h}`);
 }
 export async function sha256(s) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
 export function timingSafeEqual(a, b) {

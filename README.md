@@ -6,7 +6,7 @@
 
 ## 架構
 
-- **後端**：Cloudflare Worker（JavaScript），資料在 D1、附件在 R2。後端只做兩件事：提供資料、驗證（登入、權限、輸入檢查）。
+- **後端**：Cloudflare Worker（JavaScript），資料和附件都在 D1（附件切成 1 MB 一塊存，單檔 10 MB 以內），不用 R2。後端只做兩件事：提供資料、驗證（登入、權限、輸入檢查）。
 - **前端**：Alpine.js 加 Web Components，不用 npm 或任何建置工具。`public/js/api.js` 是畫面和後端之間唯一的通道。
 - **在瀏覽器裡算的**：動態的推薦排序、查課與篩選、衝堂、學分上限、行程合併與空檔、表單跳題。
 - 整個 repo 就是一個 Worker 專案，在最外層就能直接部署。第三版（Go 與 WebAssembly）已經移除，要看可以到 Git 歷史裡找 22484e6 以前的版本。
@@ -16,8 +16,9 @@
 | `src/worker.js` | Worker 進入點與路由 |
 | `src/routes.js` | 所有 API |
 | `src/lib.js` | 登入、授權、輸入檢查 |
-| `migrations/0001_init.sql` | 資料表 |
-| `seed/demo.json`、`tools/seed.mjs` | 示範資料與產生 SQL 的腳本 |
+| `src/schema.js` | 資料表 |
+| `src/setup.js` | 第一次收到請求時建立資料表與示範資料 |
+| `seed/demo.json` | 示範資料 |
 | `public/index.html` | 所有頁面（Alpine 模板） |
 | `public/js/app.js`、`pages.js` | 頁面狀態與操作 |
 | `public/js/components.js` | Web Components：公告、課表、桂枝、Markdown、附件 |
@@ -41,19 +42,16 @@ node dev/server.mjs
 
 ## 部署到 Cloudflare
 
-在 repo 最外層執行：
+不用先建資料庫，也不用跑 migration。
 
-```
-node tools/seed.mjs '示範帳號的密碼' 'root 的密碼'
-npx wrangler@4 d1 create now
-npx wrangler@4 r2 bucket create now-media
-npx wrangler@4 d1 migrations apply now --remote
-npx wrangler@4 deploy
-```
+1. 在 Workers 的建置設定裡，根目錄留在最外層，Build command 留空或填 `npm run build`，Deploy command 用 `npx wrangler deploy`（要 Wrangler 4.45 以上）。也可以在自己電腦執行 `npx wrangler@4 deploy`。
+2. 第一次部署時，Wrangler 會自動在你的帳號建立名叫 `now` 的 D1 資料庫並連上 Worker。
+3. 到這個 Worker 的 Settings → Variables and Secrets，新增兩個 **Secret**：`DEMO_PASSWORD`（所有示範帳號的密碼）、`ROOT_PASSWORD`（root 的密碼，至少 10 個字）。
+4. 打開網站，第一次請求會自動建立資料表並放入示範資料。還沒設定這兩個 Secret 時，網站會顯示要先設定。
 
-1. 第一行會產生 `migrations/0002_demo.sql`。這個檔案含密碼雜湊，已經排除在 Git 之外。公開部署時，root 請用只有自己知道的密碼。
-2. `d1 create` 會印出資料庫 ID，填進 `wrangler.jsonc` 的 `database_id` 再繼續。
-3. 部署後網址是 `now.<你的子網域>.workers.dev`。想沿用舊網址，把 `wrangler.jsonc` 的 `name` 改成 `tabler`，部署時會蓋掉現在的網站。免費方案就夠用，後端每個請求只查資料庫，不做大量運算。
+密碼只存在 Secrets 和資料庫裡的雜湊值，不會出現在 GitHub。資料庫 ID 不是機密，沒有你的 Cloudflare 帳號拿到也沒用，所以不需要藏。網址是 `now.<你的子網域>.workers.dev`；想沿用舊網址，把 `wrangler.jsonc` 的 `name` 改成 `tabler`，部署時會蓋掉現在的網站。
+
+示範資料只會建立一次。要重來，在 D1 的 Console 刪掉所有資料表後重新整理網站。
 
 ## 還沒做的
 

@@ -1,7 +1,7 @@
-// 所有 API。每個處理函式只做：檢查登入與權限、檢查輸入、讀寫 D1／R2、把資料原樣交回。
+// 所有 API。每個處理函式只做：檢查登入與權限、檢查輸入、讀寫 D1、把資料原樣交回。
 import {
   fail, json, now, newId, parse, str, date, time, url, list, audience,
-  scope, can, need, needLogin, sees, hashPassword, sha256, timingSafeEqual,
+  scope, can, need, needLogin, sees, hashPassword, checkPassword, sha256,
   sessionCookie, SESSION_DAYS, publicAccount, PERMS, SCOPES, SOURCE_ROLES, COOKIE, readCookie,
 } from './lib.js';
 
@@ -16,9 +16,7 @@ async function login({ env, req, body }) {
   const id = str(body.id, '帳號', { max: 64, min: 1 }).toLowerCase();
   const pw = str(body.password, '密碼', { max: 200, min: 1 });
   const a = await one(env.DB, 'SELECT * FROM accounts WHERE id = ? AND active = 1', id);
-  // 帳號不存在時也算一次雜湊，回應時間才不會洩漏帳號是否存在
-  const h = await hashPassword(pw, a?.pw_salt || '00000000000000000000000000000000');
-  if (!a || !a.pw_hash || !timingSafeEqual(h.hash, a.pw_hash)) fail(401, '帳號或密碼不對');
+  if (!(await checkPassword(pw, a))) fail(401, '帳號或密碼不對');
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const exp = new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString();
   await run(env.DB, 'INSERT INTO sessions(token_hash, account_id, expires_at) VALUES(?,?,?)', await sha256(token), a.id, exp);
@@ -63,8 +61,7 @@ async function changePassword({ env, me, body, req }) {
   needLogin(me);
   const old = str(body.old, '目前的密碼', { max: 200, min: 1 });
   const pw = str(body.password, '新密碼', { max: 200, min: 10 });
-  const h = await hashPassword(old, me.pw_salt);
-  if (!me.pw_hash || !timingSafeEqual(h.hash, me.pw_hash)) fail(400, '目前的密碼不對');
+  if (!(await checkPassword(old, me))) fail(400, '目前的密碼不對');
   const n = await hashPassword(pw);
   await run(env.DB, 'UPDATE accounts SET pw_hash = ?, pw_salt = ? WHERE id = ?', n.hash, n.salt, me.id);
   // 其他裝置的登入一起登出，留下目前這個
@@ -74,30 +71,31 @@ async function changePassword({ env, me, body, req }) {
   return { ok: true };
 }
 
-// ---------- 附件（R2） ----------
-const MEDIA_MAX = 25 * 1024 * 1024;
+// ---------- 附件（存在 D1，每塊 1 MB，不用 R2） ----------
+const MEDIA_MAX = 10 * 1024 * 1024, CHUNK = 1000 * 1000;
 async function upload({ env, me, req }) {
   needLogin(me);
   const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
   const name = decodeURIComponent(req.headers.get('x-file-name') || 'file').slice(0, 120);
-  const len = Number(req.headers.get('content-length') || 0);
-  if (len > MEDIA_MAX) fail(413, '檔案不能超過 25 MB');
-  const buf = await req.arrayBuffer();
+  if (Number(req.headers.get('content-length') || 0) > MEDIA_MAX) fail(413, '檔案不能超過 10 MB');
+  const buf = new Uint8Array(await req.arrayBuffer());
   if (!buf.byteLength) fail(400, '檔案是空的');
-  if (buf.byteLength > MEDIA_MAX) fail(413, '檔案不能超過 25 MB');
+  if (buf.byteLength > MEDIA_MAX) fail(413, '檔案不能超過 10 MB');
   if (/(html|javascript|xml|svg)/i.test(type)) fail(400, '不接受這種檔案');
-  const id = newId('m');
-  await env.MEDIA.put(id, buf, { httpMetadata: { contentType: type } });
-  await run(env.DB, 'INSERT INTO media(id,owner,name,type,size,created_at) VALUES(?,?,?,?,?,?)', id, me.id, name, type, buf.byteLength, now());
+  const id = newId('m'), st = [];
+  for (let i = 0, n = 0; i < buf.byteLength; i += CHUNK, n++) st.push(env.DB.prepare('INSERT INTO media_chunks(media_id, n, data) VALUES(?,?,?)').bind(id, n, buf.slice(i, i + CHUNK).buffer));
+  st.push(env.DB.prepare('INSERT INTO media(id,owner,name,type,size,created_at) VALUES(?,?,?,?,?,?)').bind(id, me.id, name, type, buf.byteLength, now()));
+  await env.DB.batch(st);
   return { id, name, type, size: buf.byteLength, url: '/media/' + id };
 }
 async function getMedia({ env, params }) {
   const m = await one(env.DB, 'SELECT * FROM media WHERE id = ?', params.id);
   if (!m) fail(404, '找不到檔案');
-  const obj = await env.MEDIA.get(m.id);
-  if (!obj) fail(404, '找不到檔案');
+  const parts = await all(env.DB, 'SELECT data FROM media_chunks WHERE media_id = ? ORDER BY n', m.id);
+  const out = new Uint8Array(m.size); let o = 0;
+  for (const p of parts) { const b = new Uint8Array(p.data); out.set(b, o); o += b.byteLength; }
   const inline = /^(image|video)\//.test(m.type);
-  return new Response(obj.body, { headers: {
+  return new Response(out, { headers: {
     'content-type': m.type, 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff',
     'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(m.name)}`,
   } });

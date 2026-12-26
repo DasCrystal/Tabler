@@ -2,6 +2,7 @@
 // 後端只做兩件事：提供資料、驗證（登入、權限、輸入）。
 import { HttpError, json, readCookie, sha256, COOKIE, parse } from './lib.js';
 import { routes } from './routes.js';
+import { ensureDb } from './setup.js';
 
 const compiled = routes.map(([method, path, fn]) => {
   const keys = [];
@@ -33,6 +34,7 @@ export async function handle(req, env) {
     if (!m) continue;
     const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
     try {
+      await ensureDb(env);
       const me = await loadMe(env, req);
       let body = null;
       const ct = req.headers.get('content-type') || '';

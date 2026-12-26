@@ -1,45 +1,34 @@
-// 本機開發伺服器：不用安裝任何套件，用 Node 內建的 SQLite 模擬 D1、用資料夾模擬 R2。
+// 本機開發伺服器：不用安裝任何套件，用 Node 內建的 SQLite 模擬 D1。
 // 用法：node dev/server.mjs [port]　→　http://127.0.0.1:8788/
-// 資料存在 dev/.data/，刪掉這個資料夾就會重新建立示範資料。
+// 資料存在 dev/.data/，刪掉這個資料夾就會重新建立示範資料。示範帳號的密碼是 DemoPass2026，
+// 想換可以設定環境變數 DEMO_PASSWORD、ROOT_PASSWORD。
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { handle } from '../src/worker.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dataDir = join(root, 'dev/.data');
-const fresh = !existsSync(join(dataDir, 'now.sqlite'));
-mkdirSync(join(dataDir, 'media'), { recursive: true });
+mkdirSync(dataDir, { recursive: true });
 
 export function makeD1(file) {
   const db = new DatabaseSync(file);
-  db.exec('PRAGMA foreign_keys = ON');
-  const clean = a => a.map(v => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+  const clean = a => a.map(v => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v instanceof ArrayBuffer ? new Uint8Array(v) : v));
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     async all() { return { results: db.prepare(sql).all(...clean(args)) }; },
     async first() { return db.prepare(sql).get(...clean(args)) ?? null; },
     async run() { const r = db.prepare(sql).run(...clean(args)); return { meta: { changes: Number(r.changes) } }; },
   });
-  return { prepare: sql => stmt(sql), exec: sql => db.exec(sql), raw: db };
-}
-export function makeR2(dir) {
   return {
-    async put(key, buf, opt) { writeFileSync(join(dir, key), Buffer.from(buf)); writeFileSync(join(dir, key + '.type'), opt?.httpMetadata?.contentType || ''); },
-    async get(key) { const p = join(dir, key); if (!existsSync(p)) return null; return { body: readFileSync(p) }; },
+    prepare: sql => stmt(sql),
+    async batch(list) { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
   };
 }
 
-const DB = makeD1(join(dataDir, 'now.sqlite'));
-if (fresh) {
-  if (!existsSync(join(root, 'migrations/0002_demo.sql'))) execFileSync(process.execPath, [join(root, 'tools/seed.mjs')], { stdio: 'inherit' });
-  for (const f of readdirSync(join(root, 'migrations')).filter(f => f.endsWith('.sql')).sort()) DB.exec(readFileSync(join(root, 'migrations', f), 'utf8'));
-  console.log('已建立示範資料');
-}
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const ASSETS = {
   async fetch(req) {
     let p = decodeURIComponent(new URL(req.url).pathname);
@@ -49,7 +38,10 @@ const ASSETS = {
     return new Response(readFileSync(f), { headers: { 'content-type': TYPES[extname(f)] || 'application/octet-stream' } });
   },
 };
-const env = { DB, MEDIA: makeR2(join(dataDir, 'media')), ASSETS };
+const env = {
+  DB: makeD1(join(dataDir, 'now.sqlite')), ASSETS,
+  DEMO_PASSWORD: process.env.DEMO_PASSWORD || 'DemoPass2026', ROOT_PASSWORD: process.env.ROOT_PASSWORD || 'DemoPass2026',
+};
 
 const port = Number(process.argv[2]) || 8788;
 createServer(async (req, res) => {
