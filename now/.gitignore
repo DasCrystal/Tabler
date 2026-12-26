@@ -1,0 +1,4 @@
+dev/.data/
+# 含密碼雜湊，部署前用 node tools/seed.mjs 自己產生
+migrations/0002_demo.sql
+.wrangler/

@@ -1,0 +1,128 @@
+// 共用的小工具：回應格式、登入狀態、授權判斷、輸入檢查。
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+export const fail = (status, message) => { throw new HttpError(status, message); };
+
+export const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+
+export const now = () => new Date().toISOString();
+export const newId = (prefix = '') => prefix + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+export const parse = (s, d) => { try { return s == null ? d : JSON.parse(s); } catch { return d; } };
+
+// ---------- 輸入檢查 ----------
+export function str(v, name, { max = 2000, min = 0, optional = false } = {}) {
+  if (v == null || v === '') { if (optional) return null; if (min === 0) return ''; fail(400, `${name}不能空白`); }
+  if (typeof v !== 'string') fail(400, `${name}格式不對`);
+  const t = v.trim();
+  if (t.length < min) fail(400, min > 1 ? `${name}至少要 ${min} 個字` : `${name}不能空白`);
+  if (t.length > max) fail(400, `${name}不能超過 ${max} 個字`);
+  return t;
+}
+export const date = (v, name, optional = true) => {
+  if (v == null || v === '') { if (optional) return null; fail(400, `${name}不能空白`); }
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(Date.parse(v))) fail(400, `${name}的日期格式不對`);
+  return v;
+};
+export const time = (v, name, optional = true) => {
+  if (v == null || v === '') { if (optional) return null; fail(400, `${name}不能空白`); }
+  if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail(400, `${name}的時間格式不對`);
+  return v;
+};
+export const url = (v, name) => {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || v.length > 500 || !/^https?:\/\/[^\s]+$/.test(v)) fail(400, `${name}要是 http 或 https 開頭的網址`);
+  return v;
+};
+export const list = (v, name, max = 50) => {
+  if (v == null) return [];
+  if (!Array.isArray(v) || v.length > max) fail(400, `${name}格式不對`);
+  return v;
+};
+
+// 公告與表單的對象：g 是 生、職、外 的組合
+export function audience(a) {
+  if (a == null) return null;
+  if (typeof a !== 'object') fail(400, '對象格式不對');
+  const g = list(a.g, '對象', 3).filter(x => ['生', '職', '外'].includes(x));
+  if (!g.length) fail(400, '至少要選一種對象');
+  const out = { g };
+  if (a.dept) out.dept = str(a.dept, '系所', { max: 10 });
+  if (a.grade) { const n = Number(a.grade); if (!(n >= 1 && n <= 7)) fail(400, '年級格式不對'); out.grade = n; }
+  if (a.tr) out.tr = str(a.tr, '學生類別', { max: 10 });
+  return out;
+}
+
+// ---------- 授權 ----------
+// 範圍：'' 不允許、own 自己的、cls 授課班級、unit 所屬單位、all 全校
+export const PERMS = ['post', 'pin', 'ext', 'form', 'res', 'notify', 'mat', 'course', 'root'];
+export const SCOPES = ['', 'own', 'cls', 'unit', 'all'];
+export const SOURCE_ROLES = ['root', 'unit', 'club', 'coop'];
+
+export function scope(me, perm) {
+  if (!me) return '';
+  const own = me.perms?.[perm];
+  if (own != null) return own;
+  return me.rolePerms?.[perm] ?? '';
+}
+export const can = (me, perm) => !!scope(me, perm);
+export function need(me, perm) {
+  if (!me) fail(401, '請先登入');
+  if (!can(me, perm)) fail(403, '這個帳號沒有這項權限');
+  return scope(me, perm);
+}
+export const needLogin = me => { if (!me) fail(401, '請先登入'); return me; };
+
+// 誰看得到一則公告或一份表單
+export function sees(me, aud, author) {
+  if (author && me && me.id === author) return true;
+  if (!aud) return true;
+  if (!me) return aud.g.includes('外');
+  if (SOURCE_ROLES.includes(me.role) || me.role === 'teacher' || me.role === 'ta') return true;
+  if (me.role === 'staff') return aud.g.includes('職');
+  if (!aud.g.includes('生')) return false;
+  if (aud.dept && aud.dept !== me.dept) return false;
+  if (aud.grade && Number(aud.grade) !== Number(me.grade)) return false;
+  if (aud.tr && !(me.track || '').includes(aud.tr)) return false;
+  return true;
+}
+
+// ---------- 密碼與登入 ----------
+const enc = new TextEncoder();
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+export const ITER = 100000; // Workers 的 PBKDF2 上限
+export async function hashPassword(pw, saltHex) {
+  const salt = saltHex || hex(crypto.getRandomValues(new Uint8Array(16)));
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: ITER }, key, 256);
+  return { hash: hex(bits), salt };
+}
+export async function sha256(s) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
+export function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+export const COOKIE = 'now_session';
+export const SESSION_DAYS = 14;
+export function readCookie(req, name) {
+  const c = req.headers.get('cookie') || '';
+  const m = c.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+export function sessionCookie(token, req) {
+  const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
+  return token
+    ? `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`
+    : `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+}
+
+// 帳號資料給前端看的樣子（不含密碼）
+export function publicAccount(a, full = false) {
+  if (!a) return null;
+  const o = { id: a.id, name: a.name, ini: a.ini, color: a.color, role: a.role, kind: a.kind || null, unit: a.unit || null, meta: parse(a.meta, []) };
+  if (full) Object.assign(o, { dept: a.dept, grade: a.grade, track: a.track, perms: parse(a.perms, {}), classes: parse(a.classes, []), prefs: parse(a.prefs, {}), active: !!a.active });
+  return o;
+}

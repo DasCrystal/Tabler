@@ -1,0 +1,62 @@
+// 北護 NOW 的 Cloudflare Worker。/api/ 與 /media/ 進到這裡，其他路徑由靜態資源（public/）回應。
+// 後端只做兩件事：提供資料、驗證（登入、權限、輸入）。
+import { HttpError, json, readCookie, sha256, COOKIE, parse } from './lib.js';
+import { routes } from './routes.js';
+
+const compiled = routes.map(([method, path, fn]) => {
+  const keys = [];
+  const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
+  return { method, re, keys, fn };
+});
+
+async function loadMe(env, req) {
+  const token = readCookie(req, COOKIE);
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    `SELECT a.*, r.perms AS role_perms FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN roles r ON r.k = a.role
+     WHERE s.token_hash = ? AND s.expires_at > ? AND a.active = 1`
+  ).bind(await sha256(token), new Date().toISOString()).first();
+  if (!row) return null;
+  return { ...row, perms: parse(row.perms, {}), rolePerms: parse(row.role_perms, {}), classes: parse(row.classes, []) };
+}
+
+export async function handle(req, env) {
+  const u = new URL(req.url);
+  // 改資料的請求只接受同一個網站送來的，避免別的網站借用登入狀態
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    const origin = req.headers.get('origin');
+    if (origin && origin !== u.origin) return json({ error: '來源不符' }, 403);
+  }
+  for (const r of compiled) {
+    if (r.method !== req.method) continue;
+    const m = u.pathname.match(r.re);
+    if (!m) continue;
+    const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+    try {
+      const me = await loadMe(env, req);
+      let body = null;
+      const ct = req.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        const text = await req.text();
+        if (text.length > 200000) return json({ error: '內容太長' }, 413);
+        try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
+      }
+      const out = await r.fn({ req, env, url: u, params, me, body: body || {} });
+      return out instanceof Response ? out : json(out ?? { ok: true });
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      console.error(e);
+      return json({ error: '伺服器出錯了，請稍後再試' }, 500);
+    }
+  }
+  if (u.pathname.startsWith('/api/')) return json({ error: '找不到這個 API' }, 404);
+  return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
+}
+
+export default {
+  fetch: (req, env) => handle(req, env),
+  // 每天清掉過期的登入狀態
+  async scheduled(_e, env) {
+    await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(new Date().toISOString()).run();
+  },
+};

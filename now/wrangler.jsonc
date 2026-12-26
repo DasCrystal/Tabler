@@ -1,0 +1,26 @@
+// 北護 NOW 的 Cloudflare Workers 設定。在 now/ 資料夾裡執行 npx wrangler@4 deploy 就能部署，指令見 README.md。
+// 前端（public/）由 Workers 靜態資源直接回應；只有 /api/ 與 /media/ 會進到 src/worker.js。
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "now",
+  "main": "./src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/media/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "now",
+      // 部署前換成自己的 D1 資料庫 ID（npx wrangler@4 d1 create now 會印出來）
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "./migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "now-media" }],
+  // 每天台灣時間 03:23 清掉過期的登入狀態
+  "triggers": { "crons": ["23 19 * * *"] },
+  "observability": { "enabled": true }
+}

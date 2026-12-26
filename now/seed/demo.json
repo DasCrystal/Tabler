@@ -1,0 +1,4118 @@
+{
+ "roles": [
+  {
+   "k": "root",
+   "name": "root",
+   "descr": "管理帳號、身分組與授權，每一次修改都會留下紀錄。",
+   "perms": {
+    "post": "all",
+    "pin": "all",
+    "ext": "all",
+    "form": "all",
+    "res": "",
+    "notify": "all",
+    "mat": "all",
+    "course": "all",
+    "root": "all"
+   }
+  },
+  {
+   "k": "unit",
+   "name": "業務單位",
+   "descr": "處、室、中心與各組。",
+   "perms": {
+    "post": "all",
+    "pin": "all",
+    "ext": "all",
+    "form": "all",
+    "res": "unit",
+    "notify": "",
+    "mat": "",
+    "course": "",
+    "root": ""
+   }
+  },
+  {
+   "k": "club",
+   "name": "社團",
+   "descr": "由課外活動組認可，每學年重新確認負責人。",
+   "perms": {
+    "post": "all",
+    "pin": "",
+    "ext": "",
+    "form": "all",
+    "res": "own",
+    "notify": "",
+    "mat": "",
+    "course": "",
+    "root": ""
+   }
+  },
+  {
+   "k": "coop",
+   "name": "合作單位",
+   "descr": "醫院、長照機構等校外單位。",
+   "perms": {
+    "post": "all",
+    "pin": "",
+    "ext": "",
+    "form": "all",
+    "res": "own",
+    "notify": "",
+    "mat": "",
+    "course": "",
+    "root": ""
+   }
+  },
+  {
+   "k": "teacher",
+   "name": "老師",
+   "descr": "只能動自己授課的班級。",
+   "perms": {
+    "post": "",
+    "pin": "",
+    "ext": "",
+    "form": "cls",
+    "res": "own",
+    "notify": "cls",
+    "mat": "cls",
+    "course": "",
+    "root": ""
+   }
+  },
+  {
+   "k": "ta",
+   "name": "助教",
+   "descr": "由授課老師指定到班級。",
+   "perms": {
+    "post": "",
+    "pin": "",
+    "ext": "",
+    "form": "cls",
+    "res": "own",
+    "notify": "cls",
+    "mat": "cls",
+    "course": "",
+    "root": ""
+   }
+  },
+  {
+   "k": "staff",
+   "name": "職員",
+   "descr": "加入單位後，可以代表那個單位。",
+   "perms": {
+    "post": "",
+    "pin": "",
+    "ext": "",
+    "form": "own",
+    "res": "own",
+    "notify": "",
+    "mat": "",
+    "course": "",
+    "root": ""
+   }
+  },
+  {
+   "k": "student",
+   "name": "學生",
+   "descr": "擔任社團幹部時，可以代表社團。",
+   "perms": {
+    "post": "",
+    "pin": "",
+    "ext": "",
+    "form": "own",
+    "res": "own",
+    "notify": "",
+    "mat": "",
+    "course": "",
+    "root": ""
+   }
+  }
+ ],
+ "accounts": [
+  {
+   "id": "an.lin",
+   "name": "林小安",
+   "ini": "安",
+   "color": "--cT",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系四技"
+    ],
+    [
+     "入學",
+     "114 學年度"
+    ],
+    [
+     "班級",
+     "護四二Ａ"
+    ]
+   ],
+   "dept": "11",
+   "grade": 2,
+   "track": "大學部",
+   "login": true
+  },
+  {
+   "id": "ntunhs.dance",
+   "name": "熱舞社",
+   "ini": "舞",
+   "color": "--cO",
+   "role": "club",
+   "kind": "社團",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "社團"
+    ],
+    [
+     "成立",
+     "96 學年度"
+    ],
+    [
+     "追蹤者",
+     "418 人"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "fang",
+   "name": "方老師",
+   "ini": "方",
+   "color": "--cT",
+   "role": "teacher",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系"
+    ],
+    [
+     "授課",
+     "病理學三班"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true,
+   "classes": []
+  },
+  {
+   "id": "registrar",
+   "name": "教務處",
+   "ini": "教",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2310"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "reg",
+   "name": "註冊組",
+   "ini": "註",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "registrar",
+   "meta": [
+    [
+     "隸屬",
+     "教務處"
+    ],
+    [
+     "分機",
+     "2312"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "curri",
+   "name": "教學業務組",
+   "ini": "課",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "registrar",
+   "meta": [
+    [
+     "隸屬",
+     "教務處"
+    ],
+    [
+     "分機",
+     "2320"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "acad",
+   "name": "學術服務組",
+   "ini": "術",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "registrar",
+   "meta": [
+    [
+     "隸屬",
+     "教務處"
+    ],
+    [
+     "分機",
+     "2330"
+    ],
+    [
+     "地點",
+     "行政大樓 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "teachdev",
+   "name": "教學發展組",
+   "ini": "發",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "registrar",
+   "meta": [
+    [
+     "隸屬",
+     "教務處"
+    ],
+    [
+     "分機",
+     "2340"
+    ],
+    [
+     "地點",
+     "行政大樓 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "affairs",
+   "name": "學生事務處",
+   "ini": "務",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2400"
+    ],
+    [
+     "地點",
+     "學生活動中心 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "life",
+   "name": "生活輔導組",
+   "ini": "生",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2410"
+    ],
+    [
+     "地點",
+     "學生活動中心 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "club",
+   "name": "課外活動指導組",
+   "ini": "課",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2420"
+    ],
+    [
+     "地點",
+     "學生活動中心 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "career",
+   "name": "就業輔導組",
+   "ini": "就",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2430"
+    ],
+    [
+     "地點",
+     "學生活動中心 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "evening",
+   "name": "進修服務組",
+   "ini": "進",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2440"
+    ],
+    [
+     "地點",
+     "城區部 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "dorm",
+   "name": "學生住宿組",
+   "ini": "宿",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2450"
+    ],
+    [
+     "地點",
+     "第一宿舍 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "health",
+   "name": "健康中心",
+   "ini": "健",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2460"
+    ],
+    [
+     "地點",
+     "親仁樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "counsel",
+   "name": "學生輔導中心",
+   "ini": "輔",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "affairs",
+   "meta": [
+    [
+     "隸屬",
+     "學生事務處"
+    ],
+    [
+     "分機",
+     "2470"
+    ],
+    [
+     "地點",
+     "學生活動中心 3 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "general",
+   "name": "總務處",
+   "ini": "總",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2500"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "docs",
+   "name": "文書組",
+   "ini": "文",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "general",
+   "meta": [
+    [
+     "隸屬",
+     "總務處"
+    ],
+    [
+     "分機",
+     "2510"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "affairsv",
+   "name": "事務組",
+   "ini": "事",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "general",
+   "meta": [
+    [
+     "隸屬",
+     "總務處"
+    ],
+    [
+     "分機",
+     "2520"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "cashier",
+   "name": "出納組",
+   "ini": "出",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "general",
+   "meta": [
+    [
+     "隸屬",
+     "總務處"
+    ],
+    [
+     "分機",
+     "2530"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "build",
+   "name": "營繕組",
+   "ini": "營",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "general",
+   "meta": [
+    [
+     "隸屬",
+     "總務處"
+    ],
+    [
+     "分機",
+     "2540"
+    ],
+    [
+     "地點",
+     "行政大樓 地下 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "asset",
+   "name": "經營管理組",
+   "ini": "經",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "general",
+   "meta": [
+    [
+     "隸屬",
+     "總務處"
+    ],
+    [
+     "分機",
+     "2550"
+    ],
+    [
+     "地點",
+     "行政大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "rnd",
+   "name": "研究發展處",
+   "ini": "研",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2600"
+    ],
+    [
+     "地點",
+     "科技大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "plan",
+   "name": "企劃組",
+   "ini": "企",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "rnd",
+   "meta": [
+    [
+     "隸屬",
+     "研究發展處"
+    ],
+    [
+     "分機",
+     "2610"
+    ],
+    [
+     "地點",
+     "科技大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "coop",
+   "name": "產學合作組",
+   "ini": "產",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "rnd",
+   "meta": [
+    [
+     "隸屬",
+     "研究發展處"
+    ],
+    [
+     "分機",
+     "2620"
+    ],
+    [
+     "地點",
+     "科技大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "intl",
+   "name": "國際暨兩岸教育中心",
+   "ini": "國",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "rnd",
+   "meta": [
+    [
+     "隸屬",
+     "研究發展處"
+    ],
+    [
+     "分機",
+     "2630"
+    ],
+    [
+     "地點",
+     "科技大樓 4 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ifp",
+   "name": "國際專修部",
+   "ini": "華",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "rnd",
+   "meta": [
+    [
+     "隸屬",
+     "研究發展處"
+    ],
+    [
+     "分機",
+     "2640"
+    ],
+    [
+     "地點",
+     "城區部 3 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "hcare",
+   "name": "健康照護產學營運中心",
+   "ini": "健",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "rnd",
+   "meta": [
+    [
+     "隸屬",
+     "研究發展處"
+    ],
+    [
+     "分機",
+     "2650"
+    ],
+    [
+     "地點",
+     "科技大樓 3 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "incub",
+   "name": "育成中心",
+   "ini": "育",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "rnd",
+   "meta": [
+    [
+     "隸屬",
+     "研究發展處"
+    ],
+    [
+     "分機",
+     "2660"
+    ],
+    [
+     "地點",
+     "科技大樓 3 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "cc",
+   "name": "電子計算機中心",
+   "ini": "電",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2700"
+    ],
+    [
+     "地點",
+     "科技大樓 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "itteach",
+   "name": "教學資訊組",
+   "ini": "資",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "cc",
+   "meta": [
+    [
+     "隸屬",
+     "電子計算機中心"
+    ],
+    [
+     "分機",
+     "2710"
+    ],
+    [
+     "地點",
+     "科技大樓 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "itsys",
+   "name": "系統設計組",
+   "ini": "系",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "cc",
+   "meta": [
+    [
+     "隸屬",
+     "電子計算機中心"
+    ],
+    [
+     "分機",
+     "2720"
+    ],
+    [
+     "地點",
+     "科技大樓 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "itnet",
+   "name": "資訊網路組",
+   "ini": "網",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "cc",
+   "meta": [
+    [
+     "隸屬",
+     "電子計算機中心"
+    ],
+    [
+     "分機",
+     "2730"
+    ],
+    [
+     "地點",
+     "科技大樓 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "library",
+   "name": "圖書館",
+   "ini": "圖",
+   "color": "--cG2",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2800"
+    ],
+    [
+     "地點",
+     "圖書館 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "libacq",
+   "name": "採購編目組",
+   "ini": "採",
+   "color": "--cG2",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "library",
+   "meta": [
+    [
+     "隸屬",
+     "圖書館"
+    ],
+    [
+     "分機",
+     "2810"
+    ],
+    [
+     "地點",
+     "圖書館 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "libcirc",
+   "name": "典藏閱覽組",
+   "ini": "典",
+   "color": "--cG2",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "library",
+   "meta": [
+    [
+     "隸屬",
+     "圖書館"
+    ],
+    [
+     "分機",
+     "2820"
+    ],
+    [
+     "地點",
+     "圖書館 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "libinfo",
+   "name": "資訊服務組",
+   "ini": "訊",
+   "color": "--cG2",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "library",
+   "meta": [
+    [
+     "隸屬",
+     "圖書館"
+    ],
+    [
+     "分機",
+     "2830"
+    ],
+    [
+     "地點",
+     "圖書館 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "sec",
+   "name": "秘書室",
+   "ini": "秘",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2100"
+    ],
+    [
+     "地點",
+     "行政大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "alumni",
+   "name": "校友服務中心",
+   "ini": "友",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "sec",
+   "meta": [
+    [
+     "隸屬",
+     "秘書室"
+    ],
+    [
+     "分機",
+     "2110"
+    ],
+    [
+     "地點",
+     "行政大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "hr",
+   "name": "人事室",
+   "ini": "人",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2200"
+    ],
+    [
+     "地點",
+     "行政大樓 4 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "acct",
+   "name": "主計室",
+   "ini": "主",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2210"
+    ],
+    [
+     "地點",
+     "行政大樓 4 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "pe",
+   "name": "體育室",
+   "ini": "體",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2900"
+    ],
+    [
+     "地點",
+     "體育館 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "peact",
+   "name": "教學活動組",
+   "ini": "活",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "pe",
+   "meta": [
+    [
+     "隸屬",
+     "體育室"
+    ],
+    [
+     "分機",
+     "2910"
+    ],
+    [
+     "地點",
+     "體育館 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "pevenue",
+   "name": "場地器材組",
+   "ini": "場",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "pe",
+   "meta": [
+    [
+     "隸屬",
+     "體育室"
+    ],
+    [
+     "分機",
+     "2920"
+    ],
+    [
+     "地點",
+     "體育館 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "military",
+   "name": "軍訓室",
+   "ini": "軍",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2950"
+    ],
+    [
+     "地點",
+     "學生活動中心 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "esho",
+   "name": "環境安全衛生室",
+   "ini": "環",
+   "color": "--cG2",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2960"
+    ],
+    [
+     "地點",
+     "親仁樓 地下 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ext",
+   "name": "推廣教育中心",
+   "ini": "推",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2970"
+    ],
+    [
+     "地點",
+     "城區部 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "extcont",
+   "name": "進修教育組",
+   "ini": "進",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "ext",
+   "meta": [
+    [
+     "隸屬",
+     "推廣教育中心"
+    ],
+    [
+     "分機",
+     "2971"
+    ],
+    [
+     "地點",
+     "城區部 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "extserv",
+   "name": "推廣服務組",
+   "ini": "推",
+   "color": "--cY",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "ext",
+   "meta": [
+    [
+     "隸屬",
+     "推廣教育中心"
+    ],
+    [
+     "分機",
+     "2972"
+    ],
+    [
+     "地點",
+     "城區部 2 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "pec",
+   "name": "專業實務能力鑑定中心",
+   "ini": "專",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2980"
+    ],
+    [
+     "地點",
+     "科技大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "pecexam",
+   "name": "評量組",
+   "ini": "評",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "pec",
+   "meta": [
+    [
+     "隸屬",
+     "專業實務能力鑑定中心"
+    ],
+    [
+     "分機",
+     "2981"
+    ],
+    [
+     "地點",
+     "科技大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "pecadm",
+   "name": "行政組",
+   "ini": "行",
+   "color": "--cT",
+   "role": "unit",
+   "kind": "校內",
+   "unit": "pec",
+   "meta": [
+    [
+     "隸屬",
+     "專業實務能力鑑定中心"
+    ],
+    [
+     "分機",
+     "2982"
+    ],
+    [
+     "地點",
+     "科技大樓 1 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ir",
+   "name": "校務研究辦公室",
+   "ini": "研",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2990"
+    ],
+    [
+     "地點",
+     "行政大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "president",
+   "name": "校長室",
+   "ini": "校",
+   "color": "--cO",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2000"
+    ],
+    [
+     "地點",
+     "行政大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "vp",
+   "name": "副校長室",
+   "ini": "副",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [
+    [
+     "隸屬",
+     "一級單位"
+    ],
+    [
+     "分機",
+     "2010"
+    ],
+    [
+     "地點",
+     "行政大樓 5 樓"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "wu.t",
+   "name": "吳助教",
+   "ini": "吳",
+   "color": "--d4",
+   "role": "ta",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系"
+    ],
+    [
+     "協助",
+     "病理學"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true,
+   "classes": [
+    "111400049012A0"
+   ]
+  },
+  {
+   "id": "root",
+   "name": "root",
+   "ini": "R",
+   "color": "--cG2",
+   "role": "root",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "身分組",
+     "root"
+    ],
+    [
+     "負責",
+     "帳號、身分與授權"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.nsa",
+   "name": "護理系學會",
+   "ini": "會",
+   "color": "--cP",
+   "role": "club",
+   "kind": "社團",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "社團"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.guitar",
+   "name": "吉他社",
+   "ini": "吉",
+   "color": "--cY",
+   "role": "club",
+   "kind": "社團",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "社團"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.hike",
+   "name": "登山社",
+   "ini": "山",
+   "color": "--cG2",
+   "role": "club",
+   "kind": "社團",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "社團"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.service",
+   "name": "社會服務隊",
+   "ini": "服",
+   "color": "--cT",
+   "role": "club",
+   "kind": "社團",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "社團"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.union",
+   "name": "學生會",
+   "ini": "生",
+   "color": "--cO",
+   "role": "club",
+   "kind": "社團",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "社團"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.hospital",
+   "name": "關渡示範醫院",
+   "ini": "關",
+   "color": "--cT",
+   "role": "coop",
+   "kind": "合作單位",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "合作單位"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "ntunhs.care",
+   "name": "石牌示範長照站",
+   "ini": "石",
+   "color": "--cY",
+   "role": "coop",
+   "kind": "合作單位",
+   "unit": null,
+   "meta": [
+    [
+     "類別",
+     "合作單位"
+    ]
+   ],
+   "dept": null,
+   "grade": null,
+   "track": null,
+   "login": true
+  },
+  {
+   "id": "nursing",
+   "name": "護理系",
+   "ini": "護",
+   "color": "--cP",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [],
+   "login": true
+  },
+  {
+   "id": "im",
+   "name": "資訊管理系",
+   "ini": "管",
+   "color": "--d4",
+   "role": "unit",
+   "kind": "校內",
+   "unit": null,
+   "meta": [],
+   "login": true
+  },
+  {
+   "id": "demo.1",
+   "name": "陳沛晴",
+   "ini": "晴",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.2",
+   "name": "周允恩",
+   "ini": "恩",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.3",
+   "name": "王子瑜",
+   "ini": "瑜",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.4",
+   "name": "黃柏睿",
+   "ini": "睿",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "資訊管理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.5",
+   "name": "許語彤",
+   "ini": "彤",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "長期照護系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.6",
+   "name": "吳冠廷",
+   "ini": "廷",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "運動保健系三年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.7",
+   "name": "張以寧",
+   "ini": "寧",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.8",
+   "name": "李承翰",
+   "ini": "翰",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系三年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.9",
+   "name": "蔡昀蓁",
+   "ini": "蓁",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "嬰幼兒保育系一年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.10",
+   "name": "鄭宇恩",
+   "ini": "恩",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "休閒產業與健康促進系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.11",
+   "name": "劉品妤",
+   "ini": "妤",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.12",
+   "name": "林柏宇",
+   "ini": "宇",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "資訊管理系三年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.13",
+   "name": "郭芷涵",
+   "ini": "涵",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "健康事業管理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.14",
+   "name": "謝宗佑",
+   "ini": "佑",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "語言治療與聽力學系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.15",
+   "name": "曾子芸",
+   "ini": "芸",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系一年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.16",
+   "name": "洪千惠",
+   "ini": "惠",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "生死與健康心理諮商系三年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.17",
+   "name": "賴冠宇",
+   "ini": "宇",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.18",
+   "name": "葉思妤",
+   "ini": "妤",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "長期照護系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.19",
+   "name": "高子晴",
+   "ini": "晴",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系一年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.20",
+   "name": "徐浩恩",
+   "ini": "恩",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系三年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.21",
+   "name": "何佩珊",
+   "ini": "珊",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "健康事業管理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.22",
+   "name": "阮氏香",
+   "ini": "香",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "護理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.23",
+   "name": "羅允安",
+   "ini": "安",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "資訊管理系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.24",
+   "name": "蘇映潔",
+   "ini": "潔",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "嬰幼兒保育系二年級"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.25",
+   "name": "小夏",
+   "ini": "夏",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [],
+   "login": false
+  },
+  {
+   "id": "demo.26",
+   "name": "基護小組",
+   "ini": "組",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "4 位成員"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.27",
+   "name": "護四二Ａ 班代",
+   "ini": "代",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "病理學修課學生"
+    ]
+   ],
+   "login": false
+  },
+  {
+   "id": "demo.28",
+   "name": "護理系辦",
+   "ini": "辦",
+   "color": "--d4",
+   "role": "student",
+   "kind": null,
+   "unit": null,
+   "meta": [
+    [
+     "系所",
+     "系所承辦人"
+    ]
+   ],
+   "login": false
+  }
+ ],
+ "posts": [
+  {
+   "id": "p1",
+   "author": "curri",
+   "at": "2026-12-25T01:00:00.000Z",
+   "md": "### 115-2 初選時程\n初選 **12/28（一）09:00** 開始，請先排好預選課表，開放後貼上課號就能送出。\n\n| 階段 | 時間 |\n| --- | --- |\n| 初選 | 12/28（一）09:00 到 12/30（三）17:00 |\n| 公布結果 | 01/04（一）12:00 |\n| 第一次加退選 | 01/05（二）到 01/07（四） |\n\n- 每學期最多 25 學分\n- 必修課由系統帶入，不用自己加",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-28T09:00",
+    "end": null,
+    "t": "初選開始"
+   },
+   "dl": null,
+   "pin": "115-2 初選 12/28（一）09:00 開始",
+   "pinEnd": "2026-12-28",
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "初選三步驟",
+     "d": "排課表、複製課號、送出",
+     "c": "--cY",
+     "art": "cal"
+    }
+   ],
+   "likes0": 127,
+   "comments": [
+    {
+     "author": "demo.1",
+     "body": "體育也要自己選嗎？",
+     "at": "2026-12-25T01:14:00.000Z"
+    },
+    {
+     "author": "curri",
+     "body": "二年級體育在初選第一天一起選，記得填三個志願。",
+     "at": "2026-12-25T01:31:00.000Z"
+    },
+    {
+     "author": "demo.2",
+     "body": "謝謝，去年第一天系統塞車，今年會分流嗎？",
+     "at": "2026-12-25T02:02:00.000Z"
+    },
+    {
+     "author": "curri",
+     "body": "會，二、三年級 09:00，一、四年級 13:00。",
+     "at": "2026-12-25T02:20:00.000Z"
+    }
+   ],
+   "liked": true,
+   "saved": false
+  },
+  {
+   "id": "p2",
+   "author": "ntunhs.dance",
+   "at": "2026-12-24T10:20:00.000Z",
+   "md": "**期末成果展**　01/07（四）18:30　活動中心\n\n想上台的同學在 12/31（四）前傳訊息給我們報名，附上組別和曲目。\n\n- [x] 場地已借好\n- [x] 主持人確定\n- [ ] 音響彩排 01/06（三）19:00",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-07T18:30",
+    "end": "20:30",
+    "t": "成果展"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": "f-dance",
+   "att": [
+    {
+     "t": "成果展",
+     "d": "01/07（四）18:30",
+     "c": "--cP",
+     "art": "dance"
+    },
+    {
+     "t": "排練片段",
+     "v": "0:42",
+     "c": "--cO",
+     "art": "dance"
+    }
+   ],
+   "likes0": 342,
+   "comments": [
+    {
+     "author": "demo.25",
+     "body": "去年超好看，今年一定去！",
+     "at": "2026-12-24T10:41:00.000Z"
+    },
+    {
+     "author": "demo.4",
+     "body": "可以一個人報名嗎？",
+     "at": "2026-12-24T11:05:00.000Z"
+    },
+    {
+     "author": "ntunhs.dance",
+     "body": "可以，Solo 限 90 秒。",
+     "at": "2026-12-24T11:12:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": true
+  },
+  {
+   "id": "p3",
+   "author": "library",
+   "at": "2026-12-24T02:00:00.000Z",
+   "md": "### 期末考期間延長開放\n**01/04（一）到 01/15（五）**，平日開到 23:00，週末 09:00 到 17:00。\n\n二樓討論室改成安靜自習區，座位要先在門口機台登記，離開超過 30 分鐘會釋出。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-04T08:00",
+    "end": null,
+    "t": "延長開放"
+   },
+   "dl": null,
+   "pin": "期末考期間圖書館開到 23:00",
+   "pinEnd": "2027-01-04",
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "開到 23:00",
+     "d": "01/04 到 01/15",
+     "c": "--cT",
+     "art": "books"
+    }
+   ],
+   "likes0": 206,
+   "comments": [
+    {
+     "author": "demo.5",
+     "body": "可以帶便當進去嗎？",
+     "at": "2026-12-24T03:20:00.000Z"
+    },
+    {
+     "author": "library",
+     "body": "一樓輕食區可以，自習區只能喝有蓋的飲料。",
+     "at": "2026-12-24T03:35:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p4",
+   "author": "nursing",
+   "at": "2026-12-23T06:30:00.000Z",
+   "md": "### 二年級基護技術考\n考試時間 **01/08（五）13:40**，地點在 S401、S408，梯次表已貼在系辦公佈欄。\n\n1. 無菌技術與換藥\n2. 靜脈注射前準備\n3. 生命徵象測量\n\n請穿實驗服、綁好頭髮，學生證放在左胸口袋。",
+   "aud": {
+    "g": [
+     "生",
+     "職"
+    ],
+    "dept": "11",
+    "grade": 2
+   },
+   "ev": {
+    "at": "2027-01-08T13:40",
+    "end": "17:30",
+    "t": "基護技術考"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 97,
+   "comments": [
+    {
+     "author": "demo.3",
+     "body": "可以借技術教室練習嗎？",
+     "at": "2026-12-23T07:02:00.000Z"
+    },
+    {
+     "author": "nursing",
+     "body": "可以，12/28 到 01/07 每天 17:40 到 20:20 開放，當天現場登記。",
+     "at": "2026-12-23T07:40:00.000Z"
+    },
+    {
+     "author": "an.lin",
+     "body": "感謝！",
+     "at": "2026-12-23T08:11:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p5",
+   "author": "ntunhs.hospital",
+   "at": "2026-12-23T01:30:00.000Z",
+   "md": "寒假護理見習開放報名，名額 **20 名**。\n\n- 日期：01/25（一）到 01/29（五）\n- 單位：內科病房、復健病房\n- 條件：修畢或正在修 `基本護理學與實作`\n\n報到當天要帶胸部 X 光報告與疫苗紀錄。",
+   "aud": {
+    "g": [
+     "生",
+     "職"
+    ],
+    "dept": "11",
+    "grade": ""
+   },
+   "ev": {
+    "at": "2027-01-25T08:00",
+    "end": null,
+    "t": "見習開始"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": "f-hospital",
+   "att": [
+    {
+     "t": "寒假見習",
+     "d": "5 天，20 名",
+     "c": "--cG2",
+     "art": "stet"
+    }
+   ],
+   "likes0": 76,
+   "comments": [
+    {
+     "author": "demo.2",
+     "body": "二年級可以報名嗎？",
+     "at": "2026-12-23T02:44:00.000Z"
+    },
+    {
+     "author": "ntunhs.hospital",
+     "body": "可以，這學期正在修基護就符合條件。",
+     "at": "2026-12-23T03:15:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p6",
+   "author": "dorm",
+   "at": "2026-12-22T03:00:00.000Z",
+   "md": "### 寒假住宿申請\n要留宿的同學請在 **12/31（四）17:00** 前送出申請，結果 01/06（三）公布。\n\n寒假期間統一住第二宿舍，每週 700 元，實習生優先。",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-31T17:00",
+    "end": null,
+    "t": "住宿申請截止"
+   },
+   "dl": null,
+   "pin": "寒假住宿申請到 12/31（四）17:00",
+   "pinEnd": "2026-12-31",
+   "link": null,
+   "formId": "f-dorm",
+   "att": [],
+   "likes0": 88,
+   "comments": [
+    {
+     "author": "demo.6",
+     "body": "國際生也是同一個表單嗎？",
+     "at": "2026-12-22T04:30:00.000Z"
+    },
+    {
+     "author": "dorm",
+     "body": "同一個，備註填「國際生」就好。",
+     "at": "2026-12-22T05:20:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p7",
+   "author": "ntunhs.nsa",
+   "at": "2026-12-24T13:10:00.000Z",
+   "md": "病理和藥理的考古題整理好了，**12/28（一）12:10** 在 G302 門口發，每人一份。\n\n沒空來的傳訊息登記，會幫你留到週三。",
+   "aud": {
+    "g": [
+     "生",
+     "職"
+    ],
+    "dept": "11",
+    "grade": ""
+   },
+   "ev": {
+    "at": "2026-12-28T12:10",
+    "end": "13:00",
+    "t": "考前整理發放"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "考前整理",
+     "d": "病理、藥理各一份",
+     "c": "--cY",
+     "art": "books"
+    }
+   ],
+   "likes0": 154,
+   "comments": [
+    {
+     "author": "demo.1",
+     "body": "救星！",
+     "at": "2026-12-24T13:15:00.000Z"
+    },
+    {
+     "author": "demo.3",
+     "body": "可以幫室友拿嗎？",
+     "at": "2026-12-24T13:40:00.000Z"
+    },
+    {
+     "author": "ntunhs.nsa",
+     "body": "可以，報室友的學號就行。",
+     "at": "2026-12-24T13:52:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p8",
+   "author": "itnet",
+   "at": "2026-12-22T08:00:00.000Z",
+   "md": "### 校園網路維護\n**01/02（六）08:00 到 12:00** 更換核心交換器，這段時間校內 Wi-Fi、單一簽入與信箱會中斷。\n\n請先把要用的檔案下載下來。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-02T08:00",
+    "end": "12:00",
+    "t": "網路維護"
+   },
+   "dl": null,
+   "pin": "01/02（六）08:00 到 12:00 校園網路維護",
+   "pinEnd": "2027-01-02",
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 41,
+   "comments": [
+    {
+     "author": "demo.5",
+     "body": "宿舍網路也會斷嗎？",
+     "at": "2026-12-22T08:45:00.000Z"
+    },
+    {
+     "author": "itnet",
+     "body": "會，預計 10:00 前先恢復宿舍。",
+     "at": "2026-12-22T09:01:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p9",
+   "author": "health",
+   "at": "2026-12-21T02:10:00.000Z",
+   "md": "校園流感疫苗還有 **46 劑**，學生免費。\n\n- 時間：12/29（二）12:00 到 14:00\n- 地點：健康中心 A104\n- 攜帶：健保卡、學生證",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-29T12:00",
+    "end": "14:00",
+    "t": "疫苗接種"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": "f-health",
+   "att": [],
+   "likes0": 63,
+   "comments": [
+    {
+     "author": "demo.4",
+     "body": "打完可以上體育課嗎？",
+     "at": "2026-12-21T03:00:00.000Z"
+    },
+    {
+     "author": "health",
+     "body": "當天建議休息，隔天沒有不舒服就可以。",
+     "at": "2026-12-21T03:18:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p10",
+   "author": "career",
+   "at": "2026-12-21T07:00:00.000Z",
+   "md": "### 護理師履歷健檢\n**12/30（三）12:10 到 13:30**，三位學姊一對一看履歷，每人 15 分鐘。帶紙本或平板都可以。\n\n大二也歡迎，先知道實習經驗要怎麼寫。",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-30T12:10",
+    "end": "13:30",
+    "t": "履歷健檢"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "履歷健檢",
+     "d": "12/30（三）12:10",
+     "c": "--d4",
+     "art": "cert"
+    }
+   ],
+   "likes0": 52,
+   "comments": [
+    {
+     "author": "demo.2",
+     "body": "還有名額嗎？",
+     "at": "2026-12-21T08:10:00.000Z"
+    },
+    {
+     "author": "career",
+     "body": "還有 5 個。",
+     "at": "2026-12-21T08:22:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p11",
+   "author": "ntunhs.guitar",
+   "at": "2026-12-23T12:00:00.000Z",
+   "md": "週三夜唱改到 **12/30（三）19:00**，地點一樣在司令台旁。歌單由留言決定，點最多的前五首會練。",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-30T19:00",
+    "end": null,
+    "t": "夜唱"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "夜唱",
+     "d": "12/30（三）19:00",
+     "c": "--cO",
+     "art": "guitar"
+    }
+   ],
+   "likes0": 119,
+   "comments": [
+    {
+     "author": "demo.25",
+     "body": "孤勇者！",
+     "at": "2026-12-23T12:14:00.000Z"
+    },
+    {
+     "author": "demo.6",
+     "body": "想聽慢歌",
+     "at": "2026-12-23T12:33:00.000Z"
+    },
+    {
+     "author": "ntunhs.guitar",
+     "body": "收到，慢歌會排在最後一段。",
+     "at": "2026-12-23T13:00:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p12",
+   "author": "ntunhs.union",
+   "at": "2026-12-20T04:00:00.000Z",
+   "md": "### 餐廳問卷結果\n收到 **1,042** 份回覆，前三名是：\n\n1. 晚餐多一家自助餐（61%）\n2. 週末至少開一攤（54%）\n3. 可以用學生證付款（38%）\n\n01/05（二）會和總務處開會，會議紀錄當天公布。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-05T12:10",
+    "end": "13:00",
+    "t": "餐廳會議"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 233,
+   "comments": [
+    {
+     "author": "demo.3",
+     "body": "週末真的沒東西吃",
+     "at": "2026-12-20T04:30:00.000Z"
+    },
+    {
+     "author": "demo.4",
+     "body": "希望素食多一點",
+     "at": "2026-12-20T05:12:00.000Z"
+    },
+    {
+     "author": "ntunhs.union",
+     "body": "兩點都會帶進會議。",
+     "at": "2026-12-20T06:00:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p13",
+   "author": "general",
+   "at": "2026-12-21T00:30:00.000Z",
+   "md": "親仁樓 2 號電梯 **12/28（一）到 12/30（三）** 更換鋼索，請改搭 1 號電梯或走樓梯。\n\n行動不便的同學可以撥分機 2310，我們會派人協助。",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-28T08:00",
+    "end": "12:00",
+    "t": "電梯更換鋼索"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 35,
+   "comments": [
+    {
+     "author": "demo.5",
+     "body": "早八會大排長龍吧",
+     "at": "2026-12-21T01:10:00.000Z"
+    },
+    {
+     "author": "general",
+     "body": "08:00 到 08:20 會有人在一樓引導分流。",
+     "at": "2026-12-21T01:40:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p14",
+   "author": "pevenue",
+   "at": "2026-12-19T01:00:00.000Z",
+   "md": "重訓室期末時段：平日 07:00 到 21:00。第一次使用要先上 30 分鐘的安全講習，每週二、四 12:10 開課。",
+   "aud": null,
+   "ev": null,
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 47,
+   "comments": [
+    {
+     "author": "demo.6",
+     "body": "講習要預約嗎？",
+     "at": "2026-12-19T02:00:00.000Z"
+    },
+    {
+     "author": "pevenue",
+     "body": "不用，直接到現場。",
+     "at": "2026-12-19T02:12:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p15",
+   "author": "ntunhs.care",
+   "at": "2026-12-22T01:00:00.000Z",
+   "md": "徵求寒假陪伴志工 **12 名**，每週二、四下午陪長輩做健康操和量血壓。\n\n服務滿 16 小時會開證明，需要先參加 01/12（二）的行前說明。",
+   "aud": {
+    "g": [
+     "生",
+     "職"
+    ],
+    "dept": "11",
+    "grade": ""
+   },
+   "ev": {
+    "at": "2027-01-12T14:00",
+    "end": "16:00",
+    "t": "志工行前說明"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "陪伴志工",
+     "d": "每週二、四下午",
+     "c": "--cP",
+     "art": "hands"
+    }
+   ],
+   "likes0": 58,
+   "comments": [
+    {
+     "author": "demo.1",
+     "body": "可以只去週四嗎？",
+     "at": "2026-12-22T02:25:00.000Z"
+    },
+    {
+     "author": "ntunhs.care",
+     "body": "可以，報名時註明就好。",
+     "at": "2026-12-22T03:00:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p16",
+   "author": "ntunhs.hike",
+   "at": "2026-12-20T11:30:00.000Z",
+   "md": "考完去爬**七星山**！01/16（六）07:30 在石牌捷運站集合，全程約 4 小時，新手可以。\n\n- [x] 保險\n- [x] 嚮導兩位\n- [ ] 分組名單 01/13（三）公布",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-16T07:30",
+    "end": "15:00",
+    "t": "七星山"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "七星山",
+     "d": "01/16（六）07:30",
+     "c": "--cG2",
+     "art": "mount"
+    }
+   ],
+   "likes0": 91,
+   "comments": [
+    {
+     "author": "demo.2",
+     "body": "下雨會取消嗎？",
+     "at": "2026-12-20T12:00:00.000Z"
+    },
+    {
+     "author": "ntunhs.hike",
+     "body": "前一天 20:00 會在這裡公布。",
+     "at": "2026-12-20T12:16:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p17",
+   "author": "intl",
+   "at": "2026-12-18T06:00:00.000Z",
+   "md": "### 暑期短期研修說明會\n**01/06（三）12:10** 在 F401，介紹三間姊妹校的兩週課程、費用和獎學金，現場提供輕食。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-06T12:10",
+    "end": "13:00",
+    "t": "研修說明會"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 44,
+   "comments": [
+    {
+     "author": "demo.4",
+     "body": "英文成績要多少？",
+     "at": "2026-12-18T07:00:00.000Z"
+    },
+    {
+     "author": "intl",
+     "body": "各校不同，說明會會發比較表。",
+     "at": "2026-12-18T07:20:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p18",
+   "author": "im",
+   "at": "2026-12-22T05:00:00.000Z",
+   "md": "系統分析期末展示 **01/06（三）13:40** 在 F602，每組 10 分鐘。歡迎其他系來看，現場可以試用作品。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-06T13:40",
+    "end": "17:00",
+    "t": "期末展示"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "期末展示",
+     "d": "01/06（三）13:40",
+     "c": "--d4",
+     "art": "screen"
+    }
+   ],
+   "likes0": 69,
+   "comments": [
+    {
+     "author": "demo.25",
+     "body": "會有校園論壇的組別嗎？",
+     "at": "2026-12-22T05:50:00.000Z"
+    },
+    {
+     "author": "im",
+     "body": "有，第三組。",
+     "at": "2026-12-22T06:10:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p19",
+   "author": "ntunhs.service",
+   "at": "2026-12-17T10:00:00.000Z",
+   "md": "寒假營隊「小小護理師」還缺 **6 位隊輔**。01/20（三）到 01/22（五），服務對象是國小三、四年級。\n\n籌備會每週二 18:35，在學生活動中心 203。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-20T08:00",
+    "end": null,
+    "t": "營隊開始"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 82,
+   "comments": [
+    {
+     "author": "demo.3",
+     "body": "有經驗限制嗎？",
+     "at": "2026-12-17T10:40:00.000Z"
+    },
+    {
+     "author": "ntunhs.service",
+     "body": "沒有，會先一起受訓。",
+     "at": "2026-12-17T11:00:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p20",
+   "author": "library",
+   "at": "2026-12-16T02:00:00.000Z",
+   "md": "新書上架：基護技術圖解、藥理學重點整理、臨床溝通各 5 本。期末考前每人限借一本，借期 7 天。",
+   "aud": null,
+   "ev": null,
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 73,
+   "comments": [
+    {
+     "author": "demo.1",
+     "body": "可以線上預約嗎？",
+     "at": "2026-12-16T02:30:00.000Z"
+    },
+    {
+     "author": "library",
+     "body": "可以，到館會傳訊息通知。",
+     "at": "2026-12-16T02:41:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p21",
+   "author": "life",
+   "at": "2026-12-15T01:00:00.000Z",
+   "md": "### 115-2 就學貸款與減免\n申請期間 **01/04（一）到 01/22（五）**，先在系統填資料，再把文件交到生活輔導組窗口。\n\n去年辦過的同學也要重新申請。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-22T17:00",
+    "end": null,
+    "t": "就學貸款截止"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 112,
+   "comments": [
+    {
+     "author": "demo.6",
+     "body": "戶籍謄本要幾個月內的？",
+     "at": "2026-12-15T01:30:00.000Z"
+    },
+    {
+     "author": "life",
+     "body": "三個月內。",
+     "at": "2026-12-15T01:48:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "p22",
+   "author": "registrar",
+   "at": "2026-12-14T01:00:00.000Z",
+   "md": "教學評量開放到 **01/08（五）**，填完全部課程就能提早一天看到期末成績。填答不記名。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-08T17:00",
+    "end": null,
+    "t": "教學評量截止"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 95,
+   "comments": [
+    {
+     "author": "demo.2",
+     "body": "實習課也要填嗎？",
+     "at": "2026-12-14T02:10:00.000Z"
+    },
+    {
+     "author": "registrar",
+     "body": "要，實習課的題目比較少。",
+     "at": "2026-12-14T02:24:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q1",
+   "author": "hr",
+   "at": "2026-12-24T07:00:00.000Z",
+   "md": "### 年度休假請在月底前補登\n115 年的休假要在 **12/31（四）** 前完成補登，逾期就無法保留。\n\n兼任助理的差勤也在同一天截止。",
+   "aud": {
+    "g": [
+     "職"
+    ]
+   },
+   "ev": {
+    "at": "2026-12-31T17:00",
+    "end": null,
+    "t": "休假補登截止"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 12,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q2",
+   "author": "acct",
+   "at": "2026-12-23T02:00:00.000Z",
+   "md": "### 年度關帳\n115 年度經費報支收件到 **12/30（三）17:00**。\n\n- 發票日期要在 12/31 以前\n- 跨年度的計畫請先和主計室確認",
+   "aud": {
+    "g": [
+     "職"
+    ]
+   },
+   "ev": {
+    "at": "2026-12-30T17:00",
+    "end": null,
+    "t": "經費報支收件截止"
+   },
+   "dl": null,
+   "pin": "年度經費報支收件到 12/30（三）17:00",
+   "pinEnd": "2026-12-30",
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 9,
+   "comments": [
+    {
+     "author": "fang",
+     "body": "計畫結束日在 01/31 的呢？",
+     "at": "2026-12-23T03:20:00.000Z"
+    },
+    {
+     "author": "acct",
+     "body": "照計畫期程報支，不受這次關帳影響。",
+     "at": "2026-12-23T03:45:00.000Z"
+    }
+   ],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q3",
+   "author": "counsel",
+   "at": "2026-12-23T08:00:00.000Z",
+   "md": "### 期末壓力大，可以來坐坐\n**12/28（一）到 01/08（五）**，每天 12:10 到 13:20，學生活動中心 3 樓有熱茶、著色本和安靜的角落。\n\n不用預約，想找人聊聊也可以傳訊息約初談。",
+   "aud": null,
+   "ev": {
+    "at": "2026-12-28T12:10",
+    "end": null,
+    "t": "期末喘口氣開始"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "期末喘口氣",
+     "d": "每天 12:10",
+     "c": "--cT",
+     "art": "cup"
+    }
+   ],
+   "likes0": 134,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q4",
+   "author": "military",
+   "at": "2026-12-22T01:30:00.000Z",
+   "md": "### 寒假出國的役男請先申請\n年滿 19 歲的役男，出國前要先完成申請。寒假要出國的同學請在 **01/08（五）** 前傳訊息，附上學號和出國日期。",
+   "aud": null,
+   "ev": {
+    "at": "2027-01-08T17:00",
+    "end": null,
+    "t": "役男出國申請截止"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 21,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q5",
+   "author": "esho",
+   "at": "2026-12-21T05:00:00.000Z",
+   "md": "本學期最後一次實驗室廢液收運是 **01/12（二）10:00**，地點在親仁樓地下 1 樓。請先貼好標籤，寫上成分與系所。",
+   "aud": {
+    "g": [
+     "職"
+    ]
+   },
+   "ev": {
+    "at": "2027-01-12T10:00",
+    "end": null,
+    "t": "實驗室廢液收運"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 8,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q6",
+   "author": "extcont",
+   "at": "2026-12-20T02:00:00.000Z",
+   "md": "### 春季學分班開放報名\n護理、長照與健康管理共 **8 門課**，平日晚上和週六上課，報名到 **01/20（三）**。\n\n沒有學生身分也可以報名，修畢後入學可以申請抵免。",
+   "aud": {
+    "g": [
+     "生",
+     "職",
+     "外"
+    ]
+   },
+   "ev": {
+    "at": "2027-01-20T17:00",
+    "end": null,
+    "t": "學分班報名截止"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [
+    {
+     "t": "春季學分班",
+     "d": "報名到 01/20（三）",
+     "c": "--cY",
+     "art": "books"
+    }
+   ],
+   "likes0": 37,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q7",
+   "author": "alumni",
+   "at": "2026-12-19T02:00:00.000Z",
+   "md": "### 校友回娘家，3/20 見\n訂在 **03/20（六）10:00**，當天開放參觀技術教室，也有各屆同學會的場地。歡迎畢業的學長姐先登記。",
+   "aud": {
+    "g": [
+     "生",
+     "職",
+     "外"
+    ]
+   },
+   "ev": {
+    "at": "2027-03-20T10:00",
+    "end": null,
+    "t": "校友回娘家"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 64,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q8",
+   "author": "acad",
+   "at": "2026-12-18T01:00:00.000Z",
+   "md": "### 來北護看看：招生參觀日\n**01/16（六）09:30** 開放高中職學生與家長參觀，會介紹各學系、技術教室和宿舍。\n\n1. 09:30 報到，行政大樓 1 樓\n2. 10:00 學系介紹\n3. 11:00 分組參觀",
+   "aud": {
+    "g": [
+     "生",
+     "職",
+     "外"
+    ]
+   },
+   "ev": {
+    "at": "2027-01-16T09:30",
+    "end": null,
+    "t": "招生參觀日"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": "f-visit",
+   "att": [
+    {
+     "t": "招生參觀日",
+     "d": "01/16（六）09:30",
+     "c": "--cG2",
+     "art": "gate"
+    }
+   ],
+   "likes0": 71,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q9",
+   "author": "plan",
+   "at": "2026-12-17T03:00:00.000Z",
+   "md": "國科會大專學生研究計畫，校內收件到 **01/25（一）17:00**。請指導老師先確認學生已完成線上資料。",
+   "aud": {
+    "g": [
+     "職"
+    ]
+   },
+   "ev": {
+    "at": "2027-01-25T17:00",
+    "end": null,
+    "t": "大專生計畫收件截止"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 6,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  },
+  {
+   "id": "q10",
+   "author": "pecexam",
+   "at": "2026-12-21T01:00:00.000Z",
+   "md": "### 四年級 OSCE 梯次公布\n**01/13（三）** 上午與下午共四梯，請提早 20 分鐘到科技大樓 1 樓報到，穿實驗服並帶學生證。",
+   "aud": {
+    "g": [
+     "生",
+     "職"
+    ],
+    "dept": "11",
+    "grade": 4
+   },
+   "ev": {
+    "at": "2027-01-13T08:30",
+    "end": null,
+    "t": "OSCE 測驗"
+   },
+   "dl": null,
+   "pin": null,
+   "pinEnd": null,
+   "link": null,
+   "formId": null,
+   "att": [],
+   "likes0": 55,
+   "comments": [],
+   "liked": false,
+   "saved": false
+  }
+ ],
+ "threads": [
+  {
+   "a": "an.lin",
+   "b": "ntunhs.dance",
+   "post": "p2",
+   "m": [
+    {
+     "from": "ntunhs.dance",
+     "body": "哈囉！想上台的話，填下面的報名卡就好。",
+     "at": "2026-12-24T10:52:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "form": "f-dance",
+     "at": null
+    },
+    {
+     "from": "an.lin",
+     "body": "請問彩排要自備音源嗎？",
+     "at": "2026-12-25T01:12:00.000Z"
+    },
+    {
+     "from": "ntunhs.dance",
+     "body": "不用，音控會統一準備。報名時寫清楚歌名就可以。",
+     "at": "2026-12-25T01:20:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "demo.1",
+   "post": null,
+   "m": [
+    {
+     "from": "an.lin",
+     "body": "你下學期想怎麼排？",
+     "at": "2026-12-24T12:10:00.000Z"
+    },
+    {
+     "from": "demo.1",
+     "body": "115-2 的課還沒公布，我先用這學期的課排了一版，早八都避開了",
+     "at": "2026-12-24T12:18:00.000Z"
+    },
+    {
+     "from": "demo.1",
+     "body": "share",
+     "at": "2026-12-20T01:00:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "body": "週二空一整天也太爽",
+     "at": "2026-12-24T12:25:00.000Z"
+    },
+    {
+     "from": "demo.1",
+     "body": "對啊，你存一份去改，我們湊同一班",
+     "at": "2026-12-24T12:27:00.000Z"
+    },
+    {
+     "from": "demo.1",
+     "body": "我把營養學報告整理好了，你看一下：\n\n- [x] 熱量計算\n- [x] 菜單設計\n- [ ] 簡報\n\n**1/3（日）**前給我意見就好",
+     "at": "2026-12-25T13:10:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "reg",
+   "post": null,
+   "m": [
+    {
+     "from": "an.lin",
+     "body": "您好，我想抵免一年級的資訊素養，要準備什麼？",
+     "at": "2026-12-23T02:05:00.000Z"
+    },
+    {
+     "from": "reg",
+     "body": "您好，請準備原校成績單正本和課程大綱，01/05（二）前交到註冊組窗口。",
+     "at": "2026-12-23T03:30:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "body": "大綱可以用網頁印出來的嗎？",
+     "at": "2026-12-23T03:42:00.000Z"
+    },
+    {
+     "from": "reg",
+     "body": "可以，請讓原校系辦蓋章。",
+     "at": "2026-12-24T01:15:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "library",
+   "post": null,
+   "m": [
+    {
+     "from": "library",
+     "body": "你預約的《基護技術圖解》已到館，保留到 12/30（三）。",
+     "at": "2026-12-23T08:00:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "body": "可以請同學代領嗎？",
+     "at": "2026-12-23T08:20:00.000Z"
+    },
+    {
+     "from": "library",
+     "body": "可以，請同學帶你的學生證到一樓櫃台。",
+     "at": "2026-12-23T08:31:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "ntunhs.nsa",
+   "post": "p7",
+   "m": [
+    {
+     "from": "an.lin",
+     "body": "想登記一份考前整理，週一中午有課拿不到",
+     "at": "2026-12-24T13:33:00.000Z"
+    },
+    {
+     "from": "ntunhs.nsa",
+     "body": "幫你留了！週三 12:10 前到系學會辦公室拿。",
+     "at": "2026-12-24T13:55:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "body": "太好了，謝謝",
+     "at": "2026-12-24T13:56:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "demo.26",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.26",
+     "body": "周允恩：換藥影片我拍好了，大家看一下順序",
+     "at": "2026-12-22T11:40:00.000Z"
+    },
+    {
+     "from": "demo.26",
+     "body": "王子瑜：我覺得第三步太快",
+     "at": "2026-12-22T11:52:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "body": "我週二晚上可以借技術教室重練",
+     "at": "2026-12-22T12:03:00.000Z"
+    },
+    {
+     "from": "demo.26",
+     "body": "周允恩：好，17:40 S401 見",
+     "at": "2026-12-22T12:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "health",
+   "post": "p9",
+   "m": [
+    {
+     "from": "health",
+     "body": "這是流感疫苗的預約卡，填完就完成預約。",
+     "at": "2026-12-21T04:02:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "form": "f-health",
+     "at": null
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "ntunhs.hospital",
+   "post": "p5",
+   "m": [
+    {
+     "from": "an.lin",
+     "body": "想請問見習會排大夜班嗎？",
+     "at": "2026-12-23T05:10:00.000Z"
+    },
+    {
+     "from": "ntunhs.hospital",
+     "body": "不會，見習時間都是 08:00 到 16:00。",
+     "at": "2026-12-23T06:05:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "form": "f-hospital",
+     "at": null
+    }
+   ]
+  },
+  {
+   "a": "an.lin",
+   "b": "itnet",
+   "post": null,
+   "m": [
+    {
+     "from": "an.lin",
+     "body": "宿舍 302 的無線網路一直斷線",
+     "at": "2026-12-18T13:15:00.000Z"
+    },
+    {
+     "from": "itnet",
+     "body": "已重新啟動該樓層的基地台，請再試一次。",
+     "at": "2026-12-19T01:05:00.000Z"
+    },
+    {
+     "from": "an.lin",
+     "body": "恢復了，謝謝",
+     "at": "2026-12-19T01:40:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "fang",
+   "b": "curri",
+   "post": null,
+   "m": [
+    {
+     "from": "fang",
+     "body": "病理學 1/11 想調到 1/13，怎麼送？",
+     "at": "2026-12-23T06:10:00.000Z"
+    },
+    {
+     "from": "curri",
+     "body": "請送調課單，核准後系統會通知修課學生。",
+     "at": "2026-12-23T07:02:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "fang",
+   "b": "demo.27",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.27",
+     "body": "老師好，期末考範圍包含腫瘤那一章嗎？",
+     "at": "2026-12-25T02:15:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "fang",
+   "b": "wu.t",
+   "post": null,
+   "m": [
+    {
+     "from": "fang",
+     "body": "第 16 週的講義麻煩放到教材，**週一早上**公開。",
+     "at": "2026-12-24T08:20:00.000Z"
+    },
+    {
+     "from": "wu.t",
+     "body": "好，也會一起放練習題：\n\n1. 心肌梗塞\n2. 動脈粥狀硬化",
+     "at": "2026-12-24T08:45:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "ntunhs.dance",
+   "b": "demo.4",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.4",
+     "body": "想報 Solo，歌還沒決定可以先報名嗎？",
+     "at": "2026-12-24T11:20:00.000Z"
+    },
+    {
+     "from": "ntunhs.dance",
+     "body": "可以，歌單 12/31 前補給我們就好。",
+     "at": "2026-12-24T11:26:00.000Z"
+    },
+    {
+     "from": "demo.4",
+     "body": "好，我這週決定",
+     "at": "2026-12-25T02:40:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "ntunhs.dance",
+   "b": "demo.25",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.25",
+     "body": "成果展要買票嗎？",
+     "at": "2026-12-24T12:02:00.000Z"
+    },
+    {
+     "from": "ntunhs.dance",
+     "body": "免費入場，18:10 開放進場。",
+     "at": "2026-12-24T12:15:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "reg",
+   "b": "demo.5",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.5",
+     "body": "在學證明英文版要等多久？",
+     "at": "2026-12-22T02:12:00.000Z"
+    },
+    {
+     "from": "reg",
+     "body": "申請後兩個工作天，可以到一樓自動繳費機列印。",
+     "at": "2026-12-22T03:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "curri",
+   "b": "demo.6",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.6",
+     "body": "輔系的課初選選得到嗎？",
+     "at": "2026-12-25T01:50:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "curri",
+   "b": "demo.28",
+   "post": null,
+   "m": [
+    {
+     "from": "demo.28",
+     "body": "病理學護四二Ａ 的教室要從 G302 改到 G305，麻煩更新。",
+     "at": "2026-12-25T01:40:00.000Z"
+    }
+   ]
+  },
+  {
+   "a": "wu.t",
+   "b": "fang",
+   "post": null,
+   "m": [
+    {
+     "from": "fang",
+     "body": "第 16 週的講義麻煩放到教材，**週一早上**公開。",
+     "at": "2026-12-24T08:20:00.000Z"
+    },
+    {
+     "from": "wu.t",
+     "body": "好，也會一起放練習題。",
+     "at": "2026-12-24T08:45:00.000Z"
+    },
+    {
+     "from": "fang",
+     "body": "謝謝！",
+     "at": "2026-12-24T09:02:00.000Z"
+    }
+   ]
+  }
+ ],
+ "forms": [
+  {
+   "id": "f-dance",
+   "owner": "ntunhs.dance",
+   "title": "成果展報名",
+   "spec": {
+    "desc": "送出後：收到你的報名了！彩排是 01/06（三）19:00，活動中心見。",
+    "secs": [
+     {
+      "t": "",
+      "qs": [
+       {
+        "id": "q1",
+        "k": "short",
+        "t": "組別",
+        "req": true,
+        "help": "例如 Girls Hip-hop"
+       },
+       {
+        "id": "q2",
+        "k": "short",
+        "t": "曲目",
+        "req": true,
+        "help": "歌名與歌手"
+       },
+       {
+        "id": "q3",
+        "k": "short",
+        "t": "人數",
+        "req": true,
+        "help": "1 到 12 人"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "f-hospital",
+   "owner": "ntunhs.hospital",
+   "title": "寒假見習報名",
+   "spec": {
+    "desc": "送出後：報名資料已收到，錄取名單 01/08（五）用訊息通知。",
+    "secs": [
+     {
+      "t": "",
+      "qs": [
+       {
+        "id": "q1",
+        "k": "short",
+        "t": "姓名與學號",
+        "req": true,
+        "help": "林小安"
+       },
+       {
+        "id": "q2",
+        "k": "short",
+        "t": "想去的單位",
+        "req": true,
+        "help": "內科病房或復健病房"
+       },
+       {
+        "id": "q3",
+        "k": "short",
+        "t": "基護修課狀況",
+        "req": true,
+        "help": "正在修或已修畢"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "f-health",
+   "owner": "health",
+   "title": "流感疫苗預約",
+   "spec": {
+    "desc": "送出後：預約成功，12/29（二）請帶健保卡到 A104。",
+    "secs": [
+     {
+      "t": "",
+      "qs": [
+       {
+        "id": "q1",
+        "k": "short",
+        "t": "姓名與學號",
+        "req": true,
+        "help": "林小安"
+       },
+       {
+        "id": "q2",
+        "k": "short",
+        "t": "時段",
+        "req": true,
+        "help": "12:00、12:30、13:00 或 13:30"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "plans": [
+  {
+   "owner": "an.lin",
+   "name": "115-1 課表",
+   "ids": [
+    "111400049012A0",
+    "111400050012A0",
+    "111400377012A0",
+    "111400303012A0",
+    "111400382012A0",
+    "111400378012A0",
+    "111400394012A0",
+    "111400021012A0",
+    "111401724012A0"
+   ],
+   "main": true
+  },
+  {
+   "owner": "an.lin",
+   "name": "方案 A",
+   "ids": [
+    "111400050012A0",
+    "111400394012A0",
+    "111400021012A0"
+   ],
+   "main": false
+  },
+  {
+   "owner": "an.lin",
+   "name": "方案 B",
+   "ids": [
+    "111400049012B0",
+    "111400050012B0",
+    "111400377012B0",
+    "111400021012B0",
+    "111400303012B0",
+    "111400382012B0"
+   ],
+   "main": false
+  },
+  {
+   "owner": "an.lin",
+   "name": "沛晴分享的",
+   "ids": [
+    "111400049012B0",
+    "111400378012B0",
+    "111400303012C0",
+    "111400394012C0",
+    "111400382012C0"
+   ],
+   "main": false
+  }
+ ],
+ "materials": [
+  {
+   "cls": "111400049012A0",
+   "owner": "wu.t",
+   "title": "心血管疾病",
+   "md": "### 這週重點\n- 動脈粥狀硬化的形成過程\n- 心絞痛和心肌梗塞的差別\n\n上課前請先看完影片，會抽問。",
+   "att": [
+    {
+     "name": "ch12_心血管疾病.pdf",
+     "size": 3801088,
+     "type": "application/pdf"
+    },
+    {
+     "name": "動脈粥狀硬化_6分鐘.mp4",
+     "size": 45088768,
+     "type": "video/mp4"
+    }
+   ],
+   "at": "2026-12-25T00:00:00.000Z"
+  },
+  {
+   "cls": "111400049012A0",
+   "owner": "wu.t",
+   "title": "練習題與解答",
+   "md": "解答會在 1/4 公開。",
+   "att": [
+    {
+     "name": "ch12_練習題.pdf",
+     "size": 412000,
+     "type": "application/pdf"
+    }
+   ],
+   "at": "2026-12-25T00:02:00.000Z"
+  },
+  {
+   "cls": "111400049012A0",
+   "owner": "fang",
+   "title": "腫瘤",
+   "md": "| | 良性 | 惡性 |\n| --- | --- | --- |\n| 生長 | 慢 | 快 |\n| 轉移 | 不會 | 會 |\n\n講義 p.112 的圖有更新，請重新下載。",
+   "att": [
+    {
+     "name": "ch11_腫瘤_更新版.pdf",
+     "size": 5242880,
+     "type": "application/pdf"
+    }
+   ],
+   "at": "2026-12-21T01:40:00.000Z"
+  },
+  {
+   "cls": "111400049012A0",
+   "owner": "fang",
+   "title": "發炎與修復",
+   "md": "",
+   "att": [
+    {
+     "name": "ch3_發炎與修復.pptx",
+     "size": 9437184,
+     "type": "application/octet-stream"
+    },
+    {
+     "name": "課堂錄音.mp3",
+     "size": 28311552,
+     "type": "audio/mpeg"
+    }
+   ],
+   "at": "2026-12-07T04:10:00.000Z"
+  },
+  {
+   "cls": "111400049012A0",
+   "owner": "fang",
+   "title": "期末考範圍與格式",
+   "md": "第 10 到 17 週，選擇 60 題、簡答 4 題。\n\n> 1/11（一）3–4 節，帶學生證。",
+   "att": [],
+   "at": "2026-12-21T03:58:00.000Z"
+  },
+  {
+   "cls": "111400049012B0",
+   "owner": "fang",
+   "title": "心血管疾病",
+   "md": "",
+   "att": [
+    {
+     "name": "ch12_心血管疾病.pdf",
+     "size": 3801088,
+     "type": "application/pdf"
+    }
+   ],
+   "at": "2026-12-25T00:00:00.000Z"
+  },
+  {
+   "cls": "111400050012A0",
+   "owner": "fang",
+   "title": "抗高血壓藥",
+   "md": "五大類的比較表在第 6 頁，給藥前要量的數值會考。",
+   "att": [
+    {
+     "name": "week14_抗高血壓藥.pdf",
+     "size": 2202009,
+     "type": "application/pdf"
+    }
+   ],
+   "at": "2026-12-14T00:30:00.000Z"
+  },
+  {
+   "cls": "111400394012A0",
+   "owner": "fang",
+   "title": "技術考流程",
+   "md": "1. 核對醫囑和病人身分\n2. 洗手、準備用物\n3. 打開換藥包\n4. 由內往外消毒\n5. 覆蓋敷料，寫上日期\n\n練習教室 S401，平日開到 20:00。",
+   "att": [
+    {
+     "name": "換藥示範.mp4",
+     "size": 88080384,
+     "type": "video/mp4"
+    },
+    {
+     "name": "評分表.pdf",
+     "size": 184320,
+     "type": "application/pdf"
+    }
+   ],
+   "at": "2026-12-22T02:15:00.000Z"
+  }
+ ],
+ "requests": [
+  {
+   "id": "r1",
+   "title": "新增社團：手語社",
+   "by": "課外活動組",
+   "at": "2026-12-25T03:02:00.000Z",
+   "kind": "account",
+   "data": {
+    "note": "社長黃柏睿（11422017），到 2027/07/31。",
+    "id": "ntunhs.sign",
+    "name": "手語社",
+    "ini": "手",
+    "role": "club",
+    "unit": "club"
+   }
+  },
+  {
+   "id": "r2",
+   "title": "熱舞社更換負責人",
+   "by": "熱舞社",
+   "at": "2026-12-24T11:30:00.000Z",
+   "kind": "swap",
+   "data": {
+    "note": "由林小安改為王子瑜（11432022），01/01 起生效。"
+   }
+  },
+  {
+   "id": "r3",
+   "title": "吉他社申請放上跑馬燈",
+   "by": "吉他社",
+   "at": "2026-12-23T07:12:00.000Z",
+   "kind": "pin",
+   "data": {
+    "note": "只在 12/28 到 12/30 宣傳跨年夜唱。"
+   }
+  }
+ ],
+ "follows": [
+  "registrar",
+  "curri",
+  "library",
+  "nursing",
+  "ntunhs.nsa",
+  "ntunhs.dance"
+ ],
+ "marks": [
+  "p1",
+  "p4",
+  "p6",
+  "p9"
+ ]
+}
