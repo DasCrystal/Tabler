@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>北護 NOW</title>
+<meta name="description" content="北護 NOW：國立臺北護理健康大學的校內動態、訊息、課程與行程。系統分析課程期末專題。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/now.css">
+<script type="module" src="/js/app.js"></script>
+<script defer src="/js/vendor/alpine.min.js"></script>
+</head>
+<body x-data="shell">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ 
+ <symbol id="i-msg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13M8 7h7M8 11h5"/></g></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18M9 10v11M15 10v11M8 2v4M16 2v4"/></g></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></g></symbol>
+ <symbol id="i-heart" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/></symbol>
+ <symbol id="i-cmt" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></g></symbol>
+ <symbol id="i-send" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></g></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M20 6 9 17l-5-5"/></symbol>
+ <symbol id="i-img" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></g></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6zM9 13h6M9 17h6"/></g></symbol>
+ <symbol id="i-swap" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></g></symbol>
+
+ <symbol id="i-svc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v5M5 13v-2a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2"/><path d="M2.500 13h5v6h-5zM9.500 13h5v6h-5zM16.500 13h5v6h-5z"/></g></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-feed" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a1 1 0 0 0 1 1h3l8 4V5L8 9H5a1 1 0 0 0-1 1zM19 9.500a4 4 0 0 1 0 5M8 15l1.500 5"/></g></symbol><symbol id="i-all" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6M14 17h6"/></g></symbol><symbol id="i-form" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5H5v16h14V5h-2M9 3h6v4H9zM8.500 12l1.200 1.200L12 11M14 12.200h2.500M8.500 17l1.200 1.200L12 16M14 17.200h2.500"/></g></symbol><symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"/></g></symbol><symbol id="i-login" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4h6v16h-6M4 12h11M11 8l4 4-4 4"/></g></symbol><symbol id="i-logout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H5v16h6M9 12h11M16 8l4 4-4 4"/></g></symbol><symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V8M16 3.500V8M8 14h2M14 14h2M8 17h2"/></g></symbol><symbol id="i-cap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 9.500 12 5l9.500 4.500L12 14zM6.500 11.500V16c3 2.600 8 2.600 11 0v-4.500M21.500 9.500V15"/></g></symbol><symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/></g></symbol><symbol id="i-table" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 5h17v14h-17zM3.500 10h17M3.500 14.500h17M9 5v14M15 5v14"/></g></symbol><symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.500 6H20M8.500 12H20M8.500 18H20M4 6h.800M4 12h.800M4 18h.800"/></g></symbol><symbol id="i-grip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h.010M15 6h.010M9 12h.010M15 12h.010M9 18h.010M15 18h.010" stroke-width="3"/></g></symbol><symbol id="i-up" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></g></symbol><symbol id="i-dl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.500 11 12 15.500 16.500 11M4 20h16"/></g></symbol><symbol id="i-ul" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7.500 9 12 4.500 16.500 9M4 20h16"/></g></symbol><symbol id="i-more" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h.010M12 12h.010M19 12h.010" stroke-width="3"/></g></symbol><symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></g></symbol><symbol id="i-filter" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></g></symbol><symbol id="i-people" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.300"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M15.500 5a3.300 3.300 0 0 1 0 6.200M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/></g></symbol><symbol id="i-home1" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.500 12 4.500l8 7V20h-5.500v-5.500h-5V20H4z"/></g></symbol><symbol id="i-bld" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h9v17M14 10h5v11M3 21h18M8 8h3M8 12h3M8 16h3"/></g></symbol><symbol id="i-med" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z"/></g></symbol><symbol id="i-money" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 6.500h17v11h-17z"/><circle cx="12" cy="12" r="2.600"/><path d="M6.500 9.500v5M17.500 9.500v5"/></g></symbol><symbol id="i-bed" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19v-8M3 16h18M21 19v-5a3 3 0 0 0-3-3h-7v5M3 6v5"/><circle cx="7" cy="12.500" r="1.800"/></g></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.500a13 13 0 0 1 18 0M6.200 13a8.500 8.500 0 0 1 11.600 0M9.300 16.300a4 4 0 0 1 5.400 0M12 19.500h.010"/></g></symbol><symbol id="i-fix" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 7a4.500 4.500 0 0 1 5.700-3l-3 3 .800 2.200 2.200.800 3-3M14.500 7.200a4.500 4.500 0 0 0 .300 2.500L4 20.500"/><path d="M4 20.500 2.800 19 13 8.500"/></g></symbol><symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 8h17v12h-17zM9 8V4.500h6V8M3.500 13h17M12 12v2.500"/></g></symbol><symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.800"/><path d="M3.200 12h17.600M12 3.200c5 5 5 12.600 0 17.600M12 3.200c-5 5-5 12.600 0 17.600"/></g></symbol><symbol id="i-talk" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 5h12v8.500H9L5.500 17v-3.500h-2zM18 9h2.500v8.500h-2V21L15 17.500h-4.500"/></g></symbol><symbol id="i-flask" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.500 19.500a1 1 0 0 0 1 1.500h13a1 1 0 0 0 1-1.500L14 9V3M7.500 15h9"/></g></symbol><symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.500 3v5.500c0 5-3.500 8-7.500 9.500-4-1.500-7.500-4.500-7.500-9.500V6zM8.500 12l2.500 2.500 4.500-5"/></g></symbol><symbol id="i-run" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.500" cy="4.500" r="1.900"/><path d="M12.500 8.500 8.500 10 7 13M12.500 8.500l-2 5.500 4 2.500V21M10.500 14 8.500 17.500 4.500 18M12.500 8.500l3 3 3.500.500"/></g></symbol><symbol id="i-user2" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.300" r="3.800"/><path d="M4.500 20.500a7.500 7.500 0 0 1 15 0"/></g></symbol><symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.700 5.700l1.400 1.400M16.900 16.900l1.400 1.400M18.300 5.700l-1.400 1.400M7.100 16.900l-1.400 1.400"/></g></symbol><symbol id="i-text" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h11v2M9.500 5v14M7.500 19h4M14 12v-1.500h7V12M17.500 10.500V19M16 19h3"/></g></symbol><symbol id="i-radio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></g></symbol><symbol id="i-box" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 4.500h15v15h-15zM8 12l3 3 5.500-6"/></g></symbol><symbol id="i-file" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V8M8.500 11 12 7.500l3.500 3.500M5 3.500h14v17H5z"/></g></symbol><symbol id="i-scale" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18" cy="12" r="2"/></g></symbol><symbol id="i-sec" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v6H4zM4 14h16v6H4z"/></g></symbol><symbol id="i-id" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.500h18v13H3zM13.500 10H18M13.500 14H18"/><circle cx="8" cy="10.500" r="1.900"/><path d="M5 16a3 3 0 0 1 6 0"/></g></symbol><symbol id="i-game" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V8M16 3.500V8M12 12.500v5M9.500 15h5"/></g></symbol><symbol id="i-undo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4M4 9h10a5.500 5.500 0 0 1 0 11H8"/></g></symbol><symbol id="i-scr" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM9 21h6M12 17v4M7 13l3-3.500 2.500 2 4-4.500"/></g></symbol><symbol id="i-bold" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.500 5H13a3.500 3.500 0 0 1 0 7H7.500zM7.500 12H14a3.500 3.500 0 0 1 0 7H7.500z"/></g></symbol><symbol id="i-em" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15 12 4l5 11M9 11h6"/><path d="M12 19.500h.010" stroke-width="3.200"/></g></symbol><symbol id="i-strike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M16 7.500C15 5 9 4.800 8.500 8c-.1 1 .3 1.700 1 2.300M8 16c1 2.700 7.700 3 8-.6"/></g></symbol><symbol id="i-head" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M18 5v14M6 12h12"/></g></symbol><symbol id="i-ol" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h9M11 12h9M11 18h9M4.500 5 6 4v4.500M4.300 11.600c1-1.300 2.700-.4 1.900.9L4.300 15h2.500M4.500 17.500h2L5.300 19c1.700 0 1.500 2-.9 1.700"/></g></symbol><symbol id="i-task" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.500h5.500V10H4zM13 7.200h7.500M4 16l2 2 3.500-4M13 16.200h7.500"/></g></symbol><symbol id="i-quote" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6v12M9.500 8H20M9.500 12H20M9.500 16h6"/></g></symbol><symbol id="i-code" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14"/></g></symbol><symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.700.3l3-3a4 4 0 0 0-5.700-5.700L11.700 7M14 10a4 4 0 0 0-5.700-.3l-3 3a4 4 0 0 0 5.700 5.700l1.300-1.400"/></g></symbol><symbol id="i-clip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m19.500 11.500-7.600 7.600a4.700 4.700 0 0 1-6.600-6.600L13 4.800a3.100 3.100 0 0 1 4.400 4.400L9.800 16.800a1.600 1.600 0 0 1-2.200-2.200l7-7"/></g></symbol><symbol id="i-folder" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 6h6l2 2.500h9V19h-17z"/></g></symbol><symbol id="i-horn1" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></g></symbol><symbol id="i-page" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.500h8.500L18 7v13.500H6zM9 12h6M9 15.500h6"/></g></symbol><symbol id="i-star" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.500 2.600 5.500 6 .800-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.800z"/></g></symbol><symbol id="i-overlap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.500 3.500h11v11h-11zM9.500 9.500h11v11h-11z"/></g></symbol><symbol id="a-horn" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 27v11h9l24 12V15L19 27zM19 38l4 14h6l-3-11M50 25a11 11 0 0 1 0 15M55 19a20 20 0 0 1 0 27"/></g></symbol><symbol id="a-books" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 50h48M12 50V20h9v30M21 50V14h8v36M12 27h9M12 43h9M21 21h8M21 26h8M31 49l8-32 9 2.500L41 50M38 23l9 2.500"/></g></symbol><symbol id="a-board" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 14h-6v42h40V14h-6M24 9h16v9H24zM20 28l3 3 5-6M33 29h12M20 39l3 3 5-6M33 40h12M20 50h25"/></g></symbol><symbol id="a-cal" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14h46v41H9zM9 24h46M20 8v11M44 8v11M18 32h6M29 32h6M40 32h6M18 40h6M29 40h6M40 40h6M18 48h6M29 48h6"/></g></symbol><symbol id="a-mail" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17h50v34H7zM7 18l25 20 25-20M7 50l18-17M57 50 39 33"/></g></symbol><symbol id="a-guitar" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M40 24 54 10l3 3-14 14M36 23c-5-3-10 0-12 4s-7 3-11 7c-5 5-4 13 1 18s13 6 18 1c4-4 3-9 7-11s7-7 4-12z"/><circle cx="29" cy="37" r="4.500"/><path d="M19 44l4 4M50 8l6 6"/></g></symbol><symbol id="a-mount" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 52h56M6 52l18-32 9 15 6-9 19 26M18 31l5 4 4-5 3 1M44 14a5 5 0 1 0 .100 0M12 52c4-5 9-5 13 0"/></g></symbol><symbol id="a-dance" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="35" cy="11" r="5"/><path d="M33 17 27 33l11 8-3 16M27 33 21 45 9 49M33 18l12 7 9-8M33 18l-13 3-6 10M46 54h12M8 56h12"/></g></symbol><symbol id="a-stet" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10h-5v14a11 11 0 0 0 22 0V10h-5M22 35v8a11 11 0 0 0 22 0v-7"/><circle cx="44" cy="30" r="6"/><circle cx="44" cy="30" r="1.500"/></g></symbol><symbol id="a-hosp" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 56h52M12 56V22h40v34M22 22V10h20v12M32 12.500v7M28.500 16h7M19 30h6v6h-6zM29 30h6v6h-6zM39 30h6v6h-6zM19 42h6v6h-6zM39 42h6v6h-6zM28 56V43h8v13"/></g></symbol><symbol id="a-syr" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m40 8 16 16M48 16l-7 7M25 21l18 18-14 14-18-18zM20 44 9 55M31 27l5 5M25 33l5 5M34 14l16 16"/></g></symbol><symbol id="a-room" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 54V22M6 46h52M58 54V38a6 6 0 0 0-6-6H27v14M6 40h52"/><circle cx="16" cy="37" r="5"/><path d="M40 8a9 9 0 1 0 9 12A9 9 0 0 1 40 8z"/></g></symbol><symbol id="a-cup" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 26h32v14a14 14 0 0 1-14 14h-4a14 14 0 0 1-14-14zM44 30h5a6 6 0 0 1 0 13h-5M22 8c-4 5 4 7 0 12M33 8c-4 5 4 7 0 12M8 58h40"/></g></symbol><symbol id="a-hands" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M32 30c-9-6-12-10-12-14a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 4-3 8-12 14zM6 40h9l9 4h10a4 4 0 0 1 0 7H24M34 50l17-9a4 4 0 0 1 4 7L35 58H18l-4-2H6"/></g></symbol><symbol id="a-tools" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M38 20a11 11 0 0 1 14-9l-7 7 2 5 5 2 7-7a11 11 0 0 1-14 14L22 55a5 5 0 0 1-8-7zM8 12l8-4 8 8-2 6 9 9M22 22l-6 2-8-8M37 40l12 14a4 4 0 0 0 6-6L43 34"/></g></symbol><symbol id="a-net" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="23"/><path d="M9 32h46M32 9c13 13 13 33 0 46M32 9c-13 13-13 33 0 46M13 20h38M13 44h38"/></g></symbol><symbol id="a-lift" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8h40v48H12zM32 8v48M21 28l4-5 4 5M35 34l4 5 4-5M8 56h48"/></g></symbol><symbol id="a-gym" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 32h4M56 32h4M8 24h6v16H8zM14 18h7v28h-7zM43 18h7v28h-7zM50 24h6v16h-6zM21 32h22"/></g></symbol><symbol id="a-screen" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12h50v33H7zM24 55h16M32 45v10M16 36l8-9 7 6 9-12 8 8"/></g></symbol><symbol id="a-lamp" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 56h22M29 56V44L17 30l17-15M30 9l14 14-11 2-5-5zM40 30l3 6M46 26l7 4M34 33v7"/></g></symbol><symbol id="a-gate" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 56h56M10 56V20M20 56V20M44 56V20M54 56V20M6 20h52M10 14h44v6M25 56V34a7 7 0 0 1 14 0v22M32 6v8M28.500 9.500h7"/></g></symbol><symbol id="a-cert" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12h48v32H8zM16 21h24M16 28h16M16 35h10"/><circle cx="44" cy="38" r="7"/><path d="m40 44-3 14 7-4 7 4-3-14"/></g></symbol><symbol id="a-kids" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="18" r="6"/><circle cx="44" cy="22" r="5"/><path d="M20 24v16M20 40l-6 16M20 40l6 16M9 36l11-8 13 6 11-5 11 7M44 27v14M44 41l-5 15M44 41l5 15"/></g></symbol><symbol id="a-chart" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8v48h48M16 48V34h7v14M28 48V22h7v26M40 48V14h7v34"/></g></symbol><symbol id="a-table" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12h50v40H7zM7 22h50M7 32h50M7 42h50M22 12v40M40 12v40"/></g></symbol><symbol id="a-call" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g></symbol><symbol id="a-folder" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h19l5 6h28v34H6zM6 26h52"/></g></symbol></svg>
+<a class="skip" href="#main">跳到主要內容</a>
+<div class="mast"><div class="w"><a class="brand" href="#home"><svg class="now" viewBox="0 0 359 100" role="img" aria-label="NOW"><path fill="currentColor" d="M0 0H12V100H0ZM84 0H96V100H84ZM16 0C50 14 75 50 80 100C46 86 21 50 16 0ZM193.21 13.84C169.8 -6.82 143.63 -2.69 125.72 15.22S103.68 59.3 124.34 82.71C125.72 62.05 133.98 48.28 146.38 35.88S172.55 15.22 193.21 13.84ZM196.66 17.29C217.32 40.7 213.19 66.87 195.28 84.78S151.2 106.82 127.79 86.16C148.45 84.78 162.22 76.52 174.62 64.12S195.28 37.95 196.66 17.29ZM221 0C250 20 263 60 261 100C233 76 221 44 221 0ZM265 100C267 60 277 24 289 0H275C268 20 265 38 264 58ZM291 0C320 20 333 60 331 100C303 76 291 44 291 0ZM335 100C337 60 347 24 359 0H345C338 20 335 38 334 58Z"/></svg><span class="for">for 國立臺北護理健康大學</span></a>
+<nav class="nav" aria-label="主要導覽">
+  <a href="#home" data-nav="home" :aria-current="$store.s.route.page==='home'&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-home1"/></svg><span>首頁</span></a>
+  <a href="#feed" data-nav="feed" :aria-current="['feed','post'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-feed"/></svg><span>動態</span></a>
+  <a href="#messages" data-nav="messages" :aria-current="['messages','forms','form','newform'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-msg"/></svg><span>訊息</span><span class="badge" aria-label="未讀訊息" x-show="$store.s.unread" x-text="$store.s.unread"></span></a>
+  <a href="#courses" data-nav="courses" :aria-current="['courses','timetable','mats','shared'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-book"/></svg><span>課程</span></a>
+  <a href="#agenda" data-nav="agenda" :aria-current="$store.s.route.page==='agenda'&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-cal"/></svg><span>行程</span></a>
+  <a href="#admin" data-nav="admin" x-show="$store.s.can('root')" :aria-current="$store.s.route.page==='admin'&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-shield"/></svg><span>管理</span></a>
+  <a href="#func" data-nav="func" :aria-current="['func','service','unit'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
+</nav>
+<button type="button" class="hi2" @click="meClick()" :aria-label="$store.s.me?hello+'開啟帳戶選單':'您尚未登入，點此登入'"><span class="hin"><b x-text="hello"></b><span class="s13" x-text="sub"></span></span><span x-html="NOW.ic($store.s.me?'down':'login',20)"></span></button>
+</div></div>
+<nav class="mnav" aria-label="主要導覽">
+  <a href="#home" :aria-current="$store.s.route.page==='home'&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-home1"/></svg><span>首頁</span></a>
+  <a href="#feed" :aria-current="['feed','post'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-feed"/></svg><span>動態</span></a>
+  <a href="#messages" :aria-current="['messages','forms','form'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-msg"/></svg><span>訊息</span><span class="badge" x-show="$store.s.unread" x-text="$store.s.unread"></span></a>
+  <a href="#courses" :aria-current="['courses','timetable','mats'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-book"/></svg><span>課程</span></a>
+  <a href="#func" :aria-current="['func','agenda','service','admin'].includes($store.s.route.page)&&'page'"><svg width="20" height="20" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
+</nav>
+<main class="w" id="main" tabindex="-1">
+<header class="top">
+  <div class="marq" role="region" aria-label="公告" x-show="pins.length" :class="still&&'still'"><div class="vp"><div class="track">
+    <template x-for="h in [0,1]"><span><template x-for="p in pins" :key="p.id+h"><a :href="'#post/'+p.id" :tabindex="h?-1:0" :aria-hidden="h?'true':null"><b x-text="$store.s.src(p.author).name"></b><span x-text="p.pin"></span></a></template></span></template>
+  </div></div><button class="ib" type="button" @click="still=!still" :aria-label="still?'繼續播放公告':'暫停公告'" x-html="NOW.ic(still?'play':'pause')"></button></div>
+  <button type="button" class="hello" @click="meClick()"><span class="hin"><b x-text="hello" :class="hello.length>10&&'lng'"></b><span class="s13" x-text="sub"></span></span><span x-html="NOW.ic($store.s.me?'down':'login',20)"></span></button>
+</header>
+<!-- 首頁 -->
+<section class="hpage" x-data="homePage" x-show="$store.s.route.page==='home'" x-cloak>
+  <h1 class="vh">首頁</h1>
+  <div class="x">
+    <section class="q q1"><div class="bh"><h2><a href="#feed" x-text="$store.s.me?'公告':'學校公告'"></a></h2><a class="s13 go" href="#feed">全部動態</a></div>
+      <div class="qb"><template x-for="p in news" :key="p.id"><a class="li" :href="'#post/'+p.id"><span class="s13 num" x-text="$store.s.src(p.author).name"></span><span><b x-text="NOW.plain(p.md).slice(0,34)"></b></span></a></template>
+      <p x-show="loaded&&!news.length">目前沒有新的公告。</p></div></section>
+    <section class="q q2"><div class="bh"><h2><a href="#agenda">行程</a></h2><a class="s13 go" href="#agenda">全部行程</a></div>
+      <div class="qb"><template x-for="x in agenda" :key="x.kind+x.id"><a class="li" :href="x.kind==='post'?'#post/'+x.id:'#agenda'"><span class="s13 num" x-text="NOW.dayName(x.at)"></span><span><b x-text="x.t"></b>，<span x-text="NOW.left(x.at)"></span></span></a></template>
+      <p x-show="!agenda.length" x-text="$store.s.me?'接下來沒有行程。看到有日期的公告，可以加進來。':'登入後，加入行程的活動會出現在這裡。'"></p></div></section>
+    <section class="q q3"><div class="bh"><h2><a href="#timetable" x-text="!classes?'找課':classes.i===0?'今天的課':classes.i===1?'明天的課':classes.i>1?`週${NOW.DAY[classes.wd]}的課`:'還沒有排課'"></a></h2><a class="s13 go" href="#timetable">看課表</a></div>
+      <div class="qb"><template x-for="x in (classes?.l||[]).slice(0,3)"><a class="cl" href="#timetable"><span class="tm num" x-text="$store.s.school?.periods[x.s.a]?.[0]"></span><span><b x-text="x.c.name"></b><span class="s13" x-text="x.s.room||'教室另行公布'"></span></span></a></template>
+      <template x-if="!classes||!classes.l.length"><div><p>找到想修的課，加進課表後就會出現在這裡。</p><a class="btn qcta" href="#courses"><span x-html="NOW.ic('search')"></span>去找課</a></div></template></div></section>
+    <section class="q q4"><div class="bh"><h2><a href="#messages">訊息</a></h2><a class="s13 go" href="#messages" x-text="$store.s.unread?`${$store.s.unread} 則未讀`:'全部訊息'"></a></div>
+      <div class="qb"><template x-for="t in threads" :key="t.id"><a class="it" :href="'#messages/'+t.id"><i aria-hidden="true" x-text="t.with.ini"></i><span><span class="b" x-text="t.with.name"></span><span class="s13" x-text="NOW.plain(t.last)"></span></span></a></template>
+      <template x-if="!$store.s.me"><div><p>登入後可以傳訊息問單位，也能收到報名結果。</p><button class="btn qcta" type="button" @click="$store.s.needLogin()">登入</button></div></template></div></section>
+    <now-wreath class="wreath" x-effect="$el.data={week:$store.s.week(),weeks:18,off:$store.s.termOff(),tall:$store.s.role==='student'}"></now-wreath>
+  </div>
+</section>
+
+<!-- 校園動態 -->
+<section class="fpage" x-data="feedPage" x-show="$store.s.route.page==='feed'" x-cloak>
+  <div class="phd"><h1>校園動態</h1><button class="btn dk npost" type="button" x-show="$store.s.can('post')" @click="$dispatch('now:compose')"><span x-html="NOW.ic('edit')"></span>發布公告</button></div>
+  <div class="seg" role="group" aria-label="動態"><template x-for="t in [['all','推薦'],['follow','追蹤'],['saved','儲存'],['forms','開放中的表單']]"><button type="button" :aria-pressed="tab===t[0]" @click="setTab(t[0])" x-text="t[1]" x-show="t[0]==='all'||t[0]==='forms'||$store.s.me"></button></template></div>
+  <div class="feed" x-show="tab!=='forms'" @act="act($event, posts)">
+    <template x-for="p in posts" :key="p.id"><now-post x-effect="$el.data={post:p,src:$store.s.src(p.author),me:$store.s.me,following:$store.s.follows.includes(p.author),why:$store.s.follows.includes(p.author)?'你追蹤的':''}"></now-post></template>
+  </div>
+  <div class="feed" x-show="tab==='forms'"><template x-for="f in forms" :key="f.id"><div class="pcard"><span class="b fic"><span x-html="NOW.ic('form')"></span><span x-text="f.title"></span></span><span class="s13" x-text="f.ownerName+(f.openTo?`，${NOW.dayName(f.openTo)} 截止`:'')"></span><a class="btn" :href="'#form/'+f.id">填寫</a></div></template><p x-show="!forms.length" class="s13">目前沒有開放中的表單。</p></div>
+  <p class="end" role="status" x-ref="end" x-text="loading?'載入中…':next===null&&tab!=='forms'?(posts.length?'已經到底了':'這裡還沒有公告'):''"></p>
+</section>
+
+<!-- 單則公告 -->
+<section class="ppage" x-data="postPage" x-show="$store.s.route.page==='post'" x-cloak>
+  <div class="phd"><button class="ib back" type="button" @click="history.length>1?history.back():$store.s.go('#feed')" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1>公告</h1></div>
+  <p x-show="gone" x-text="gone"></p>
+  <template x-if="p"><div @act="act($event)">
+    <now-post x-effect="$el.data={post:p,src:$store.s.src(p.author),me:$store.s.me,full:true,following:$store.s.follows.includes(p.author)}"></now-post>
+    <section class="blk cmt"><h2 x-text="`留言 ${p.comments}`"></h2>
+      <template x-for="c in p.commentList" :key="c.id"><div class="row2"><span class="pa" :style="`background:var(${c.color||'--d4'})`" x-text="c.ini||'?'"></span><div><span class="b" x-text="c.name||c.author"></span> <span class="s12 mu" x-text="NOW.rel(c.at)"></span><p x-text="c.body"></p></div><button class="btn sm" type="button" x-show="$store.s.me&&(c.author===$store.s.me.id||p.mine)" @click="rm(c)">刪除</button></div></template>
+      <form class="mrow" @submit.prevent="send()" x-show="$store.s.me"><label class="field"><span class="vh">留言</span><input class="tin" x-model="cm" maxlength="1000" placeholder="留言"></label><button class="btn dk" type="submit">送出</button></form>
+      <p class="s13" x-show="!$store.s.me"><button class="btn sm" type="button" @click="$store.s.needLogin()">登入</button> 後可以留言。</p>
+    </section>
+  </div></template>
+</section>
+
+<!-- 全部功能 -->
+<section class="fnpage" x-data="funcPage" x-show="$store.s.route.page==='func'" x-cloak>
+  <div class="phd"><h1>全部功能</h1></div>
+  <label class="field big"><span x-html="NOW.ic('search')"></span><span class="vh">找功能或想辦的事</span><input type="search" x-model="q" placeholder="例如：請假、報修、空堂、換班" autocomplete="off"></label>
+  <div class="fng"><template x-for="f in list"><a class="fn" :href="f[2]"><span x-html="NOW.ic(f[0],24)"></span><span><b x-text="f[1]"></b><span class="s13" x-text="f[3]"></span></span></a></template></div>
+  <p class="s13" x-show="q&&!list.length"><a :href="'#service'" @click="$nextTick(()=>{})">到服務與單位找「<span x-text="q"></span>」</a></p>
+</section>
+
+<!-- 服務與單位 -->
+<section class="spage" x-data="servicePage" x-show="['service','unit'].includes($store.s.route.page)" x-cloak>
+  <template x-if="$store.s.route.page==='service'"><div>
+    <div class="phd"><h1>服務與單位</h1></div>
+    <label class="field big"><span x-html="NOW.ic('search')"></span><span class="vh">想辦什麼事</span><input type="search" x-model="q" placeholder="例如：請假、報修、成績單" autocomplete="off"></label>
+    <div class="spg"><section class="svs"><div class="seg" role="group" aria-label="身分"><template x-for="w in [['生','學生'],['職','教職員'],['外','校外人士']]"><button type="button" :aria-pressed="who===w[0]" @click="who=w[0]" x-text="w[1]"></button></template></div>
+      <template x-for="v in hits"><article class="sv"><h3 x-text="v.t"></h3><p class="s13" x-text="v.unit.name+'，分機 '+(v.unit.ext||'—')"></p><p x-text="v.how"></p><p class="s13" x-show="v.need" x-text="'要準備：'+v.need"></p><div class="df"><a class="btn sm" :href="'#unit/'+v.unit.id">單位介紹</a><button class="btn sm" type="button" @click="ask(v.unit)"><span x-html="NOW.ic('send',16)"></span>傳訊息</button></div></article></template>
+      <p x-show="!hits.length">找不到，換個說法試試，或直接傳訊息問單位。</p></section>
+      <section class="orgs"><h2>依單位找</h2><template x-for="u in $store.s.org.filter(u=>!u.up)"><div class="org"><a :href="'#unit/'+u.id" class="b" x-text="u.name"></a><span class="s13"><template x-for="c in $store.s.org.filter(c=>c.up===u.k)"><a :href="'#unit/'+c.id" x-text="c.name+' '"></a></template></span></div></template></section></div>
+  </div></template>
+  <template x-if="$store.s.route.page==='unit'&&unit"><div>
+    <div class="phd"><button class="ib back" type="button" @click="history.back()" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1 x-text="unit.name"></h1></div>
+    <div class="blk"><p class="kv"><span x-text="'分機 '+(unit.ext||'—')"></span>　<span x-text="unit.at||''"></span></p><p class="s13" x-text="unit.h||''"></p>
+      <div class="df"><button class="btn dk" type="button" @click="ask(unit)"><span x-html="NOW.ic('send')"></span>傳訊息</button><a class="btn" :href="'#feed'">看動態</a></div></div>
+    <template x-for="v in unit.sv||[]"><article class="sv blk"><h3 x-text="v.t"></h3><p x-text="v.how"></p><p class="s13" x-show="v.need" x-text="'要準備：'+v.need"></p></article></template>
+  </div></template>
+</section>
+
+<!-- 訊息 -->
+<section class="dm" x-data="msgPage" x-show="$store.s.route.page==='messages'" x-cloak :data-open="cur?'chat':null">
+  <div class="phd tbar"><h1>訊息</h1><nav class="seg ctabs"><a href="#messages" aria-current="page">對話</a><a href="#forms">表單</a></nav></div>
+  <template x-if="!$store.s.me"><div class="nada"><h2>登入後可以傳訊息</h2><p>可以直接問單位、回覆報名，或和同學討論。</p><div class="df"><button class="btn dk" type="button" @click="$store.s.needLogin()">登入</button><a class="btn" href="#service">找單位</a></div></div></template>
+  <template x-if="$store.s.me"><div class="dmg">
+  <div class="blk inbox">
+    <div class="ih"><label class="field q"><span x-html="NOW.ic('search')"></span><span class="vh">搜尋訊息</span><input x-model="q" placeholder="搜尋人、單位或內容"></label><a class="ib" href="#service" aria-label="找單位傳訊息" x-html="NOW.ic('plus')"></a></div>
+    <div><template x-for="t in list" :key="t.id"><button class="th" type="button" :aria-current="cur?.id===t.id" @click="open(t)"><span class="pa" :style="`background:var(${t.with.color})`" aria-hidden="true" x-text="t.with.ini"></span><span class="t"><span class="b" x-text="t.with.name"></span><span class="s13 mu" x-text="NOW.plain(t.last)"></span></span><span class="s12 mu num" x-text="NOW.rel(t.lastAt)"></span><span class="un" role="img" aria-label="未讀" x-show="t.unread"></span></button></template>
+    <p class="s13 nof" x-show="!list.length" x-text="q?'沒有這段對話。':'還沒有對話。到服務與單位頁可以傳訊息問單位。'"></p></div>
+  </div>
+  <div class="blk chat" x-show="cur">
+    <div class="chh"><a class="ib back" href="#messages" aria-label="回到訊息列表" x-html="NOW.ic('back',24)"></a><div class="pa" :style="`background:var(${cur?.with.color})`" aria-hidden="true" x-text="cur?.with.ini"></div><div class="t"><span class="b" x-text="cur?.with.name"></span><span class="s12" x-text="NOW.ROLENAME[cur?.with.role]||''"></span></div></div>
+    <div class="msgs" x-ref="msgs" aria-live="polite">
+      <template x-if="cur?.postId"><a class="ctx" :href="'#post/'+cur.postId"><span x-html="NOW.ic('feed',24)"></span><span><span class="s12 mu">從這則貼文開始的對話</span><span class="b">打開公告</span></span></a></template>
+      <template x-for="m in msgs" :key="m.id"><div :class="m.formId?'':'bub '+(m.sender===$store.s.me.id?'me':'')">
+        <template x-if="m.formId"><div class="pcard"><span class="b fic"><span x-html="NOW.ic('form')"></span>表單</span><a class="btn" :href="'#form/'+m.formId" x-text="m.sender===$store.s.me.id?'看表單':'填寫'"></a></div></template>
+        <template x-if="!m.formId"><div><div class="bt md" x-show="m.body" x-html="NOW.md(m.body)"></div><now-files x-effect="$el.files=m.att"></now-files><span class="s12 mu num" x-text="NOW.clock(m.at)"></span></div></template>
+      </div></template>
+    </div>
+    <form class="comp" @submit.prevent="send()">
+      <div class="tb" x-show="styles" role="toolbar" aria-label="文字樣式"><template x-for="b in [['b','bold','粗體'],['i','em','斜體'],['s','strike','刪除線'],['h','head','標題'],['ul','ul','清單'],['ol','ol','編號'],['task','task','待辦'],['quote','quote','引言'],['c','code','程式碼'],['l','link','連結']]"><button class="ib" type="button" @click="wrap(b[0])" :aria-label="b[2]" x-html="NOW.ic(b[1],18)"></button></template></div>
+      <div class="msa" x-show="att.length||up"><template x-for="(a,i) in att"><span class="chip"><span x-text="a.name"></span><button type="button" class="ib" @click="att.splice(i,1)" aria-label="移除附件" x-html="NOW.ic('x',14)"></button></span></template><span class="s13" x-show="up">上傳中…</span></div>
+      <div class="mrow"><label class="ib" aria-label="加入附件"><span x-html="NOW.ic('clip')"></span><input class="vh" type="file" multiple @change="files($event)"></label><button class="ib" type="button" @click="styles=!styles" :aria-expanded="styles" aria-label="文字樣式" x-html="NOW.ic('text')"></button><label class="field"><span class="vh">訊息</span><textarea x-ref="ta" x-model="text" rows="1" placeholder="輸入訊息" @keydown="key($event)"></textarea></label><button class="send" type="submit" aria-label="傳送" x-html="NOW.ic('send')"></button></div>
+    </form>
+  </div>
+  </div></template>
+</section>
+
+<!-- 表單清單（訊息的子頁籤） -->
+<section class="fmpage" x-data="formsPage" x-show="$store.s.route.page==='forms'" x-cloak>
+  <div class="phd tbar"><h1>訊息</h1><nav class="seg ctabs"><a href="#messages">對話</a><a href="#forms" aria-current="page">表單</a></nav></div>
+  <template x-if="!$store.s.me"><p>登入後可以看到自己建立和填過的表單。</p></template>
+  <template x-if="$store.s.me"><div>
+    <div class="seg" role="group"><button type="button" :aria-pressed="tab==='mine'" @click="tab='mine'">我建立的</button><button type="button" :aria-pressed="tab==='filled'" @click="tab='filled'">我填過的</button><a class="btn dk" href="#newform" x-show="d.canCreate"><span x-html="NOW.ic('plus')"></span>建立表單</a></div>
+    <template x-for="f in tab==='mine'?d.mine:d.filled" :key="f.id"><div class="pcard"><span class="b fic"><span x-html="NOW.ic('form')"></span><span x-text="f.title"></span></span>
+      <span class="s13" x-text="tab==='mine'?`${f.responses} 份回覆，${({open:'開放中',closed:'已關閉',draft:'草稿'})[f.status]}`:`${f.ownerName}，可以打開來看或修改`"></span>
+      <div class="df"><template x-if="tab==='mine'"><span><a class="btn" :href="`#form/${f.id}/responses`">看回覆</a> <a class="btn" :href="`#form/${f.id}/edit`">修改</a></span></template><template x-if="tab==='filled'"><a class="btn" :href="'#form/'+f.id">看我的填答</a></template></div></div></template>
+    <p class="s13" x-show="!(tab==='mine'?d.mine:d.filled).length" x-text="tab==='mine'?(d.canCreate?'還沒有建立表單。':'這個帳號目前不能建立表單。'):'還沒有填過表單。'"></p>
+  </div></template>
+</section>
+
+<!-- 表單：填寫 -->
+<section class="fmpage" x-data="formFill" x-show="$store.s.route.page==='form'&&!$store.s.route.sub" x-cloak>
+  <div class="phd"><button class="ib back" type="button" @click="history.back()" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1 x-text="f?.title||'表單'"></h1></div>
+  <p x-show="gone" x-text="gone"></p>
+  <template x-if="f"><div class="blk form">
+    <p class="s13" x-text="f.ownerName+(f.openTo?`，${NOW.dayName(f.openTo)} 截止`:'')"></p>
+    <template x-if="f.mine"><p><a class="btn" :href="`#form/${f.id}/responses`">看回覆</a> <a class="btn" :href="`#form/${f.id}/edit`">修改表單</a></p></template>
+    <template x-if="done"><div class="nada"><h2>已經送出</h2><now-md x-effect="$el.text=f.spec.desc"></now-md><button class="btn" type="button" @click="done=false;sec=0;path=[0]">修改我的回覆</button></div></template>
+    <template x-if="!done"><div>
+      <now-md x-show="sec===0" x-effect="$el.text=f.spec.desc"></now-md>
+      <p class="s13" x-show="f.myResponse" x-text="`你在 ${NOW.clock(f.myResponse?.updatedAt||'')} 送出過，可以修改後再送一次。`"></p>
+      <p class="s13" x-show="!f.open">這份表單目前沒有開放填寫。</p>
+      <p class="s13" x-show="f.spec.secs.length>1" x-text="`第 ${sec+1} 頁，共 ${f.spec.secs.length} 頁`"></p>
+      <h2 x-show="page?.t" x-text="page?.t"></h2>
+      <template x-for="q in page?.qs||[]" :key="q.id"><div class="fl qf">
+        <span class="b"><span x-text="q.t"></span><span class="s13" x-show="q.req"> （必填）</span></span><span class="s13" x-show="q.help" x-text="q.help"></span>
+        <template x-if="q.k==='short'"><input class="tin" x-model="data[q.id]" maxlength="300"></template>
+        <template x-if="q.k==='para'"><textarea class="tin" x-model="data[q.id]" rows="4" maxlength="5000"></textarea></template>
+        <template x-if="q.k==='date'"><input class="tin" type="date" x-model="data[q.id]"></template>
+        <template x-if="q.k==='time'"><input class="tin" type="time" x-model="data[q.id]"></template>
+        <template x-if="['radio','slot'].includes(q.k)"><div class="cks"><template x-for="o in q.opts"><label class="chk"><input type="radio" :name="q.id" :value="o.t" x-model="data[q.id]" :disabled="left(q,o)!==null&&left(q,o)<=0&&data[q.id]!==o.t"><span x-text="o.t"></span><span class="s13" x-show="left(q,o)!==null" x-text="left(q,o)>0?`（剩 ${left(q,o)} 位）`:'（額滿）'"></span></label></template></div></template>
+        <template x-if="q.k==='check'"><div class="cks"><template x-for="o in q.opts"><label class="chk"><input type="checkbox" :value="o.t" x-model="data[q.id]"><span x-text="o.t"></span></label></template></div></template>
+        <template x-if="q.k==='select'"><span class="sel"><select x-model="data[q.id]"><option value="">請選擇</option><template x-for="o in q.opts"><option :value="o.t" x-text="o.t"></option></template></select></span></template>
+        <template x-if="q.k==='scale'"><div class="cks scl"><template x-for="n in Array.from({length:q.max-q.min+1},(_,i)=>q.min+i)"><label class="chk"><input type="radio" :name="q.id" :value="n" x-model.number="data[q.id]"><span x-text="n"></span></label></template></div></template>
+      </div></template>
+      <p class="cl2" role="alert" x-text="msg"></p>
+      <div class="df"><button class="btn" type="button" x-show="path.length>1" @click="back()">上一頁</button><button class="btn dk grow" type="button" :disabled="!f.open" @click="next()" x-text="last?(f.myResponse?'送出修改':'送出'):'下一頁'"></button></div>
+    </div></template>
+  </div></template>
+</section>
+
+<!-- 表單：建立與修改 -->
+<section class="fmpage" x-data="formEdit" x-show="$store.s.route.page==='newform'||($store.s.route.page==='form'&&$store.s.route.sub==='edit')" x-cloak>
+  <div class="phd"><button class="ib back" type="button" @click="history.back()" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1 x-text="f?.id?'修改表單':'建立表單'"></h1></div>
+  <template x-if="f"><div class="stack">
+    <div class="blk stack"><label class="fl"><span class="s13">表單名稱</span><input class="tin" x-model="f.title" maxlength="80"></label>
+      <label class="fl"><span class="s13">說明（送出後也會顯示）</span><textarea class="tin" x-model="f.spec.desc" rows="3"></textarea></label>
+      <fieldset><legend>誰可以填</legend><div class="cks"><template x-for="g in [['生','學生'],['職','教職員'],['外','校外人士']]"><label class="chk"><input type="checkbox" :value="g[0]" x-model="f.aud.g"><span x-text="g[1]"></span></label></template></div></fieldset>
+      <div class="f3"><label class="fl"><span class="s13">開始日期</span><input class="tin" type="date" x-model="f.openFrom"></label><label class="fl"><span class="s13">截止日期</span><input class="tin" type="date" x-model="f.openTo"></label>
+        <label class="fl"><span class="s13">狀態</span><span class="sel"><select x-model="f.status"><option value="open">開放填寫</option><option value="closed">關閉</option><option value="draft">草稿（只有自己看得到）</option></select></span></label></div>
+      <label class="chk"><input type="checkbox" x-model="f.limitOne">每人只能送一份（之後可以修改）</label></div>
+    <template x-for="(s,si) in f.spec.secs" :key="si"><div class="blk stack">
+      <div class="df"><b x-text="`第 ${si+1} 頁`"></b><input class="tin grow" x-model="s.t" placeholder="這一頁的標題（可不填）"><button class="btn sm" type="button" x-show="f.spec.secs.length>1" @click="f.spec.secs.splice(si,1)">刪除這頁</button></div>
+      <template x-for="(q,qi) in s.qs" :key="q.id"><div class="card stack">
+        <div class="f2"><input class="tin" x-model="q.t" placeholder="題目"><span class="sel"><select :value="q.k" @change="setK(q,$event.target.value)"><template x-for="k in QK"><option :value="k[0]" x-text="k[1]" :selected="q.k===k[0]"></option></template></select></span></div>
+        <input class="tin" x-model="q.help" placeholder="題目說明（可不填）">
+        <template x-if="q.opts"><div class="stack"><template x-for="(o,oi) in q.opts"><div class="df"><input class="tin grow" x-model="o.t" placeholder="選項">
+          <template x-if="q.k==='slot'"><input class="tin" type="number" min="1" x-model.number="o.cap" placeholder="名額" style="width:6em"></template>
+          <template x-if="['radio','select'].includes(q.k)&&f.spec.secs.length>1"><span class="sel"><select x-model="o.go"><option value="">照順序</option><template x-for="(x,xi) in f.spec.secs"><option :value="xi" x-text="`跳到第 ${xi+1} 頁`"></option></template><option value="end">直接結束</option></select></span></template>
+          <button class="ib" type="button" @click="q.opts.splice(oi,1)" aria-label="刪除選項" x-html="NOW.ic('x',16)"></button></div></template>
+          <button class="btn sm" type="button" @click="q.opts.push({t:`選項 ${q.opts.length+1}`})">新增選項</button></div></template>
+        <template x-if="q.k==='scale'"><div class="f2"><label class="fl"><span class="s13">最小</span><select x-model.number="q.min"><option :value="0">0</option><option :value="1">1</option></select></label><label class="fl"><span class="s13">最大</span><input class="tin" type="number" min="2" max="10" x-model.number="q.max"></label></div></template>
+        <div class="df"><label class="chk"><input type="checkbox" x-model="q.req">必填</label><button class="ib" type="button" @click="move(s.qs,qi,-1)" aria-label="上移" x-html="NOW.ic('up',16)"></button><button class="ib" type="button" @click="move(s.qs,qi,1)" aria-label="下移" x-html="NOW.ic('down',16)"></button><button class="btn sm" type="button" @click="s.qs.splice(qi,1)">刪除題目</button></div>
+      </div></template>
+      <button class="btn" type="button" @click="addQ(s)"><span x-html="NOW.ic('plus')"></span>新增題目</button>
+    </div></template>
+    <button class="btn" type="button" @click="f.spec.secs.push({t:'',qs:[q('short')]})"><span x-html="NOW.ic('page')"></span>新增一頁</button>
+    <p class="cl2" role="alert" x-text="msg"></p>
+    <div class="df"><button class="btn" type="button" x-show="f.id" @click="remove()">刪除表單</button><button class="btn dk grow" type="button" @click="save()">儲存</button></div>
+  </div></template>
+  <p x-show="!f&&msg" x-text="msg"></p>
+</section>
+
+<!-- 表單：收到的回覆 -->
+<section class="fmpage" x-data="formRes" x-show="$store.s.route.page==='form'&&$store.s.route.sub==='responses'" x-cloak>
+  <div class="phd"><a class="ib back" href="#forms" aria-label="回到表單" x-html="NOW.ic('back',24)"></a><h1 x-text="f?`「${f.title}」的回覆`:'回覆'"></h1></div>
+  <p x-show="msg" x-text="msg"></p>
+  <template x-if="f"><div class="stack">
+    <div class="df"><div class="seg"><button type="button" :aria-pressed="view==='grid'" @click="view='grid'">試算表</button><button type="button" :aria-pressed="view==='sum'" @click="view='sum'">統計</button></div><span class="s13 grow" x-text="`${rows.length} 份回覆`"></span><a class="btn" :href="`#form/${f.id}/edit`">修改表單</a><button class="btn dk" type="button" @click="csv()" :disabled="!rows.length"><span x-html="NOW.ic('dl')"></span>匯出 CSV</button></div>
+    <div class="tw sheet" x-show="view==='grid'"><table><tr><th>送出時間</th><th>姓名</th><template x-for="q in qs"><th x-text="q.t"></th></template></tr>
+      <template x-for="r in rows" :key="r.id"><tr><td class="num" x-text="NOW.clock(r.at)"></td><td x-text="r.name||r.account"></td><template x-for="q in qs"><td x-text="cell(r,q)"></td></template></tr></template></table></div>
+    <div x-show="view==='sum'" class="stack"><template x-for="q in qs.filter(q=>q.opts||q.k==='scale')"><div class="blk"><h3 x-text="q.t"></h3><template x-for="[k,n] in summary(q)"><p class="kv"><span x-text="k"></span>　<b class="num" x-text="n"></b></p></template></div></template></div>
+  </div></template>
+</section>
+
+<!-- 課程：找課 -->
+<section class="cpage" x-data="coursesPage" x-show="$store.s.route.page==='courses'" x-cloak>
+  <div class="phd tbar"><h1>課程</h1><nav class="seg ctabs"><a href="#courses" aria-current="page">找課</a><a href="#timetable">課表</a><a href="#mats">教材</a></nav></div>
+  <form class="blk find" @submit.prevent>
+    <label class="field"><span x-html="NOW.ic('search')"></span><span class="vh">關鍵字</span><input type="search" x-model.debounce.250ms="q.kw" @input="page=1" placeholder="搜尋課名、教師、教室或班級" autocomplete="off"></label>
+    <div class="opts f3">
+      <label class="fl"><span class="s13">系所</span><span class="sel"><select x-model="q.dept" @change="page=1"><option value="">全部系所</option><template x-for="[k,v] in opts.dept"><option :value="k" x-text="v"></option></template></select></span></label>
+      <label class="fl"><span class="s13">年級</span><span class="sel"><select x-model="q.grade" @change="page=1"><option value="">不限</option><template x-for="g in [1,2,3,4,5]"><option :value="String(g)" x-text="g+' 年級'"></option></template></select></span></label>
+      <label class="fl"><span class="s13">類別</span><span class="sel"><select x-model="q.type" @change="page=1"><option value="">全部類別</option><template x-for="t in opts.type"><option :value="t" x-text="t"></option></template></select></span></label>
+      <label class="fl"><span class="s13">學制</span><span class="sel"><select x-model="q.sys" @change="page=1"><option value="">全部學制</option><template x-for="t in opts.sys"><option :value="t" x-text="t"></option></template></select></span></label>
+      <label class="fl"><span class="s13">星期</span><span class="sel"><select x-model="q.day" @change="page=1"><option value="">不限</option><template x-for="d in [1,2,3,4,5,6,7]"><option :value="String(d)" x-text="'週'+NOW.DAY[d]"></option></template></select></span></label>
+      <label class="fl"><span class="s13">節次</span><span class="sel"><select x-model="q.per" @change="page=1"><option value="">不限</option><template x-for="p in 14"><option :value="String(p)" x-text="`第 ${p} 節`"></option></template></select></span></label>
+    </div>
+    <div class="ff"><p class="s13">課程列表更新日期：<span x-text="$store.s.school?.courseDate"></span></p><label class="chk" x-show="$store.s.me"><input type="checkbox" x-model="q.free" @change="page=1">只看我的空堂</label><button class="btn sm" type="button" @click="clear()">清除條件</button></div>
+  </form>
+  <section class="blk results" aria-label="查詢結果">
+    <div class="rh"><h2 role="status" x-text="cat.length?`找到 ${hits.length} 門課`:'課程載入中…'"></h2><label class="target s13" x-show="tts.length">加入到<span class="sel"><select x-model="target"><template x-for="t in tts"><option :value="t.id" x-text="t.name"></option></template></select></span></label></div>
+    <div class="res"><template x-for="c in shown" :key="c.id"><article class="crs row">
+      <div class="grow"><button type="button" class="b nm" @click="show(c)" x-text="c.name"></button><p class="s13" x-text="`${c.cls}　${c.teacher||'教師未定'}　${c.credits} 學分　${c.type}`"></p><p class="s13" x-text="`${c.time}　${c.room}`"></p><p class="s13 cl2" x-show="clashes(c).length" x-text="'和'+clashes(c).join('、')+'衝堂'"></p></div>
+      <button class="btn sm" type="button" @click="toggle(c)" :aria-pressed="inPlan(c)"><span x-html="NOW.ic(inPlan(c)?'check':'plus',16)"></span><span x-text="inPlan(c)?'已加入':'加入'"></span></button>
+    </article></template></div>
+    <div class="pgr" x-show="pages>1"><button class="btn sm" type="button" :disabled="page<=1" @click="page--">上一頁</button><span class="num s13" x-text="`${page} / ${pages}`"></span><button class="btn sm" type="button" :disabled="page>=pages" @click="page++">下一頁</button></div>
+  </section>
+  <dialog class="dlg" x-ref="dc"><template x-if="detail"><div><div class="dh2"><h2 x-text="detail.name"></h2><button class="ib" type="button" @click="$refs.dc.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+    <div class="dlgs stack"><p class="s13" x-text="detail.en"></p><p x-text="`${detail.deptName}　${detail.cls}　${detail.grade} 年級　${detail.type}`"></p><p x-text="`${detail.credits} 學分，${detail.hours} 小時，${detail.weeks}`"></p><p x-text="`${detail.teacher||'教師未定'}　${detail.time}　${detail.room}`"></p><p class="s13" x-show="detail.note" x-text="detail.note"></p><p class="s13" x-show="detail.abs" x-text="detail.abs"></p><p class="s13" x-text="'課號 '+detail.id"></p></div>
+    <div class="df"><button class="btn dk grow" type="button" @click="toggle(detail)" x-text="inPlan(detail)?'從課表移除':'加入課表'"></button></div></div></template></dialog>
+</section>
+
+<!-- 課程：課表 -->
+<section class="tpage" x-data="ttPage" x-show="['timetable','shared'].includes($store.s.route.page)" x-cloak>
+  <div class="phd tbar"><h1>課程</h1><nav class="seg ctabs"><a href="#courses">找課</a><a href="#timetable" aria-current="page">課表</a><a href="#mats">教材</a></nav></div>
+  <template x-if="shared"><div class="blk stack"><h2 x-text="`${shared.owner}分享的「${shared.name}」`"></h2><p class="s13" x-text="`${courses(shared.ids).length} 門課，${credits(shared.ids)} 學分。先預覽，不會改到你的課表。`"></p>
+    <now-board x-effect="$el.data=board(shared.ids)"></now-board><div class="df"><button class="btn dk" type="button" @click="copyShared()">複製成我的課表</button></div></div></template>
+  <template x-if="!shared&&!$store.s.me"><p>登入後可以排預選課表、建立多張課表並分享給別人。<button class="btn sm" type="button" @click="$store.s.needLogin()">登入</button></p></template>
+  <template x-if="!shared&&$store.s.me"><div class="stack">
+    <div class="df tth"><div class="seg" role="group" aria-label="課表"><template x-for="x in tts" :key="x.id"><button type="button" :aria-pressed="cur===x.id" @click="cur=x.id" x-text="x.name+(x.main?'（主要）':'')"></button></template></div><button class="btn sm" type="button" @click="add()"><span x-html="NOW.ic('plus',16)"></span>新的課表</button></div>
+    <template x-if="t"><div class="stack" @act="act($event)">
+      <div class="df"><span class="s13 grow" x-text="`${courses(t.ids).length} 門課，${credits(t.ids)} 學分，上限 ${$store.s.school.creditCap} 學分`"></span>
+        <button class="btn sm" type="button" @click="rename()">改名</button><button class="btn sm" type="button" x-show="!t.main" @click="setMain()">設為主要</button><button class="btn sm" type="button" @click="share(!t.shared)" x-text="t.shared?'關閉分享':'分享'"></button><button class="btn sm" type="button" @click="remove()">刪除</button></div>
+      <p class="s13 cl2" x-show="credits(t.ids)>$store.s.school.creditCap" x-text="`超過每學期 ${$store.s.school.creditCap} 學分的上限`"></p>
+      <now-board x-effect="$el.data=board(t.ids)"></now-board>
+      <p class="s13">點空堂會打開找課，只列出那個時段的課。</p>
+      <template x-if="pick"><div class="blk"><h3 x-text="pick.name"></h3><p class="s13" x-text="`${pick.teacher}　${pick.time}　${pick.room}　${pick.credits} 學分`"></p><div class="df"><button class="btn sm" type="button" @click="drop(pick.id);pick=null">從課表移除</button><a class="btn sm" :href="'#mats'">教材</a><button class="btn sm" type="button" @click="pick=null">關閉</button></div></div></template>
+    </div></template>
+    <p x-show="!tts.length">還沒有課表。到「找課」把課加進來，就會自動建立第一張課表。</p>
+  </div></template>
+</section>
+
+<!-- 課程：教材與我的筆記 -->
+<section class="mpage" x-data="matsPage" x-show="$store.s.route.page==='mats'" x-cloak>
+  <div class="phd tbar"><h1>課程</h1><nav class="seg ctabs"><a href="#courses">找課</a><a href="#timetable">課表</a><a href="#mats" aria-current="page">教材</a></nav></div>
+  <template x-if="!$store.s.me"><p>登入後可以看修課的教材，也能寫只有自己看得到的筆記。</p></template>
+  <template x-if="$store.s.me"><div class="stack">
+    <label class="fl" x-show="classes.length"><span class="s13">課程</span><span class="sel"><select x-model="cls" @change="loadList()"><template x-for="c in classes" :key="c.id"><option :value="c.id" x-text="`${c.name}（${c.cls}）`"></option></template></select></span></label>
+    <p x-show="!classes.length">課表裡還沒有課。把課加進課表後，就能在這裡看到教材。</p>
+    <template x-if="cls"><div class="stack">
+      <div class="df"><h2 class="grow">教材</h2><button class="btn dk sm" type="button" x-show="canPost" @click="newOne(false)"><span x-html="NOW.ic('plus',16)"></span>放教材</button></div>
+      <template x-for="m in pub" :key="m.id"><article class="blk note"><div class="df"><h3 class="grow" x-text="m.title"></h3><span class="s12 mu" x-text="`${m.ownerName||''}　${NOW.clock(m.at)}`"></span></div><now-md x-effect="$el.text=m.md"></now-md><now-files x-effect="$el.files=m.att"></now-files>
+        <div class="df" x-show="canPost||m.owner===$store.s.me.id"><button class="btn sm" type="button" @click="edit(m)">修改</button><button class="btn sm" type="button" @click="remove(m)">刪除</button></div></article></template>
+      <p class="s13" x-show="!pub.length">老師或助教還沒有放教材。</p>
+      <div class="df"><h2 class="grow">我的筆記</h2><button class="btn sm" type="button" @click="newOne(true)"><span x-html="NOW.ic('plus',16)"></span>寫筆記</button></div>
+      <p class="s13">筆記只有你自己看得到。</p>
+      <template x-for="m in notes" :key="m.id"><article class="blk note"><div class="df"><h3 class="grow" x-text="m.title"></h3><span class="s12 mu" x-text="NOW.clock(m.at)"></span></div><now-md x-effect="$el.text=m.md"></now-md><now-files x-effect="$el.files=m.att"></now-files><div class="df"><button class="btn sm" type="button" @click="edit(m)">修改</button><button class="btn sm" type="button" @click="remove(m)">刪除</button></div></article></template>
+    </div></template>
+  </div></template>
+  <dialog class="dlg wdlg" x-ref="ed"><template x-if="ed"><form @submit.prevent="save()"><div class="dh2"><h2 x-text="ed.id?'修改':(ed.private?'寫筆記':'放教材')"></h2><button class="ib" type="button" @click="$refs.ed.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+    <div class="dlgs stack"><label class="fl"><span class="s13">標題</span><input class="tin" x-model="ed.title" maxlength="80" required></label><label class="fl"><span class="s13">內容（可以用清單、粗體、表格）</span><textarea class="tin" x-model="ed.md" rows="8"></textarea></label>
+      <template x-if="ed.id"><div class="stack"><template x-for="a in ed.att.filter(a=>a.id)"><label class="chk"><input type="checkbox" :value="a.id" x-model="ed.keep"><span x-text="'保留 '+a.name"></span></label></template></div></template>
+      <div><label class="btn"><span x-html="NOW.ic('clip')"></span>加入檔案<input class="vh" type="file" multiple @change="files($event)"></label> <span class="s13" x-show="up">上傳中…</span><template x-for="a in att"><span class="chip" x-text="a.name"></span></template></div></div>
+    <div class="df"><button class="btn" type="button" @click="$refs.ed.close()">取消</button><button class="btn dk grow" type="submit">儲存</button></div></form></template></dialog>
+</section>
+
+<!-- 行程 -->
+<section class="tpage" x-data="agendaPage" x-show="$store.s.route.page==='agenda'" x-cloak>
+  <div class="phd"><h1>行程</h1><div class="seg" role="group" aria-label="顯示內容" x-show="$store.s.me"><button type="button" :aria-pressed="!noClass" @click="noClass=false">全部</button><button type="button" :aria-pressed="noClass" @click="noClass=true">不含上課</button></div><button class="btn dk sm" type="button" @click="newEv()"><span x-html="NOW.ic('plus',16)"></span>新增事件</button></div>
+  <div class="agp"><section class="agw">
+    <template x-for="d in days" :key="d.k"><section class="ag"><h3><b x-text="NOW.dayName(d.k)"></b><span x-text="NOW.left(d.k)"></span><button type="button" class="btn sm agn" x-show="$store.s.me" @click="newEv(d.k)" :aria-label="`在 ${NOW.dayName(d.k)} 新增事件`"><span x-html="NOW.ic('plus',16)"></span>新增</button></h3>
+      <div><template x-for="x in d.l" :key="x.kind+x.id+x.at">
+        <div>
+          <template x-for="g in d.gaps.filter(g=>g.before===x.id+x.at)"><button type="button" class="agi" @click="newEv(d.k,hhmm(g.from),hhmm(Math.min(g.to,g.from+60)))" :aria-label="`${hhmm(g.from)} 到 ${hhmm(g.to)} 有空，插入事件`"><span class="num" x-text="`${hhmm(g.from)}–${hhmm(g.to)}`"></span><span><span x-html="NOW.ic('plus',16)"></span>插入事件</span></button></template>
+          <div class="agr" :class="x.kind"><span class="num" x-text="x.all||x.at.length===10?(x.kind==='dl'?'截止':'全天'):NOW.hm(x.at)+(x.e?`–${x.e}`:'')"></span>
+            <span class="agm"><template x-if="x.kind==='post'||x.kind==='dl'"><a class="nm" :href="'#post/'+x.id" x-text="x.t"></a></template><template x-if="!['post','dl'].includes(x.kind)"><b x-text="x.t"></b></template><span class="s13" x-text="x.sub"></span><span class="s13 cl2" x-show="overlap(x,d.l).length" x-text="'和'+overlap(x,d.l).join('、')+'重疊'"></span></span>
+            <span class="df" x-show="['own','post','dl'].includes(x.kind)"><button type="button" class="btn sm" x-show="x.kind==='own'" @click="editEv(x)">修改</button><button type="button" class="btn sm" @click="rm(x)">移除</button></span></div>
+        </div>
+      </template></div></section></template>
+    <p x-show="!days.length">接下來沒有行程。看到有日期的公告時，按「加入行程」就會出現在這裡。</p>
+  </section></div>
+  <dialog class="dlg" x-ref="ef"><template x-if="ev"><form @submit.prevent="saveEv()"><div class="dh2"><h2 x-text="ev.id?'修改事件':'新增事件'"></h2><button class="ib" type="button" @click="$refs.ef.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+    <div class="dlgs stack"><label class="fl"><span class="s13">名稱</span><input class="tin" x-model="ev.title" maxlength="40" required></label><label class="fl"><span class="s13">日期</span><input class="tin" type="date" x-model="ev.date" required></label>
+      <div class="f2"><label class="fl"><span class="s13">開始時間（可不填）</span><input class="tin" type="time" x-model="ev.start"></label><label class="fl"><span class="s13">結束時間</span><input class="tin" type="time" x-model="ev.end"></label></div>
+      <label class="fl"><span class="s13">備註</span><input class="tin" x-model="ev.note" maxlength="500"></label><p class="cl2" role="alert" x-text="msg"></p></div>
+    <div class="df"><button class="btn" type="button" @click="$refs.ef.close()">取消</button><button class="btn dk grow" type="submit">儲存</button></div></form></template></dialog>
+</section>
+
+<!-- root：帳號、身分組、申請、紀錄 -->
+<section class="apage" x-data="rootPage" x-show="$store.s.route.page==='admin'" x-cloak>
+  <div class="phd"><h1>帳號與授權</h1></div>
+  <template x-if="!$store.s.can('root')"><p>需要 root 權限。</p></template>
+  <template x-if="$store.s.can('root')"><div class="stack">
+    <div class="seg" role="group" aria-label="管理項目"><template x-for="t in [['acc','帳號'],['role','身分組'],['req','申請'],['log','異動紀錄']]"><button type="button" :aria-pressed="tab===t[0]" @click="tab=t[0]" x-text="t[1]+(t[0]==='req'&&reqs.filter(r=>r.status==='pending').length?`（${reqs.filter(r=>r.status==='pending').length}）`:'')"></button></template></div>
+    <div x-show="tab==='acc'" class="stack">
+      <div class="df"><label class="field grow"><span x-html="NOW.ic('search')"></span><span class="vh">找帳號</span><input x-model="q" placeholder="帳號或名稱"></label><span class="sel"><select x-model="role"><option value="">全部身分組</option><template x-for="r in $store.s.roles"><option :value="r.k" x-text="`${r.name}（${count(r.k)}）`"></option></template></select></span><button class="btn dk" type="button" @click="open()"><span x-html="NOW.ic('plus')"></span>新增帳號</button></div>
+      <div class="tw"><table><tr><th>帳號</th><th>名稱</th><th>身分組</th><th>所屬單位</th><th>狀態</th><th></th></tr>
+        <template x-for="a in shown" :key="a.id"><tr><td class="num" x-text="a.id"></td><td x-text="a.name"></td><td x-text="NOW.ROLENAME[a.role]||a.role"></td><td x-text="a.unit||''"></td><td x-text="a.active?'啟用':'停用'"></td><td><button class="btn sm" type="button" @click="open(a)">修改</button></td></tr></template></table></div>
+    </div>
+    <div x-show="tab==='role'" class="stack"><template x-for="r in $store.s.roles.filter(r=>r.k!=='root')" :key="r.k"><div class="blk"><h3 x-text="r.name"></h3><p class="s13" x-text="r.descr"></p>
+      <div class="f3"><template x-for="p in perms"><label class="fl"><span class="s13" x-text="p[1]"></span><span class="sel"><select :value="r.perms[p[0]]||''" @change="setRole(r,p[0],$event.target.value)"><template x-for="v in p[2]"><option :value="v" x-text="scopes[v]" :selected="(r.perms[p[0]]||'')===v"></option></template></select></span></label></template></div></div></template>
+      <p class="s13">例如把「學生」的「建立表單」改成「不允許」，學生就不能建立表單。</p></div>
+    <div x-show="tab==='req'" class="stack"><template x-for="r in reqs" :key="r.id"><div class="blk"><div class="df"><h3 class="grow" x-text="r.title"></h3><span class="s12 mu" x-text="`${r.by}　${NOW.clock(r.at)}`"></span></div><p class="s13" x-text="r.data.note||''"></p>
+      <div class="df" x-show="r.status==='pending'"><button class="btn dk sm" type="button" @click="decide(r,true)">核准</button><button class="btn sm" type="button" @click="decide(r,false)">退回</button></div><p class="s13" x-show="r.status!=='pending'" x-text="r.status==='approved'?'已核准':'已退回'"></p></div></template><p x-show="!reqs.length" class="s13">沒有申請。</p></div>
+    <div x-show="tab==='log'" class="tw"><table><tr><th>時間</th><th>誰</th><th>動作</th><th>內容</th></tr><template x-for="l in logs" :key="l.id"><tr><td class="num" x-text="NOW.clock(l.at)"></td><td x-text="l.actor"></td><td x-text="l.action"></td><td x-text="l.detail"></td></tr></template></table></div>
+  </div></template>
+  <dialog class="dlg wdlg" x-ref="ad"><template x-if="ed"><form @submit.prevent="save()"><div class="dh2"><h2 x-text="ed.isNew?'新增帳號':`修改 ${ed.id}`"></h2><button class="ib" type="button" @click="$refs.ad.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+    <div class="dlgs stack">
+      <div class="f2"><label class="fl" x-show="ed.isNew"><span class="s13">帳號（英文小寫）</span><input class="tin" x-model="ed.id" pattern="[a-z0-9._-]+"></label><label class="fl"><span class="s13">名稱</span><input class="tin" x-model="ed.name" required></label></div>
+      <div class="f2"><label class="fl"><span class="s13">身分組</span><span class="sel"><select x-model="ed.role"><template x-for="r in $store.s.roles"><option :value="r.k" x-text="r.name" :selected="ed.role===r.k"></option></template></select></span></label>
+        <label class="fl"><span class="s13">所屬單位或社團</span><span class="sel"><select x-model="ed.unit"><option value="">無</option><template x-for="u in units"><option :value="u.id" x-text="u.name" :selected="ed.unit===u.id"></option></template></select></span></label></div>
+      <label class="fl" x-show="['teacher','ta'].includes(ed.role)"><span class="s13">負責的班級（課號，空白分隔）</span><input class="tin" x-model="ed.classes"></label>
+      <fieldset><legend>這個帳號自己的授權（沒改就跟著身分組）</legend><div class="f3"><template x-for="p in perms"><label class="fl"><span class="s13" x-text="p[1]"></span><span class="sel"><select :value="ed.perms[p[0]]??'__'" @change="ed.perms[p[0]]=$event.target.value"><option value="__" x-text="`跟著身分組（${scopes[eff(p[0])]}）`"></option><template x-for="v in p[2]"><option :value="v" x-text="scopes[v]" :selected="ed.perms[p[0]]===v"></option></template></select></span></label></template></div></fieldset>
+      <label class="fl"><span class="s13" x-text="ed.isNew?'初始密碼（至少 10 個字）':'重設密碼（不改就留空）'"></span><input class="tin" type="password" x-model="ed.password" autocomplete="new-password"></label>
+      <label class="chk"><input type="checkbox" x-model="ed.active">啟用</label>
+      <p class="cl2" role="alert" x-text="msg"></p></div>
+    <div class="df"><button class="btn" type="button" @click="$refs.ad.close()">取消</button><button class="btn dk grow" type="submit">儲存</button></div></form></template></dialog>
+</section>
+
+</main>
+<svg class="sky" viewBox="0 0 1280 151" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M0 104C90 70 130 60 190 84S300 46 372 40s96 46 150 38 96-44 160-30 92 44 150 34 120-50 190-36 120 50 258 30"/><path fill="var(--bg,#fff)" d="M120 150V88h130V150z"/><path d="M132 100h8v9h-8z"/><path d="M148 100h8v9h-8z"/><path d="M165 100h8v9h-8z"/><path d="M181 100h8v9h-8z"/><path d="M197 100h8v9h-8z"/><path d="M214 100h8v9h-8z"/><path d="M230 100h8v9h-8z"/><path d="M132 118h8v9h-8z"/><path d="M148 118h8v9h-8z"/><path d="M165 118h8v9h-8z"/><path d="M181 118h8v9h-8z"/><path d="M197 118h8v9h-8z"/><path d="M214 118h8v9h-8z"/><path d="M230 118h8v9h-8z"/><path d="M160 150v-20h20v20M120 88l8-8h114l8 8"/><path fill="var(--bg,#fff)" d="M270 150V54h70V150z"/><path d="M284 66h8v8h-8z"/><path d="M301 66h8v8h-8z"/><path d="M318 66h8v8h-8z"/><path d="M284 80h8v8h-8z"/><path d="M301 80h8v8h-8z"/><path d="M318 80h8v8h-8z"/><path d="M284 94h8v8h-8z"/><path d="M301 94h8v8h-8z"/><path d="M318 94h8v8h-8z"/><path d="M284 108h8v8h-8z"/><path d="M301 108h8v8h-8z"/><path d="M318 108h8v8h-8z"/><path d="M284 122h8v8h-8z"/><path d="M301 122h8v8h-8z"/><path d="M318 122h8v8h-8z"/><path d="M296 54v-14h18v14M305 28v12M299 34h12"/><path fill="var(--bg,#fff)" d="M356 150V76h160V150z"/><path d="M368 88h8v9h-8z"/><path d="M384 88h8v9h-8z"/><path d="M400 88h8v9h-8z"/><path d="M416 88h8v9h-8z"/><path d="M432 88h8v9h-8z"/><path d="M448 88h8v9h-8z"/><path d="M464 88h8v9h-8z"/><path d="M480 88h8v9h-8z"/><path d="M496 88h8v9h-8z"/><path d="M368 104h8v9h-8z"/><path d="M384 104h8v9h-8z"/><path d="M400 104h8v9h-8z"/><path d="M416 104h8v9h-8z"/><path d="M432 104h8v9h-8z"/><path d="M448 104h8v9h-8z"/><path d="M464 104h8v9h-8z"/><path d="M480 104h8v9h-8z"/><path d="M496 104h8v9h-8z"/><path d="M368 120h8v9h-8z"/><path d="M384 120h8v9h-8z"/><path d="M400 120h8v9h-8z"/><path d="M416 120h8v9h-8z"/><path d="M432 120h8v9h-8z"/><path d="M448 120h8v9h-8z"/><path d="M464 120h8v9h-8z"/><path d="M480 120h8v9h-8z"/><path d="M496 120h8v9h-8z"/><path d="M420 150v-22h30v22M356 76h160M414 128h42"/><path fill="var(--bg,#fff)" d="M980 150V46h96V150z"/><path d="M992 58h8v8h-8z"/><path d="M1008 58h8v8h-8z"/><path d="M1024 58h8v8h-8z"/><path d="M1040 58h8v8h-8z"/><path d="M1056 58h8v8h-8z"/><path d="M992 71h8v8h-8z"/><path d="M1008 71h8v8h-8z"/><path d="M1024 71h8v8h-8z"/><path d="M1040 71h8v8h-8z"/><path d="M1056 71h8v8h-8z"/><path d="M992 84h8v8h-8z"/><path d="M1008 84h8v8h-8z"/><path d="M1024 84h8v8h-8z"/><path d="M1040 84h8v8h-8z"/><path d="M1056 84h8v8h-8z"/><path d="M992 97h8v8h-8z"/><path d="M1008 97h8v8h-8z"/><path d="M1024 97h8v8h-8z"/><path d="M1040 97h8v8h-8z"/><path d="M1056 97h8v8h-8z"/><path d="M992 110h8v8h-8z"/><path d="M1008 110h8v8h-8z"/><path d="M1024 110h8v8h-8z"/><path d="M1040 110h8v8h-8z"/><path d="M1056 110h8v8h-8z"/><path d="M992 123h8v8h-8z"/><path d="M1008 123h8v8h-8z"/><path d="M1024 123h8v8h-8z"/><path d="M1040 123h8v8h-8z"/><path d="M1056 123h8v8h-8z"/><path d="M980 46h96M1010 46v-12h36v12M1028 18v16M1020 26h16"/><path fill="var(--bg,#fff)" d="M1092 150V92h120V150z"/><path d="M1105 104h8v9h-8z"/><path d="M1122 104h8v9h-8z"/><path d="M1139 104h8v9h-8z"/><path d="M1157 104h8v9h-8z"/><path d="M1174 104h8v9h-8z"/><path d="M1191 104h8v9h-8z"/><path d="M1105 120h8v9h-8z"/><path d="M1122 120h8v9h-8z"/><path d="M1139 120h8v9h-8z"/><path d="M1157 120h8v9h-8z"/><path d="M1174 120h8v9h-8z"/><path d="M1191 120h8v9h-8z"/><path d="M1140 150v-20h24v20M1092 92l60-16 60 16"/><path d="M60 150v-20M60 135c-18 2-19-22-5-23 2-13 16-13 14-2 18 2 11 24-9 24"/><path d="M88 150v-15M88 138c-14 2-15-17-4-18 2-10 12-10 11-2 14 2 9 18-7 18"/><path d="M540 150v-18M540 136c-17 2-18-20-5-21 2-12 14-12 13-2 16 2 10 22-8 22"/><path d="M566 150v-22M566 132c-21 2-22-25-6-26 2-15 18-15 16-2 20 2 13 27-10 27"/><path d="M930 150v-21M930 134c-19 2-20-23-6-24 2-14 17-14 15-2 18 2 12 25-9 25"/><path d="M956 150v-15M956 138c-14 2-15-17-4-18 2-10 12-10 11-2 14 2 9 18-7 18"/><path d="M1236 150v-22M1236 133c-20 2-21-24-6-25 2-14 17-14 15-2 19 2 12 26-10 26"/><path d="M640 150v-26h44v26M634 124h56M662 124v-6M654 118h16M656 118l4-26h5l4 26M660 92l-10 12M665 92l12-14M658 82a5 5 0 1 0 10 0 5 5 0 1 0-10 0"/><path d="M0 150H1280"/><g transform="translate(735 89.1) scale(1.05)" stroke-width="1.43"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g><g transform="translate(772 65.9) scale(1.45)" stroke-width="1.03"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g><g transform="translate(826 97.8) scale(0.9)" stroke-width="1.67"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g></g></svg>
+<footer class="ft"><div class="w"><div class="sys" aria-label="校內其他系統"><a href="https://www.ntunhs.edu.tw/" target="_blank" rel="noopener">學校首頁</a><template x-for="n in ['選課系統','iClass','學習歷程 e-Portfolio','圖書館']"><button type="button" x-data @click="$store.s.toast(`學校開放單一登入後，這裡會直接打開${n}`)" x-text="n"></button></template></div>
+<p>112303 臺北市北投區明德路 365 號 02-2822-7101</p><p class="s13 dis">系統分析課程的期末專題，不是北護官方網站；示範帳號、單位貼文與對話是模擬內容。</p></div></footer>
+<!-- 帳戶選單：名片、外觀、變更密碼、登出 -->
+<div id="meP" popover aria-label="帳戶" x-data="meMenu">
+  <template x-if="$store.s.me"><div class="acc stack">
+    <div class="card idb"><div class="grow"><b x-text="$store.s.me.name"></b><p class="s13 num" x-text="'@'+$store.s.me.id"></p><template x-for="m in $store.s.me.meta"><p class="s13"><span x-text="m[0]"></span>　<span x-text="m[1]"></span></p></template></div><span class="pa ava" :style="`background:var(${$store.s.me.color})`" aria-hidden="true" x-text="$store.s.me.ini"></span></div>
+    <fieldset><legend>外觀</legend><div class="seg"><template x-for="t in [['system','跟著系統'],['light','淺色'],['dark','深色']]"><button type="button" :aria-pressed="($store.s.me.prefs.theme||'system')===t[0]" @click="$store.s.setPrefs({theme:t[0]})" x-text="t[1]"></button></template></div>
+      <div class="seg"><button type="button" :aria-pressed="!$store.s.me.prefs.size" @click="$store.s.setPrefs({size:0})">標準字級</button><button type="button" :aria-pressed="!!$store.s.me.prefs.size" @click="$store.s.setPrefs({size:1})">大字</button></div></fieldset>
+    <button class="btn" type="button" @click="pwOpen=!pwOpen" :aria-expanded="pwOpen"><span x-html="NOW.ic('sec')"></span>變更密碼</button>
+    <form class="stack" x-show="pwOpen" @submit.prevent="changePw()"><label class="fl"><span class="s13">目前的密碼</span><input class="tin" type="password" x-model="old" autocomplete="current-password" required></label><label class="fl"><span class="s13">新密碼（至少 10 個字）</span><input class="tin" type="password" x-model="pw" minlength="10" autocomplete="new-password" required></label><label class="fl"><span class="s13">再輸入一次新密碼</span><input class="tin" type="password" x-model="pw2" autocomplete="new-password" required></label><p class="cl2" role="alert" x-text="msg"></p><button class="btn dk" type="submit">變更密碼</button></form>
+    <button class="btn" type="button" @click="logout()"><span x-html="NOW.ic('logout')"></span>登出</button>
+  </div></template>
+</div>
+
+<!-- 登入 -->
+<dialog id="dLogin" class="dlg" aria-labelledby="lgT" x-data="loginDlg">
+  <form @submit.prevent="submit()"><div class="dh2"><h2 id="lgT" style="flex:1">登入北護 NOW</h2><button class="ib" type="button" @click="$el.closest('dialog').close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+  <div class="dlgs stack">
+    <label class="fl"><span class="s13">帳號</span><input class="tin" x-model="id" autocomplete="username" autocapitalize="none" required></label>
+    <label class="fl"><span class="s13">密碼</span><input class="tin" type="password" x-model="pw" x-ref="pw" autocomplete="current-password" required></label>
+    <p class="cl2" role="alert" x-text="msg"></p>
+    <button class="btn dk" type="submit">登入</button>
+    <h3>示範帳號</h3><p class="s13">點一下會填好帳號，密碼請向組員索取。</p>
+    <div class="lgs"><template x-for="d in demo"><button type="button" @click="pick(d[0])"><b x-text="d[1]"></b><span class="s13" x-text="d[2]"></span></button></template></div>
+  </div></form>
+</dialog>
+
+<!-- 發布、編輯公告 -->
+<dialog class="dlg wdlg" aria-labelledby="cmpT" x-data="composeDlg">
+  <form @submit.prevent="submit()">
+    <div class="dh2"><div class="hd"><h2 id="cmpT" x-text="edit?'更正公告':'發布公告'"></h2><span class="s13" x-text="$store.s.me?`以${$store.s.me.name}的名義`:''"></span></div><button class="ib" type="button" @click="$root.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+    <div class="dlgs cmpg"><div class="stack">
+      <div class="fl"><label class="s13" for="cmpTx">內容（第一行是標題，可以用粗體、清單、表格）</label><textarea id="cmpTx" class="tin" x-model="f.md" rows="8" maxlength="20000"></textarea></div>
+      <fieldset><legend>誰看得到</legend><div class="cks"><template x-for="g in [['生','學生'],['職','教職員'],['外','校外人士']]"><label class="chk"><input type="checkbox" :value="g[0]" x-model="f.g" :disabled="g[0]==='外'&&!$store.s.can('ext')"><span x-text="g[1]"></span></label></template></div>
+        <div class="f3" x-show="f.g.includes('生')"><label class="fl"><span class="s13">哪些學生</span><span class="sel"><select x-model="f.tr"><option value="">全部學生</option><template x-for="t in ['大學部','研究生','進修部','國際學生','住宿生']"><option x-text="t"></option></template></select></span></label>
+          <label class="fl"><span class="s13">系所</span><span class="sel"><select x-model="f.dept"><option value="">全部系所</option><template x-for="[k,v] in Object.entries($store.s.school?.depts||{})"><option :value="k" x-text="v"></option></template></select></span></label>
+          <label class="fl"><span class="s13">年級</span><span class="sel"><select x-model="f.grade"><option value="">不限</option><template x-for="g in [1,2,3,4]"><option :value="g" x-text="g+' 年級'"></option></template></select></span></label></div></fieldset>
+      <fieldset><legend>日期（可以加入行程）</legend><div class="f2"><label class="fl"><span class="s13">活動或開始日期</span><input class="tin" type="date" x-model="f.date"></label><div class="f2 ti2"><label class="fl"><span class="s13">開始時間</span><input class="tin" type="time" x-model="f.start"></label><label class="fl"><span class="s13">結束時間</span><input class="tin" type="time" x-model="f.end"></label></div></div>
+        <div class="f2"><label class="fl"><span class="s13">行程上顯示的名稱</span><input class="tin" x-model="f.t" maxlength="30" placeholder="例如：成果展"></label><label class="fl"><span class="s13">報名或申請截止（可不填）</span><input class="tin" type="date" x-model="f.dl"></label></div><p class="s13 cl2" role="status" x-text="dateWarn"></p></fieldset>
+      <label class="chk" x-show="$store.s.can('pin')"><input type="checkbox" x-model="f.pin">同時放進公告跑馬燈</label>
+      <div class="stack" x-show="f.pin"><label class="fl"><span class="s13">跑馬燈文字（40 字內，不填就用內容開頭）</span><input class="tin" x-model="f.pinText" maxlength="40"></label><label class="fl"><span class="s13">下架日期（不填就用上面的日期）</span><input class="tin" type="date" x-model="f.pinEnd"></label></div>
+      <label class="fl"><span class="s13">附上表單</span><span class="sel"><select x-model="f.formId"><option value="">不附</option><template x-for="x in forms"><option :value="x.id" x-text="x.title" :selected="f.formId===x.id"></option></template></select></span></label>
+      <label class="fl"><span class="s13">相關連結（簡章或原公告）</span><input class="tin" type="url" x-model="f.link" placeholder="https://"></label>
+      <div><label class="btn"><span x-html="NOW.ic('img')"></span>加入圖片或影片<input class="vh" type="file" accept="image/*,video/*" multiple @change="files($event)"></label> <span class="s13" x-show="up">上傳中…</span></div>
+      <div class="att two" x-show="att.length"><template x-for="(a,i) in att"><div class="pic"><template x-if="a.type.startsWith('image/')"><img :src="a.url" :alt="a.name"></template><template x-if="a.type.startsWith('video/')"><video :src="a.url" controls></video></template><button type="button" class="ib" @click="att.splice(i,1)" aria-label="移除" x-html="NOW.ic('x',16)"></button></div></template></div>
+    </div>
+    <section class="cmpv"><h3>大家看到的樣子</h3><now-post x-effect="$el.data={post:preview,src:$store.s.me?$store.s.src($store.s.me.id):null,me:null}"></now-post></section></div>
+    <p class="cl2" role="alert" x-text="msg"></p>
+    <div class="df"><button class="btn" type="button" @click="$root.close()">取消</button><button class="btn dk grow" type="submit" x-text="edit?'更正':'發布'"></button></div>
+  </form>
+</dialog>
+
+<div id="toast" popover="manual" role="status" x-data x-text="$store.s.toastMsg"></div>
+
+</body>
+</html>

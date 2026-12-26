@@ -1,0 +1,92 @@
+// api.js：畫面和後端之間唯一的通道。畫面不直接用 fetch，都透過這裡。
+async function call(method, path, body) {
+  const opt = { method, headers: {}, credentials: 'same-origin' };
+  if (body !== undefined) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch(path, opt); } catch { throw new ApiError(0, '連不上伺服器，請檢查網路後再試一次'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, data.error || '發生錯誤，請再試一次');
+  return data;
+}
+export class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+const qs = o => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v != null && v !== '') p.set(k, v); const s = p.toString(); return s ? '?' + s : ''; };
+const toggle = (path, on) => call(on ? 'PUT' : 'DELETE', path);
+
+export const api = {
+  // 帳號
+  login: (id, password) => call('POST', '/api/login', { id, password }),
+  logout: () => call('POST', '/api/logout'),
+  bootstrap: () => call('GET', '/api/bootstrap'),
+  savePrefs: prefs => call('PATCH', '/api/me', { prefs }),
+  changePassword: (old, password) => call('POST', '/api/me/password', { old, password }),
+
+  // 附件：直接把檔案內容送出，回傳 { id, name, type, size, url }
+  async upload(file) {
+    let r;
+    try { r = await fetch('/api/media', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) }, body: file }); }
+    catch { throw new ApiError(0, '上傳失敗，請檢查網路後再試一次'); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ApiError(r.status, data.error || '上傳失敗');
+    return data;
+  },
+
+  // 公告
+  posts: (o = {}) => call('GET', '/api/posts' + qs(o)),
+  post: id => call('GET', '/api/posts/' + encodeURIComponent(id)),
+  createPost: p => call('POST', '/api/posts', p),
+  updatePost: (id, p) => call('PATCH', '/api/posts/' + encodeURIComponent(id), p),
+  pullPost: (id, pulled = true) => call('PATCH', '/api/posts/' + encodeURIComponent(id), { pulled }),
+  like: (id, on) => toggle(`/api/posts/${encodeURIComponent(id)}/like`, on),
+  save: (id, on) => toggle(`/api/posts/${encodeURIComponent(id)}/save`, on),
+  mark: (id, on) => toggle(`/api/posts/${encodeURIComponent(id)}/mark`, on),
+  comment: (id, body) => call('POST', `/api/posts/${encodeURIComponent(id)}/comments`, { body }),
+  deleteComment: id => call('DELETE', '/api/comments/' + encodeURIComponent(id)),
+  follow: (src, on) => toggle('/api/follows/' + encodeURIComponent(src), on),
+
+  // 訊息
+  threads: () => call('GET', '/api/threads'),
+  openThread: (to, postId) => call('POST', '/api/threads', { to, postId }),
+  messages: id => call('GET', `/api/threads/${encodeURIComponent(id)}/messages`),
+  send: (id, m) => call('POST', `/api/threads/${encodeURIComponent(id)}/messages`, m),
+
+  // 課表
+  timetables: () => call('GET', '/api/timetables'),
+  createTimetable: t => call('POST', '/api/timetables', t),
+  updateTimetable: (id, t) => call('PATCH', '/api/timetables/' + encodeURIComponent(id), t),
+  deleteTimetable: id => call('DELETE', '/api/timetables/' + encodeURIComponent(id)),
+  shared: token => call('GET', '/api/shared/' + encodeURIComponent(token)),
+
+  // 行程
+  events: () => call('GET', '/api/events'),
+  createEvent: e => call('POST', '/api/events', e),
+  updateEvent: (id, e) => call('PATCH', '/api/events/' + encodeURIComponent(id), e),
+  deleteEvent: id => call('DELETE', '/api/events/' + encodeURIComponent(id)),
+
+  // 教材與我的筆記
+  materials: cls => call('GET', '/api/materials' + qs({ cls })),
+  createMaterial: m => call('POST', '/api/materials', m),
+  updateMaterial: (id, m) => call('PATCH', '/api/materials/' + encodeURIComponent(id), m),
+  deleteMaterial: id => call('DELETE', '/api/materials/' + encodeURIComponent(id)),
+
+  // 表單
+  forms: () => call('GET', '/api/forms'),
+  form: id => call('GET', '/api/forms/' + encodeURIComponent(id)),
+  createForm: f => call('POST', '/api/forms', f),
+  updateForm: (id, f) => call('PATCH', '/api/forms/' + encodeURIComponent(id), f),
+  deleteForm: id => call('DELETE', '/api/forms/' + encodeURIComponent(id)),
+  respond: (id, data) => call('POST', `/api/forms/${encodeURIComponent(id)}/responses`, { data }),
+  responses: id => call('GET', `/api/forms/${encodeURIComponent(id)}/responses`),
+
+  // root
+  accounts: () => call('GET', '/api/admin/accounts'),
+  createAccount: a => call('POST', '/api/admin/accounts', a),
+  updateAccount: (id, a) => call('PATCH', '/api/admin/accounts/' + encodeURIComponent(id), a),
+  updateRole: (k, r) => call('PATCH', '/api/admin/roles/' + encodeURIComponent(k), r),
+  requests: () => call('GET', '/api/admin/requests'),
+  decide: (id, approve, password) => call('POST', '/api/admin/requests/' + encodeURIComponent(id), { approve, password }),
+  audit: () => call('GET', '/api/admin/audit'),
+
+  // 靜態資料（課程目錄、單位與服務、學校行事曆）
+  staticData: name => fetch(`/data/${name}.json`).then(r => r.json()),
+};

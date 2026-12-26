@@ -1,0 +1,29 @@
+/* 正式版新增的樣式：其餘沿用原型的 style.css */
+[x-cloak]{display:none!important}
+.dmg{display:contents}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--b1);font-size:13px;margin:2px 4px 2px 0}
+.crs.row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--b2)}
+.crs .nm,.agm .nm{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer;text-decoration:none}
+.crs .nm:hover,.agm .nm:hover{text-decoration:underline}
+.grow{flex:1}
+.card{border:1px solid var(--b2);border-radius:12px;padding:12px}
+.sheet td,.sheet th{white-space:nowrap}
+.att.files{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.att.files .pic{max-width:220px}
+.file{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--b2);border-radius:10px;text-decoration:none;color:inherit}
+.file span{display:flex;flex-direction:column}
+.fng{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:16px}
+.fn{display:flex;gap:12px;align-items:center;padding:14px;border-radius:12px;background:var(--b1);text-decoration:none;color:inherit}
+.fn>span:last-child{display:flex;flex-direction:column}
+.row2{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.row2 p{margin:2px 0 0}
+.board.mini{font-size:11px}
+.qf{margin:14px 0}
+.kv{margin:4px 0}
+.idb{display:flex;gap:12px;align-items:flex-start}
+.acc{padding:16px;min-width:280px}
+#meP{max-width:min(360px,92vw)}
+.att .pic{position:relative}
+.att .pic>.ib{position:absolute;top:6px;right:6px;background:var(--b0,#fff)}
+/* 導覽列最右側的「功能」 */
+.nav [data-nav=func]{margin-left:auto}
