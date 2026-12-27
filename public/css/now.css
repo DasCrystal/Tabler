@@ -63,8 +63,10 @@
 @media (min-width:900px) and (max-width:1179px){.mast .hi2 .hin .s13{display:none!important}.mast .hi2{max-width:180px;margin-left:8px}.nav a{padding:0 9px!important}}
 @media (max-width:899px){.mast .hi2{margin-left:auto}}
 /* 等伺服器超過 0.3 秒 */
-html[data-busy]::before{content:"";position:fixed;left:0;top:0;height:3px;width:100%;background:var(--now);z-index:100;transform-origin:left;animation:busy 1.2s ease-in-out infinite}
-@keyframes busy{0%{transform:scaleX(0)}60%{transform:scaleX(.7)}100%{transform:scaleX(1)}}
+html[data-busy]::before{content:"";position:fixed;left:0;top:0;height:3px;width:100%;background:var(--now);z-index:100;transform-origin:left;animation:busy 12s cubic-bezier(.1,.7,.2,1) forwards}
+html[data-busy=done]::before{animation:busyDone .35s ease-out forwards}
+@keyframes busy{from{transform:scaleX(0)}to{transform:scaleX(.9)}}
+@keyframes busyDone{from{transform:scaleX(.95);opacity:1}to{transform:scaleX(1);opacity:0}}
 .mast .hi2 .s13{white-space:nowrap}
 
 /* 維護頁：開站資料回來前先不畫，避免一般畫面閃過 */

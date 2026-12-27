@@ -1,7 +1,21 @@
 // api.js：畫面和後端之間唯一的通道。畫面不直接用 fetch，都透過這裡。
-// 超過 0.3 秒還沒回來，頂端顯示進度條，讓人知道系統有收到
-let waiting = 0, timer;
-const busy = d => { waiting += d; clearTimeout(timer); if (!waiting) delete document.documentElement.dataset.busy; else timer = setTimeout(() => (document.documentElement.dataset.busy = 1), 300); };
+// 超過 0.3 秒還沒回來，頂端顯示進度條。一次操作常接連發好幾個請求：
+// 整串只出現一條，往前走到底一次，中間的空檔不收起來重畫。
+let waiting = 0, showT = 0, endT = 0, goneT = 0;
+const root = () => document.documentElement.dataset;
+function busy(d) {
+  waiting += d;
+  if (waiting) {
+    clearTimeout(endT); endT = 0;
+    if (root().busy === 'done') { clearTimeout(goneT); delete root().busy; }
+    if (!root().busy && !showT) showT = setTimeout(() => { showT = 0; root().busy = 'on'; }, 300);
+    return;
+  }
+  endT = setTimeout(() => { // 0.15 秒內沒有下一個請求，才算整串做完
+    clearTimeout(showT); showT = 0;
+    if (root().busy) { root().busy = 'done'; goneT = setTimeout(() => delete root().busy, 350); }
+  }, 150);
+}
 async function call(method, path, body) {
   busy(1);
   try { return await send(method, path, body); } finally { busy(-1); }
