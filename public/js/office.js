@@ -12,7 +12,7 @@ export async function unzip(buf, bad) {
   return async name => {
     const f = files.get(name); if (!f) return null; if (f.full > 6e7) throw new Error('檔案太大');
     const s = f.at + 30 + D.getUint16(f.at + 26, true) + D.getUint16(f.at + 28, true), raw = U.subarray(s, s + f.size);
-    const t = f.m === 0 ? dec.decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    const data = new Blob([raw]).stream(), t = await new Response(f.m === 0 ? data : data.pipeThrough(new DecompressionStream('deflate-raw'))).text();
     return new DOMParser().parseFromString(t, 'application/xml');
   };
 }

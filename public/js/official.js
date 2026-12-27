@@ -38,7 +38,7 @@ export function officialHTML() {
   }
   return `<div class="blk stack" id="ofB"><h2>從學校網站帶入</h2><p>直接抓學校公告的行事曆檔案（ods），填好學期名稱、開學日、結束日、行事曆和放假日。先預覽，確認後才會存。其他欄位在下面填。</p>
   <label class="fl"><span class="s13">學期</span><select class="tin" id="ofT">${opts.map(x => `<option${x === now ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
-  <label class="fl"><span class="s13">檔案網址，留空會用註冊組平常的檔名。學校換檔名時，把新的 ods 連結貼在這裡</span><input class="tin" id="ofU" type="url" value="${esc(link ?? lastUrl(now))}" placeholder="${now.slice(0, 3)}-calendar.ods"></label>
+  <label class="fl"><span class="s13">檔案網址，留空會用註冊組平常的檔名。學校換檔名時，把新的 ods 連結貼在這裡</span><input class="tin" id="ofU" type="url" value="${esc(link ?? lastUrl(now))}" placeholder="${esc(now.slice(0, 3))}-calendar.ods"></label>
   <div class="df"><button class="btn${got ? '' : ' dk'}" type="button" data-of="get" ${loading ? 'disabled' : ''}>${loading ? '抓取中' : '抓取並預覽'}</button></div>
   ${err ? `<p class="cl2" role="alert">${esc(err)}</p><p class="s13">也可以自己下載檔案，到<a class="lk" href="#courseadmin/cal">行事曆</a>上傳。</p>` : ''}${pre || checkedText()}</div>`;
 }

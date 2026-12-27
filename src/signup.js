@@ -18,8 +18,14 @@ async function limit(env, req, id) {
   if (c.net >= 40 || c.total >= 400) fail(429, '現在寄信的人太多，請晚一點再試');
   await run(env.DB, 'INSERT INTO mails(at, who, ip) VALUES(?,?,?)', now(), id, ip);
 }
+// 六位數驗證碼。直接取餘數會讓小的數字多出現一點，所以超出整數倍的亂數要重抽
+function newCode() {
+  const top = 2 ** 32 - 2 ** 32 % 1e6; let n;
+  do [n] = crypto.getRandomValues(new Uint32Array(1)); while (n >= top);
+  return String(n % 1e6).padStart(6, '0');
+}
 async function sendCode(env, kind, id, to) {
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), what = kind === 'reg' ? '註冊' : '重設密碼';
+  const code = newCode(), what = kind === 'reg' ? '註冊' : '重設密碼';
   // 重寄時前幾封的驗證碼還能用：信可能不照順序到
   await run(env.DB, `INSERT INTO codes(id, kind, hash, tries, expires_at) VALUES(?1,?2,?3,0,?4) ON CONFLICT(id, kind) DO UPDATE
     SET hash = CASE WHEN expires_at > ?5 THEN substr(?3 || ' ' || hash, 1, 324) ELSE ?3 END, tries = 0, expires_at = ?4`, id, kind, await sha256(`${kind}:${id}:${code}`), later(MINUTES * 6e4), now());
