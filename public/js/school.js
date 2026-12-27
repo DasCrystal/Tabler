@@ -42,7 +42,7 @@ export function termHTML() {
   return `<form id="termF" class="blk stack"><h2>學期設定</h2>
   <div class="f3">${f('term', '學期名稱，例如 115-2', s.term, 'text', 'maxlength="20"')}${f('termStart', '開學日（第 1 週）', s.termStart, 'date')}${f('termEnd', '學期結束日', s.termEnd, 'date')}</div>
   ${area('periods', '節次時間，一行一節，依序是第 1、2、3 節', s.periods.slice(1).filter(p => p[0]).map(p => p.join('-')).join('\n'), '08:10-09:00\n09:10-10:00')}
-  ${area('depts', '系所，一行一個「代碼=名稱」（代碼是系所代碼前兩碼）', [...Object.entries(s.depts).map(([k, v]) => `${k}=${v}`), ...need.map(k => `${k}=`)].join('\n'), '11=護理系')}
+  ${area('depts', '系所，一行一個「代碼=名稱」（代碼是系所代碼前兩碼，沒填名稱的行會略過）', [...Object.entries(s.depts).map(([k, v]) => `${k}=${v}`), ...need.map(k => `${k}=`)].join('\n'), '11=護理系')}
   ${area('systems', '學制，一行一個「代碼=名稱」（代碼是系所代碼第四碼，沒有可以不填）', Object.entries(s.systems).map(([k, v]) => `${k}=${v}`).join('\n'), '4=四技', 4)}
   ${f('creditCap', '每學期學分上限（0 是不限制）', s.creditCap, 'number', 'min="0" max="60"')}
   ${area('grad', '畢業門檻，一行一項「名稱=應修學分」，體育寫「體育=4門」（可以不填）', s.grad.map(g => `${g[0]}=${g[2]}${g[3] || ''}`).join('\n'), '專業必修=64', 4)}

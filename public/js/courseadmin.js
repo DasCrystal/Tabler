@@ -75,7 +75,7 @@ async function afterVersion(t) { tab = 'ver'; history.replaceState(history.state
 // 修改一門課的教室或備註：先確認影響，再存
 function editCourse(id) {
   const c = BY.get(id);
-  formDlg(`修改${c.name}`, [['room', '教室', c.room === '另行公布' ? '' : c.room], ['note', '課表備註', c.note, 'area'], ['why', '修改原因（會記在異動紀錄）', '']], '下一步', v => {
+  formDlg(`修改${c.name}　${c.cls}`, [['room', '教室', c.room === '另行公布' ? '' : c.room], ['note', '課表備註', c.note, 'area'], ['why', '修改原因（會記在異動紀錄）', '']], '下一步', v => {
     const was = { room: c.room === '另行公布' ? '' : c.room, note: c.note || '' }, set = {}; for (const k of ['room', 'note']) if (v[k].trim() !== was[k].trim()) set[k] = v[k].trim();
     const ks = Object.keys(set); if (!ks.length) { toast('沒有改動'); return false; }
     const T = k => (k === 'room' ? '教室' : '備註'), hit = set.room && CAT.find(o => o !== c && o.seg.some(s => s.room === set.room) && clash(o, c));
