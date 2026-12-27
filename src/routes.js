@@ -68,7 +68,7 @@ export async function bootstrap({ env, me }) {
   ]);
   // 單位自己改過的介紹；常用回覆只給自己看
   const units = {}, own = {}; for (const u of un) { const { tpl, ...d } = parse(u.data, {}); units[u.id] = d; own[u.id] = tpl; }
-  const out = { units, me: null, sources: src.map(s => publicAccount(s)), roles: rl.map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) })), follows: fl.map(r => r.source), unread: unread?.n || 0, perms: Object.fromEntries(PERMS.map(p => [p, me ? scope(me, p) : ''])), now: now(), svForms: sv, school, signup: mailOn(env) };
+  const out = { units, me: null, sources: src.map(s => publicAccount(s)), roles: rl.map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) })), follows: fl.map(r => r.source), unread: unread?.n || 0, perms: Object.fromEntries(PERMS.map(p => [p, me ? scope(me, p) : ''])), now: now(), svForms: sv, school, signup: mailOn(env), live: !!env.HUB };
   if (isRoot(me)) out.maintenance = mt;
   if (official) out.official = official;
   if (me) { out.me = { ...publicAccount(me, true), tpl: own[me.id] || null, real: me.real ? { id: me.real.id, name: me.real.name } : null }; out.acts = ac; }

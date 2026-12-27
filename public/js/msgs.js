@@ -19,6 +19,7 @@ export function registerMsgs(A) {
     init() {
       onPage(this, ['messages'], () => this.load());
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.$store.s.me && this.$store.s.route.page === 'messages') this.load(); });
+      window.addEventListener('now:notice', e => { if (e.detail === 'threads' && !document.hidden && this.$store.s.me && this.$store.s.route.page === 'messages') this.load(); });
       window.addEventListener('now:reload', () => { this.drafts = {}; this.threads = []; this.reset(); });
     },
     get list() { const t = this.q.trim(); return this.threads.filter(x => !t || (x.with.name + x.last).includes(t)); },
@@ -38,9 +39,9 @@ export function registerMsgs(A) {
         if (t?.id !== this.cur?.id) { if (this.cur) this.drafts[this.cur.id] = this.text; this.reset(); this.text = this.drafts[id] || ''; this.ml = !!t; }
         this.cur = t; if (!t) { s.unread = threads.filter(x => x.unread).length; return; }
         const r = await api.messages(t.id); if (n !== this.seq) return;
-        this.ml = false; this.msgs = r.messages; this.post = r.post; t.unread = 0; s.unread = threads.filter(x => x.unread).length;
+        const same = this.msgs.length && this.msgs.at(-1).id === r.messages.at(-1)?.id; this.ml = false; this.msgs = r.messages; this.post = r.post; t.unread = 0; s.unread = threads.filter(x => x.unread).length;
         if (s.draft) { this.text = s.draft; s.draft = ''; this.$nextTick(() => this.$refs.ta?.focus()); }
-        this.bottom();
+        if (!same) this.bottom(); // 沒有新訊息就留在正在看的地方
       } catch (e) { if (n === this.seq) { this.ld = this.ml = false; this.bad = e.message; } s.err(e); }
     },
     bottom() { this.$nextTick(() => { const m = this.$refs.msgs; if (m) m.scrollTop = m.scrollHeight; }); },

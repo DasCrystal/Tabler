@@ -1,82 +1,6 @@
 // api.js：畫面和後端之間唯一的通道。畫面不直接用 fetch，都透過這裡。
-// 超過 0.3 秒還沒回來，頂端顯示進度條。一次操作常接連發好幾個請求：
-// 整串只出現一條，往前走到底一次，中間的空檔不收起來重畫。
-let waiting = 0, showT = 0, endT = 0, goneT = 0;
-const root = () => document.documentElement.dataset;
-function busy(d) {
-  waiting += d;
-  if (waiting) {
-    clearTimeout(endT); endT = 0;
-    if (root().busy === 'done') { clearTimeout(goneT); delete root().busy; }
-    if (!root().busy && !showT) showT = setTimeout(() => { showT = 0; root().busy = 'on'; }, 300);
-    return;
-  }
-  endT = setTimeout(() => { // 0.15 秒內沒有下一個請求，才算整串做完
-    clearTimeout(showT); showT = 0;
-    if (root().busy) { root().busy = 'done'; goneT = setTimeout(() => delete root().busy, 350); }
-  }, 150);
-}
-async function call(method, path, body, tag) {
-  busy(1);
-  try { return await send(method, path, body, tag); } finally { busy(-1); }
-}
-async function send(method, path, body, tag) {
-  const opt = { method, headers: {}, credentials: 'same-origin' };
-  if (body !== undefined) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
-  if (tag) opt.headers['if-none-match'] = tag;
-  let r, text, data;
-  try { r = await fetch(path, opt); text = await r.text(); } catch { throw new ApiError(0, '連不上伺服器，請檢查網路後再試一次'); }
-  if (r.status === 304) return { same: true };
-  try { data = JSON.parse(text); } catch { data = null; }
-  if (data?.maintenance === true && r.status === 503 && !document.body.hasAttribute('data-down')) location.reload(); // 使用中被切成維護模式
-  if (!r.ok || !data) throw new ApiError(r.status, data?.error || '發生錯誤，請再試一次');
-  return { data, text, tag: r.headers.get('etag') };
-}
-export class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
-
-// ---------- 按需更新 ----------
-// 讀過的資料留在記憶體，重新整理就清空，不寫進這台電腦。再次需要同一份資料時：
-//   列表一分鐘內直接用；超過一分鐘，或屬於每次都要最新的，就帶著版本去問，沒變只回 304，不重傳內容。
-//   自己改過資料，相關的列表立刻作廢；換帳號就全部丟掉。
-const FRESH = 60e3, KEEP = 80, kept = new Map(), going = new Map(), wrote = {};
-let epoch = 0, owner;
-const topic = path => path.split(/[/?]/)[2];
-// 每次都要最新的：訊息、審核、課程版本、單篇公告、單份表單與回覆
-const LIVE = /^\/api\/(threads|admin|courses|official|(posts|forms)\/)/;
-// 改了左邊的資料，右邊的列表要重新問；沒列到的，全部重新問
-const TOUCH = { posts: ['posts'], comments: ['posts'], events: ['events'], materials: ['materials'], threads: [], timetables: ['timetables', 'shared'], shared: ['timetables', 'shared'], favs: ['timetables'], follows: ['posts'], me: [], forms: ['forms', 'posts'] };
-const touch = path => { for (const t of TOUCH[topic(path)] || ['all']) wrote[t] = (wrote[t] || 0) + 1; };
-const forget = () => { epoch++; kept.clear(); going.clear(); };
-
-async function get(path) {
-  const v = `${wrote.all || 0}.${wrote[topic(path)] || 0}`, k = kept.get(path), key = v + path;
-  if (k?.v === v && Date.now() - k.at < FRESH && !LIVE.test(path)) return JSON.parse(k.text);
-  if (!going.has(key)) { // 同一份資料已經在讀，就等同一個請求
-    const e = epoch, p = call('GET', path, undefined, k?.tag).then(r => {
-      const n = r.same ? k : r;
-      if (e === epoch && n.tag) {
-        kept.delete(path); kept.set(path, { text: n.text, tag: n.tag, v, at: Date.now() });
-        if (kept.size > KEEP) kept.delete(kept.keys().next().value);
-      }
-      return n.text;
-    }).finally(() => { if (going.get(key) === p) going.delete(key); });
-    going.set(key, p);
-  }
-  return JSON.parse(await going.get(key)); // 每次都給新的一份，畫面改了內容也不會動到留著的
-}
-// 送出前後都作廢一次：送出途中讀到的可能還是舊的
-async function write(method, path, body) {
-  touch(path);
-  try { return (await call(method, path, body)).data; } finally { touch(path); }
-}
-// 留著的資料屬於哪個帳號；開站、登入、登出、切換代表單位都會回傳現在是誰，不同就全部丟掉
-function own(b) {
-  const id = `${b.me?.id}/${b.me?.real?.id}`;
-  if (id !== owner) { forget(); owner = id; }
-  return b;
-}
-const swap = async (path, body) => own((await call('POST', path, body)).data);
-const bootstrap = async () => own((await call('GET', '/api/bootstrap')).data); // 每次都讀，在別的分頁換了帳號也會發現
+import { ApiError } from './net.js';
+import { get, write, swap, bootstrap, find } from './cache.js';
 
 const qs = o => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v != null && v !== '') p.set(k, v); const s = p.toString(); return s ? '?' + s : ''; };
 // 開關類的操作畫面先改、再送出；同一個開關依點擊順序送，才不會後發先至
@@ -96,7 +20,7 @@ export const api = {
   registerCode: id => write('POST', '/api/register/code', { id }),
   register: o => swap('/api/register', o),
   forgot: id => write('POST', '/api/forgot', { id }),
-  reset: (id, code, password) => write('POST', '/api/reset', { id, code, password }),
+  reset: (id, code, password) => swap('/api/reset', { id, code, password }),
 
   // 申請
   myRequests: () => get('/api/requests'),
@@ -115,7 +39,11 @@ export const api = {
 
   // 公告
   posts: (o = {}) => get('/api/posts' + qs(o)),
-  post: id => get('/api/posts/' + encodeURIComponent(id)),
+  // 沒有網路、也沒開過這一篇：從看過的列表裡找出內文，留言要連線後才有
+  post: id => get('/api/posts/' + encodeURIComponent(id)).catch(async e => {
+    const p = e.off && await find('/api/posts?', d => d.posts?.find(x => x.id === id)); if (!p) throw e;
+    return { ...p, commentList: [], part: true };
+  }),
   createPost: p => write('POST', '/api/posts', p),
   updatePost: (id, p) => write('PATCH', '/api/posts/' + encodeURIComponent(id), p),
   pullPost: (id, pulled = true, tell = '') => write('PATCH', '/api/posts/' + encodeURIComponent(id), { pulled, tell }),
@@ -147,8 +75,8 @@ export const api = {
   keepShared: (token, on) => toggle('/api/shared/' + encodeURIComponent(token), on),
   fav: (id, on) => toggle('/api/favs/' + encodeURIComponent(id), on),
 
-  // 課程目錄：解開後由 catalog.js 留著；原文很大，由瀏覽器快取，重新整理時只確認版本
-  courseEdits: async () => (await call('GET', '/api/course-edits')).data,
+  // 課程目錄：解開後由 catalog.js 留著，原文存在本地，重新整理時只確認版本
+  courseEdits: () => get('/api/course-edits'),
   saveMaintenance: on => write('PUT', '/api/maintenance', { on }),
   saveSchool: d => write('PUT', '/api/school', d),
   official: (term, url) => get('/api/official' + qs({ term, url })),

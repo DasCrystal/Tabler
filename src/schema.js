@@ -80,4 +80,7 @@ export const MIGRATIONS = [
     "ALTER TABLE requests ADD COLUMN reply TEXT NOT NULL DEFAULT ''", // 退回的原因
     'ALTER TABLE requests ADD COLUMN done_at TEXT',
   ]],
+  [7, [ // 更新通知要查剛剛有新訊息的對話
+    'CREATE INDEX IF NOT EXISTS threads_last ON threads(last_at)',
+  ]],
 ];

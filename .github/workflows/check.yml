@@ -19,7 +19,9 @@ jobs:
         with:
           node-version: 22
       - name: 語法檢查
-        run: for f in src/*.js public/js/*.js dev/*.mjs; do node --check "$f"; done
+        run: for f in src/*.js public/js/*.js public/sw.js dev/*.mjs; do node --check "$f"; done
+      - name: Service Worker 的檔案清單和 public/ 一致
+        run: diff <(cd public && find . -type f ! -name sw.js ! -name index.html ! -name '*.md' | sed 's/^\.//' | LC_ALL=C sort) <(sed -n "s/^  '\(.*\)',$/\1/p" public/sw.js | LC_ALL=C sort)
       - name: 啟動開發伺服器並試用 API
         run: |
           node dev/server.mjs 8788 &

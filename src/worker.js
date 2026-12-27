@@ -1,15 +1,18 @@
 // 北護 NOW 的 Cloudflare Worker。/api/ 與 /media/ 進到這裡，其他路徑由靜態資源（public/）回應。
 // 後端只做兩件事：提供資料、驗證（登入、權限、輸入）。
-import { HttpError, json, tagged, readCookie, sha256, COOKIE, account } from './lib.js';
+import { HttpError, json, tagged, now, readCookie, sha256, COOKIE, account } from './lib.js';
 import { routes } from './routes.js';
 import { ensureDb } from './setup.js';
 import { checkOfficial } from './official.js';
+import { live, notice } from './hub.js';
 import { maintenance, isRoot, DOWN } from './maintenance.js';
 
 // 維護中也要能呼叫：登入（只放行 root）、登出、開站資料（只回維護狀態）
 const OPEN = ['/api/login', '/api/logout', '/api/bootstrap'];
 
-const compiled = routes.map(([method, path, fn]) => {
+export { Hub } from './hub.js';
+
+const compiled = [...routes, ['GET', '/api/live', live]].map(([method, path, fn]) => {
   const keys = [];
   const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
   return { method, re, keys, fn };
@@ -50,7 +53,8 @@ export async function handle(req, env, ctx) {
         if (text.length > 1900000) return json({ error: '內容太長' }, 413);
         try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
       }
-      const out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
+      const since = now(), out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
+      if (env.HUB && req.method !== 'GET' && !(out instanceof Response && !out.ok)) later(notice(env, me, u.pathname, since).catch(e => console.error(e)));
       if (out instanceof Response) return out;
       return req.method === 'GET' ? tagged(req, out) : json(out ?? { ok: true });
     } catch (e) {

@@ -16,6 +16,7 @@ import './components.js';
 import './rich.js';
 
 const KINDNAME = { 校內: '校內單位', 社團: '社團', 合作單位: '合作單位' };
+const ago = t => { const d = new Date(t); return (ymd(d) === today() ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const ROLENAME = { student: '學生', teacher: '老師', ta: '助教', staff: '職員', unit: '業務單位', club: '社團', coop: '合作單位', root: 'root' };
 window.NOW = { esc, ic, md, rel, dayName, hm, left, clock, size, plain, headline, unitIcon, DAY, ROLENAME, fSt, dt };
 
@@ -24,7 +25,7 @@ document.addEventListener('alpine:init', () => {
 
   // ---------- 全站狀態 ----------
   A.store('s', {
-    ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
+    ready: false, off: 0, cold: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
     school: null, official: null, signup: false, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', hint: JSON.parse(localStorage.getItem('now-hint') || '{}'), bad: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
@@ -43,7 +44,17 @@ document.addEventListener('alpine:init', () => {
     async load() {
       const [b, org] = await Promise.all([api.bootstrap(), this.org0.length ? null : api.staticData('org')]);
       if (org) this.org0 = org;
-      this.use(b);
+      this.cold = !!this.off; // 用上次存的資料開站，連上後要重新確認是誰
+      this.use(b); if (!this.off) this.warm();
+    },
+    // 有網路而且閒著時，先把常用的列表存一份，沒開過的頁面離線時也看得到。六小時一次，省流量模式不做
+    warm() {
+      if (!this.me || navigator.connection?.saveData || Date.now() - (localStorage.getItem('now-warm') || 0) < 216e5) return;
+      const g = this.gen; setTimeout(async () => {
+        for (const f of [() => api.posts({ limit: 15 }), () => api.forms(), () => api.events(), () => api.posts({ filter: 'saved', limit: 15 }), () => api.posts({ filter: 'marked', limit: 50 }),
+          async () => { if (['student', 'teacher', 'ta'].includes(this.role)) for (const c of await myCourses()) if (g === this.gen) await api.materials(c.id); }]) { if (g !== this.gen) return; try { await f(); } catch { return; } }
+        localStorage.setItem('now-warm', Date.now());
+      }, 4000);
     },
     // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
     use(b) {
@@ -119,7 +130,17 @@ document.addEventListener('alpine:init', () => {
     if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
   addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
   document.addEventListener('alpine:initialized', () => { delete document.body.dataset.boot; });
+  // 連不上時改用存下來的資料，在招呼語下面標明時間；伺服器通知有新訊息時，更新未讀數
+  addEventListener('now:net', e => {
+    const s = A.store('s'), was = s.off; s.off = e.detail;
+    if (!was && s.off) toast('連不上伺服器，先顯示上次存下來的資料'); else if (was && !s.off) { toast('已經恢復連線'); if (s.cold) s.start(); }
+  });
+  addEventListener('now:notice', async e => {
+    const s = A.store('s'), g = s.gen; if (e.detail !== 'threads' || !s.me || s.route.page === 'messages') return;
+    try { const n = (await api.threads()).threads.filter(t => t.unread).length; if (g === s.gen) s.unread = n; } catch { }
+  });
   A.store('s').start();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => { });
   document.getElementById('downF').addEventListener('submit', async e => {
     e.preventDefault(); const F = e.target, m = F.querySelector('[role=alert]'); m.textContent = '';
     try { await api.login(F.id_.value.trim(), F.pw.value); location.hash = '#admin'; location.reload(); }
@@ -131,7 +152,7 @@ document.addEventListener('alpine:init', () => {
     pins: [], pst: localStorage.getItem('now-pins') === '0' ? '' : '公告載入中…', still: matchMedia('(prefers-reduced-motion: reduce)').matches,
     get hello() { const s = this.$store.s; return s.me ? `${greet()}，${s.me.name}！` : s.loading ? '載入中…' : s.bad ? '沒有載入成功' : '您尚未登入'; },
     get sub() {
-      const s = this.$store.s; if (!s.me) return s.loading ? '正在確認登入狀態' : s.bad ? '點此再試一次' : '點此登入';
+      const s = this.$store.s; if (s.off) return `離線，資料存於 ${ago(s.off)}`; if (!s.me) return s.loading ? '正在確認登入狀態' : s.bad ? '點此再試一次' : '點此登入';
       if (s.maint?.on) return '維護模式中';
       const d = new Date(), h = s.school?.holidays?.[today()];
       return `${d.getMonth() + 1}/${d.getDate()}（${DAY[d.getDay() || 7]}）${h ? h + '放假' : s.dayNote}`;
@@ -206,7 +227,7 @@ document.addEventListener('alpine:init', () => {
 
   // ---------- 校園動態 ----------
   const feedPage = () => ({
-    tab: 'all', posts: [], next: '', loading: false, bad: '', forms: [], seq: 0,
+    tab: 'all', posts: [], next: '', loading: false, bad: '', forms: [], seq: 0, cut: false, // cut：離線，存下來的只到這裡
     async init() {
       const go = () => { const r = this.$store.s.route; if (r.page !== 'feed') return; if (this.$store.s.kept && this.posts.length) return; if (r.arg === 'forms') this.tab = 'forms'; else if (this.tab === 'forms') this.tab = 'all'; this.reset(); };
       this.$watch('$store.s.route', go);
@@ -227,13 +248,14 @@ document.addEventListener('alpine:init', () => {
     // 第一批還沒到：畫佔位；還沒確認身分時也算
     first() { return !this.bad && (this.$store.s.loading || (this.loading && !(this.tab === 'forms' ? this.forms : this.posts).length)); },
     endText() {
-      if (this.first() || this.$store.s.bad) return ''; if (this.loading) return '載入中…'; if (this.bad) return '';
+      if (this.first() || this.$store.s.bad) return ''; if (this.loading) return '載入中…'; if (this.bad) return ''; if (this.cut && this.$store.s.off) return '離線時只看得到這些，連線後可以繼續往下看';
       if (this.tab === 'forms') return this.forms.length ? '' : '目前沒有開放給你的表單。';
       return this.next !== null ? '' : this.posts.length ? '已經到底了' : { saved: '還沒有儲存的公告。', own: '還沒有發布公告，按「發布公告」開始。', follow: '追蹤單位後，公告會出現在這裡。' }[this.tab] || '這裡還沒有公告。';
     },
     async more() {
       const s = this.$store.s;
-      if (!s.ready || this.loading || this.next === null || this.tab === 'forms' || s.route.page !== 'feed') return;
+      if (!s.ready || this.loading || this.next === null || this.tab === 'forms' || s.route.page !== 'feed' || (this.cut && s.off)) return;
+      this.cut = false;
       this.loading = true; this.bad = ''; const q = this.seq;
       try {
         const o = { limit: 15, before: this.next || undefined };
@@ -244,7 +266,7 @@ document.addEventListener('alpine:init', () => {
         let l = r.posts;
         if (this.tab === 'all') l = rank(l, s);
         this.posts.push(...l); this.next = r.next;
-      } catch (e) { s.err(e); if (q === this.seq) { this.loading = false; this.bad = e.message; } return; }
+      } catch (e) { if (e.off && this.posts.length) { if (q === this.seq) { this.loading = false; this.cut = true; } return; } s.err(e); if (q === this.seq) { this.loading = false; this.bad = e.message; } return; }
       this.loading = false;
       // 這一頁太短、頁尾還在畫面裡時，捲動不會再觸發，要自己接著載入
       this.$nextTick(() => q === this.seq && this.next !== null && this.$refs.end.getBoundingClientRect().top < innerHeight && this.more());

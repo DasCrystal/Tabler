@@ -15,6 +15,9 @@
   // 資料庫不用先建：第一次部署時 Wrangler 會自動在你的帳號建立名叫 now 的 D1 並連上（需要 Wrangler 4.45 以上）。
   // 已經有資料庫的話，可以加上 "database_id" 指定。資料表在第一次收到請求時自動建立。
   "d1_databases": [{ "binding": "DB", "database_name": "now" }],
+  // 更新通知：一個 Durable Object 保持登入分頁的 WebSocket，免費方案可用，部署時自動建立
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
   // root 的密碼放在 Cloudflare 的 Variables and Secrets：ROOT_PASSWORD（要設成 Secret）
   // 選用，開啟學生註冊與忘記密碼的寄信：SMTP_USER、SMTP_PASS（都設成 Secret），見 README.md
   // 每天台灣時間 03:23 清掉過期的登入狀態與驗證碼、檢查學校行事曆。挑半夜沒什麼人用的時候，時間可以隨意改

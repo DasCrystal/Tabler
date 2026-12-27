@@ -114,7 +114,7 @@
   <div class="pg1 ld" role="status" :hidden="!!(p||gone||$store.s.bad)"><div class="ldb" style="height:640px">載入中…</div><div class="ld"><div class="ldb" style="height:56px">載入中…</div><div class="ldb" style="height:240px" aria-hidden="true"></div></div></div>
   <template x-if="p"><div class="pg1" @act="act($event)"><div>
     <now-post x-effect="$el.data={post:p,src:$store.s.src(p.author),me:$store.s.me,full:true,following:$store.s.follows.includes(p.author)}"></now-post>
-    <section class="blk cmt"><h2 x-text="`留言 ${p.comments}`"></h2>
+    <section class="blk cmt"><h2 x-text="p.part?`留言 ${p.comments}，連線後才看得到`:`留言 ${p.comments}`"></h2>
       <template x-for="c in p.commentList" :key="c.id"><div class="row2"><span class="pa" :style="`background:var(${c.color||'--d4'})`" x-text="c.ini||'?'"></span><div><span class="b" x-text="c.name||c.author"></span> <span class="s12 mu" x-text="NOW.rel(c.at)"></span><p x-text="c.body"></p></div><button class="btn sm" type="button" x-show="$store.s.me&&(c.author===$store.s.me.id||p.mine)" @click="rm(c)">刪除</button></div></template>
       <form class="mrow" @submit.prevent="send()" x-show="$store.s.me"><label class="field"><span class="vh">留言</span><input class="tin" x-model="cm" maxlength="1000" placeholder="留言"></label><button class="btn dk" type="submit">送出</button></form>
       <p class="s13" x-show="!$store.s.me"><button class="btn sm" type="button" @click="$store.s.needLogin()">登入</button> 後可以留言。</p>

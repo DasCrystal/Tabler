@@ -42,7 +42,8 @@ export async function listMessages({ env, me, params }) {
   const forms = new Map((await all(db, `SELECT id, title, open_to, status, owner, (SELECT id FROM responses WHERE form_id = f.id AND account_id = ?1 AND gone = 0 AND st != '已取消' LIMIT 1) my FROM forms f WHERE id IN (SELECT value FROM json_each(?2))`, me.id, pick(m => m.form_id))).filter(f => f.status !== 'gone').map(f => [f.id, { id: f.id, title: f.title, close: f.open_to || '', mine: f.owner === me.id, my: f.my }]));
   const plans = new Map((await all(db, 'SELECT share_token, name, ids FROM timetables WHERE share_token IN (SELECT value FROM json_each(?))', pick(m => m.kind === 'plan' && m.body))).map(p => [p.share_token, { token: p.share_token, name: p.name, ids: parse(p.ids, []) }]));
   const post = t.post_id && await one(db, 'SELECT id, md FROM posts WHERE id = ? AND pulled = 0', t.post_id);
-  return { post: post ? { id: post.id, md: post.md.slice(0, 200) } : null, messages: msgs.map(m => ({ id: m.id, sender: m.sender, body: m.kind === 'plan' ? '' : m.body, att: parse(m.att, []), at: m.at, kind: m.kind,
+  return { post: post ? { id: post.id, md: post.md.slice(0, 200) } : null, messages: msgs.map(m => ({ id: m.id, sender: m.sender, body: m.kind === 'plan' ? '' : m.body, att: parse(m.att, []).map(a => (a.url ? { ...a, url: a.url + '?p' } : a)), // ?p：私人附件，Service Worker 不存
+    at: m.at, kind: m.kind,
     form: m.form_id ? forms.get(m.form_id) || { gone: true } : null, plan: m.kind === 'plan' ? plans.get(m.body) || { gone: true } : null,
     note: src ? m.note : '', from: m.sender !== me.id && m.sender !== other ? m.sname : '' })) };
 }
