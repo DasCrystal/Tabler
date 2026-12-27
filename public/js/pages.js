@@ -1,7 +1,8 @@
 // 訊息、表單、課程（找課、課表、教材）、行程、root 管理
 import { api } from './api.js';
 import { plain, nf, today, ymd, dayName, DAY } from './util.js';
-import { catalog, courseOf, clash, agendaItems } from './app.js';
+import { myCourses, settled } from './course.js';
+import { agendaItems } from './app.js';
 
 const onPage = (ctx, pages, fn) => {
   const go = () => { const s = ctx.$store.s; if (s.ready && pages.includes(s.route.page)) fn(); };
@@ -135,88 +136,6 @@ export function registerMore(A) {
     },
   }));
 
-  // ---------- 找課 ----------
-  A.data('coursesPage', () => ({
-    cat: [], q: { kw: '', dept: '', grade: '', type: '', sys: '', day: '', per: '', free: false }, page: 1, PG: 10, tts: [], target: '', favOnly: false,
-    async init() { onPage(this, ['courses'], () => this.load()); },
-    async load() {
-      const s = this.$store.s;
-      try { this.cat = await catalog(s.school); if (s.me) { this.tts = (await api.timetables()).timetables; this.target ||= this.tts.find(t => t.main)?.id || ''; } } catch (e) { s.err(e); }
-      const slot = s.route.arg; if (slot && /^\d-\d+$/.test(slot)) { const [d, p] = slot.split('-'); this.q.day = d; this.q.per = p; }
-    },
-    get opts() {
-      const s = this.$store.s; if (!this.cat.length) return { dept: [], type: [], sys: [] };
-      return { dept: Object.entries(s.school.depts), type: [...new Set(this.cat.map(c => c.type))].sort(), sys: [...new Set(this.cat.map(c => c.sys))] };
-    },
-    get mine() { const t = this.tts.find(t => t.id === this.target); return t ? t.ids.map(courseOf).filter(Boolean) : []; },
-    get hits() {
-      const q = this.q, ws = nf(q.kw).split(/\s+/).filter(Boolean), mine = this.mine, used = new Set(mine.flatMap(c => [...c.slots]));
-      return this.cat.filter(c => (!q.dept || c.dept.startsWith(q.dept)) && (!q.grade || String(c.grade) === q.grade) && (!q.type || c.type === q.type) && (!q.sys || c.sys === q.sys)
-        && (!q.day || c.seg.some(s => String(s.d) === q.day && (!q.per || (s.a <= +q.per && +q.per <= s.b))))
-        && (!q.free || [...c.slots].every(k => !used.has(k))) && ws.every(w => c.text.includes(w)));
-    },
-    get shown() { this.page = Math.min(this.page, Math.max(1, Math.ceil(this.hits.length / this.PG))); return this.hits.slice((this.page - 1) * this.PG, this.page * this.PG); },
-    // 頁碼：頁數多的時候只列頭尾和目前附近，中間用 0 代表省略
-    get nums() {
-      const n = this.page, t = this.pages; if (t <= 7) return Array.from({ length: t }, (_, i) => i + 1);
-      const s = [...new Set([1, t, n - 1, n, n + 1, ...(n < 4 ? [2, 3, 4] : []), ...(n > t - 3 ? [t - 1, t - 2, t - 3] : [])])].filter(x => x > 0 && x <= t).sort((a, b) => a - b);
-      return s.flatMap((x, i) => (i && x - s[i - 1] > 1 ? [0, x] : [x]));
-    },
-    short(t) { const a = (t || '').split(/[、,，]/).filter(Boolean); return a.length > 2 ? `${a.slice(0, 2).join('、')} 等 ${a.length} 位` : a.join('、') || '教師未定'; },
-    range(s) { const P = this.$store.s.school.periods; return `${P[s.a]?.[0] || ''}–${P[s.b]?.[1] || ''}`; },
-    get pages() { return Math.max(1, Math.ceil(this.hits.length / this.PG)); },
-    clear() { this.q = { kw: '', dept: '', grade: '', type: '', sys: '', day: '', per: '', free: false }; this.page = 1; },
-    inPlan(c) { return this.mine.some(x => x.id === c.id); },
-    clashes(c) { return this.mine.filter(x => x.id !== c.id && clash(x, c)).map(x => x.name); },
-    async toggle(c) {
-      const s = this.$store.s; if (!s.needLogin()) return;
-      try {
-        let t = this.tts.find(t => t.id === this.target);
-        if (!t) { t = await api.createTimetable({ name: `${s.school.term} 課表`, ids: [] }); this.tts.push(t); this.target = t.id; }
-        const ids = this.inPlan(c) ? t.ids.filter(i => i !== c.id) : [...t.ids, c.id];
-        Object.assign(t, await api.updateTimetable(t.id, { ids }));
-        const cl = this.clashes(c);
-        s.toast(this.inPlan(c) ? `已加入「${t.name}」${cl.length ? `，和${cl.join('、')}衝堂` : ''}` : `已從「${t.name}」移除`);
-      } catch (e) { s.err(e); }
-    },
-    detail: null,
-    show(c) { this.detail = c; this.$refs.dc.showModal(); },
-  }));
-
-  // ---------- 課表（可以有很多張，可以分享） ----------
-  A.data('ttPage', () => ({
-    tts: [], cur: '', shared: null, cat: [],
-    init() { onPage(this, ['timetable', 'shared'], () => this.load()); },
-    async load() {
-      const s = this.$store.s;
-      try {
-        this.cat = await catalog(s.school);
-        if (s.route.page === 'shared') { this.shared = await api.shared(s.route.arg); return; }
-        this.shared = null;
-        if (s.me) { this.tts = (await api.timetables()).timetables; if (!this.tts.find(t => t.id === this.cur)) this.cur = this.tts.find(t => t.main)?.id || this.tts[0]?.id || ''; }
-      } catch (e) { s.err(e); }
-    },
-    get t() { return this.tts.find(t => t.id === this.cur); },
-    courses(ids) { return (ids || []).map(courseOf).filter(Boolean); },
-    credits(ids) { return this.courses(ids).reduce((n, c) => n + (+c.credits || 0), 0); },
-    board(ids, mini = false) { return { courses: this.courses(ids), periods: this.$store.s.school?.periods || [], mini }; },
-    async add() { const n = prompt('新課表的名稱', `方案 ${String.fromCharCode(65 + this.tts.length)}`); if (!n) return; try { const t = await api.createTimetable({ name: n, ids: this.t?.ids || [] }); this.tts.push(t); this.cur = t.id; } catch (e) { this.$store.s.err(e); } },
-    async rename() { const n = prompt('課表名稱', this.t.name); if (!n) return; try { Object.assign(this.t, await api.updateTimetable(this.t.id, { name: n })); } catch (e) { this.$store.s.err(e); } },
-    async setMain() { try { await api.updateTimetable(this.t.id, { main: true }); this.tts.forEach(t => { t.main = t.id === this.cur; }); this.$store.s.toast('首頁會顯示這張課表'); } catch (e) { this.$store.s.err(e); } },
-    async remove() { if (!confirm(`刪除「${this.t.name}」？`)) return; try { await api.deleteTimetable(this.t.id); await this.load(); } catch (e) { this.$store.s.err(e); } },
-    async share(on) {
-      try {
-        Object.assign(this.t, await api.updateTimetable(this.t.id, { shared: on }));
-        if (on) { const u = `${location.origin}/#shared/${this.t.token}`; try { await navigator.clipboard.writeText(u); this.$store.s.toast('已複製分享連結'); } catch { prompt('分享連結', u); } }
-        else this.$store.s.toast('已關閉分享，舊的連結打不開了');
-      } catch (e) { this.$store.s.err(e); }
-    },
-    async drop(id) { try { Object.assign(this.t, await api.updateTimetable(this.t.id, { ids: this.t.ids.filter(i => i !== id) })); } catch (e) { this.$store.s.err(e); } },
-    async copyShared() { if (!this.$store.s.needLogin()) return; try { const t = await api.createTimetable({ name: `${this.shared.owner}的${this.shared.name}`, ids: this.shared.ids }); location.hash = '#timetable'; this.cur = t.id; } catch (e) { this.$store.s.err(e); } },
-    act(e) { if (e.detail.a === 'slot') location.hash = `#courses/${e.detail.slot}`; if (e.detail.a === 'course') this.pick = courseOf(e.detail.id); },
-    pick: null,
-  }));
-
   // ---------- 教材與我的筆記 ----------
   A.data('matsPage', () => ({
     classes: [], cls: '', list: [], canPost: false, ed: null, att: [], up: 0,
@@ -224,9 +143,7 @@ export function registerMore(A) {
     async load() {
       const s = this.$store.s; if (!s.me) return;
       try {
-        await catalog(s.school);
-        const mine = s.me.classes.length ? s.me.classes : ((await api.timetables()).timetables.find(t => t.main)?.ids || []);
-        this.classes = mine.map(courseOf).filter(Boolean);
+        this.classes = await myCourses();
         if (!this.classes.find(c => c.id === this.cls)) this.cls = this.classes[0]?.id || '';
         await this.loadList();
       } catch (e) { s.err(e); }
@@ -250,21 +167,22 @@ export function registerMore(A) {
 
   // ---------- 行程（有開始與結束時間，空檔可以插入事件） ----------
   A.data('agendaPage', () => ({
-    items: [], noClass: false, ev: null, msg: '', cat: [], tt: null,
+    items: [], noClass: false, ev: null, msg: '', cs: [],
     init() { onPage(this, ['agenda'], () => this.load()); },
     async load() {
       const s = this.$store.s; if (!s.me) { this.items = (s.school?.calendar || []).filter(c => c[0] >= today()).map(([d, t, h]) => ({ kind: 'cal', id: d + t, at: d + (h ? 'T' + h : ''), t, sub: '學校行事曆', all: !h })); return; }
       try {
-        const [ag] = await Promise.all([agendaItems(s, 60), catalog(s.school)]);
-        this.tt = (await api.timetables()).timetables.find(t => t.main);
+        await settled();
+        const [ag, cs] = await Promise.all([agendaItems(s, 60), ['student', 'teacher', 'ta'].includes(s.role) ? myCourses() : []]);
+        this.cs = cs;
         this.items = ag;
       } catch (e) { s.err(e); }
     },
     // 每天的課也排進來（兩週內），除非選「不含上課」
     get days() {
       const s = this.$store.s, P = s.school?.periods || [], cls = [];
-      if (!this.noClass && this.tt) {
-        const cs = this.tt.ids.map(courseOf).filter(Boolean);
+      if (!this.noClass && this.cs.length) {
+        const cs = this.cs;
         for (let i = 0; i < 14; i++) {
           const d = new Date(Date.now() + i * 864e5), k = ymd(d), wd = d.getDay() || 7;
           if (k > s.school.termEnd || s.school.holidays[k]) continue;

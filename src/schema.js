@@ -31,3 +31,27 @@ export const SCHEMA = [
  "CREATE TABLE IF NOT EXISTS media_chunks (media_id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(media_id, n))",
  "CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)"
 ];
+
+// 之後的改版：已經有資料的網站會依序補跑還沒跑過的版本，現有的資料會保留。只能往後加，不要改舊的版本。
+export const MIGRATIONS = [
+  [2, [
+    "ALTER TABLE timetables ADD COLUMN blk TEXT NOT NULL DEFAULT '[]'", // 自己留的時間 [{id,d,a,b,t}]
+    'CREATE TABLE IF NOT EXISTS favs (account_id TEXT, course_id TEXT, PRIMARY KEY(account_id, course_id))',
+    'CREATE TABLE IF NOT EXISTS shared_in (account_id TEXT, token TEXT, at TEXT NOT NULL, PRIMARY KEY(account_id, token))', // 別人分享給我的課表
+    'ALTER TABLE accounts ADD COLUMN until TEXT', // 帳號有效期限
+    "ALTER TABLE accounts ADD COLUMN acts TEXT NOT NULL DEFAULT '[]'", // 可以代表的單位或社團
+    'ALTER TABLE sessions ADD COLUMN as_id TEXT', // 目前代表哪個單位
+    'CREATE TABLE IF NOT EXISTS units (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL, by TEXT NOT NULL)', // 單位自己改過的介紹、服務與常用回覆
+    'ALTER TABLE materials ADD COLUMN open_on TEXT', // 公開日期，還沒到之前學生看不到
+    'ALTER TABLE materials ADD COLUMN week INTEGER NOT NULL DEFAULT 0', // 週次，0 是整學期
+    "ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT ''", // sys 系統說明、auto 自動回覆
+    "ALTER TABLE messages ADD COLUMN note TEXT NOT NULL DEFAULT ''", // 轉給其他單位時給承辦人的說明
+    'ALTER TABLE threads ADD COLUMN moved_to TEXT',
+    "ALTER TABLE forms ADD COLUMN opts TEXT NOT NULL DEFAULT '{}'",
+    "ALTER TABLE responses ADD COLUMN st TEXT NOT NULL DEFAULT ''", // 審核狀態
+    "ALTER TABLE responses ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE responses ADD COLUMN who TEXT NOT NULL DEFAULT ''", // 訪客填的姓名與聯絡方式
+    'CREATE TABLE IF NOT EXISTS course_edits (id TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL)', // 單獨修改過的課程
+    'CREATE TABLE IF NOT EXISTS course_versions (n INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL)', // 每次匯入後的差異
+  ]],
+];

@@ -1,7 +1,7 @@
 // 第一次收到請求時建立資料表並放入示範資料，部署時不用另外跑指令。
 // 示範帳號的密碼來自 Cloudflare 的 Secrets：DEMO_PASSWORD（所有示範帳號）與 ROOT_PASSWORD（root）。
 // 兩個都沒設定時不會建立帳號，網站會提示要先設定。
-import { SCHEMA } from './schema.js';
+import { SCHEMA, MIGRATIONS } from './schema.js';
 import { hashPassword, HttpError } from './lib.js';
 import demo from '../seed/demo.json' with { type: 'json' };
 
@@ -12,13 +12,27 @@ export async function ensureDb(env) {
   if (ready) return;
   const db = env.DB;
   const done = await db.prepare("SELECT v FROM meta WHERE k = 'seeded'").first().catch(() => null);
-  if (done) { ready = true; return; }
+  if (done) { await migrate(db); ready = true; return; }
   await db.batch(SCHEMA.map(s => db.prepare(s)));
-  if (await db.prepare("SELECT v FROM meta WHERE k = 'seeded'").first()) { ready = true; return; }
+  if (await db.prepare("SELECT v FROM meta WHERE k = 'seeded'").first()) { await migrate(db); ready = true; return; }
   if (!env.DEMO_PASSWORD || !env.ROOT_PASSWORD) throw new HttpError(503, '網站還沒設定好：請在 Cloudflare 的 Variables and Secrets 加上 DEMO_PASSWORD 和 ROOT_PASSWORD 兩個 Secret');
   if (String(env.ROOT_PASSWORD).length < 10) throw new HttpError(503, 'ROOT_PASSWORD 至少要 10 個字');
   await seed(db, env);
+  await migrate(db);
   ready = true;
+}
+
+// 補跑還沒跑過的改版。兩個請求同時跑也沒關係：欄位已經存在就略過
+async function migrate(db) {
+  const v = Number((await db.prepare("SELECT v FROM meta WHERE k = 'schema'").first())?.v || 1);
+  for (const [n, stmts] of MIGRATIONS) {
+    if (n <= v) continue;
+    for (const s of stmts) {
+      try { await db.prepare(s).run(); } catch (e) { if (!/duplicate column/i.test(String(e?.message || e))) throw e; }
+    }
+    if (n === 2) await fillDemo(db);
+    await db.prepare("INSERT INTO meta(k, v) VALUES('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(n)).run();
+  }
 }
 
 async function seed(db, env) {
@@ -54,4 +68,18 @@ async function seed(db, env) {
   q("INSERT OR IGNORE INTO meta(k, v) VALUES('seeded', ?)", new Date().toISOString());
   // 一次送太多會超過限制，分批送
   for (let i = 0; i < S.length; i += 80) await db.batch(S.slice(i, i + 80));
+}
+
+// 新欄位要用到的示範內容。只補還是原樣的示範資料，改過的不動
+async function fillDemo(db) {
+  const A = '111400049012A0', B = '111400049012B0', q = (sql, ...a) => db.prepare(sql).bind(...a);
+  const S = [
+    q("UPDATE accounts SET classes = ? WHERE id = 'fang' AND classes = '[]'", JSON.stringify([A, B, '111400049012C0'])),
+    q("UPDATE accounts SET perms = json_set(perms, '$.course', 'all') WHERE id = 'curri'"),
+    q("UPDATE timetables SET owner = 'demo.1', main = 1, share_token = 'demoshare115peiqing' WHERE owner = 'an.lin' AND name = '沛晴分享的'"),
+    q("INSERT OR IGNORE INTO shared_in(account_id, token, at) SELECT 'an.lin', share_token, ? FROM timetables WHERE share_token = 'demoshare115peiqing'", new Date().toISOString()),
+  ];
+  for (const [cls, title, week, on] of [[A, '心血管疾病', 16], [A, '練習題與解答', 16, '2027-01-04'], [A, '腫瘤', 15], [A, '發炎與修復', 13], [B, '心血管疾病', 16], ['111400050012A0', '抗高血壓藥', 14]])
+    S.push(q('UPDATE materials SET week = ?, open_on = ? WHERE cls = ? AND title = ?', week, on || null, cls, title));
+  await db.batch(S);
 }

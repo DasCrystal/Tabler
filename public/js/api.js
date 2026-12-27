@@ -56,6 +56,11 @@ export const api = {
   updateTimetable: (id, t) => call('PATCH', '/api/timetables/' + encodeURIComponent(id), t),
   deleteTimetable: id => call('DELETE', '/api/timetables/' + encodeURIComponent(id)),
   shared: token => call('GET', '/api/shared/' + encodeURIComponent(token)),
+  keepShared: (token, on) => toggle('/api/shared/' + encodeURIComponent(token), on),
+  fav: (id, on) => toggle('/api/favs/' + encodeURIComponent(id), on),
+
+  // 課程資料裡站上改過的部分
+  courseEdits: () => call('GET', '/api/course-edits'),
 
   // 行程
   events: () => call('GET', '/api/events'),

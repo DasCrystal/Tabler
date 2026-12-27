@@ -274,10 +274,11 @@ async function listThreads({ env, me }) {
   const rows = await all(env.DB, `SELECT t.*, a.id oid, a.name, a.ini, a.color, a.role, a.kind,
       (SELECT body FROM messages WHERE thread_id = t.id ORDER BY at DESC LIMIT 1) last_body,
       (SELECT att FROM messages WHERE thread_id = t.id ORDER BY at DESC LIMIT 1) last_att,
+      (SELECT sender FROM messages WHERE thread_id = t.id AND kind = '' ORDER BY at DESC LIMIT 1) last_sender,
       (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id AND m.sender != ?1 AND m.at > COALESCE((SELECT last_read FROM reads WHERE thread_id = t.id AND account_id = ?1), '')) unread
     FROM threads t JOIN accounts a ON a.id = CASE WHEN t.a = ?1 THEN t.b ELSE t.a END
     WHERE t.a = ?1 OR t.b = ?1 ORDER BY t.last_at DESC`, me.id);
-  return { threads: rows.map(r => ({ id: r.id, lastAt: r.last_at, postId: r.post_id, unread: r.unread,
+  return { threads: rows.map(r => ({ id: r.id, lastAt: r.last_at, postId: r.post_id, unread: r.unread, movedTo: r.moved_to, lastMine: r.last_sender ? r.last_sender === me.id : null,
     last: r.last_body || (parse(r.last_att, []).length ? '傳送了附件' : ''),
     with: { id: r.oid, name: r.name, ini: r.ini, color: r.color, role: r.role, kind: r.kind } })) };
 }
@@ -320,18 +321,49 @@ async function sendMessage({ env, me, params, body }) {
 }
 
 // ---------- 課表 ----------
-const ttOut = t => ({ id: t.id, name: t.name, ids: parse(t.ids, []), main: !!t.main, shared: !!t.share_token, token: t.share_token, updatedAt: t.updated_at });
+const ttOut = t => ({ id: t.id, name: t.name, ids: parse(t.ids, []), blk: parse(t.blk, []), main: !!t.main, shared: !!t.share_token, token: t.share_token, updatedAt: t.updated_at });
 const courseIds = v => { const a = list(v, '課程', 60); if (a.some(x => typeof x !== 'string' || !/^[0-9A-Za-z]{6,20}$/.test(x))) fail(400, '課號格式不對'); return [...new Set(a)]; };
+// 自己留的時間：星期、開始節、結束節、要做什麼
+const blocks = v => list(v, '自己留的時間', 40).map(b => {
+  const n = [b?.d, b?.a, b?.b].map(Number);
+  if (!n.every(Number.isInteger) || n[0] < 1 || n[0] > 7 || n[1] < 1 || n[2] > 14 || n[2] < n[1]) fail(400, '自己留的時間格式不對');
+  return { id: str(b.id, '代號', { max: 20, min: 1 }), d: n[0], a: n[1], b: n[2], t: str(b.t, '要做什麼', { max: 20, min: 1 }) };
+});
 async function listTimetables({ env, me }) {
   needLogin(me);
-  return { timetables: (await all(env.DB, 'SELECT * FROM timetables WHERE owner = ? ORDER BY main DESC, updated_at', me.id)).map(ttOut) };
+  const db = env.DB;
+  const [mine, favs, got] = await Promise.all([
+    all(db, 'SELECT * FROM timetables WHERE owner = ? ORDER BY main DESC, rowid', me.id),
+    all(db, 'SELECT course_id FROM favs WHERE account_id = ?', me.id),
+    all(db, 'SELECT t.name, t.ids, t.share_token, a.name owner_name FROM shared_in s JOIN timetables t ON t.share_token = s.token JOIN accounts a ON a.id = t.owner WHERE s.account_id = ? ORDER BY s.at', me.id),
+  ]);
+  return { timetables: mine.map(ttOut), favs: favs.map(f => f.course_id), shared: got.map(t => ({ token: t.share_token, name: t.name, owner: t.owner_name, ids: parse(t.ids, []) })) };
+}
+async function fav({ env, me, params, req }) {
+  needLogin(me);
+  const [id] = courseIds([params.id]);
+  if (req.method === 'DELETE') await run(env.DB, 'DELETE FROM favs WHERE account_id = ? AND course_id = ?', me.id, id);
+  else {
+    if ((await one(env.DB, 'SELECT COUNT(*) n FROM favs WHERE account_id = ?', me.id)).n >= 300) fail(400, '收藏最多 300 門課');
+    await run(env.DB, 'INSERT OR IGNORE INTO favs(account_id, course_id) VALUES(?,?)', me.id, id);
+  }
+  return { ok: true };
+}
+// 收下或移除別人分享的課表（只留連結，內容跟著對方更新）
+async function keepShared({ env, me, params, req }) {
+  needLogin(me);
+  if (req.method === 'DELETE') { await run(env.DB, 'DELETE FROM shared_in WHERE account_id = ? AND token = ?', me.id, params.token); return { ok: true }; }
+  const t = await one(env.DB, 'SELECT owner FROM timetables WHERE share_token = ?', params.token);
+  if (!t) fail(404, '這張課表沒有分享，或分享已經關閉');
+  if (t.owner !== me.id) await run(env.DB, 'INSERT OR IGNORE INTO shared_in(account_id, token, at) VALUES(?,?,?)', me.id, params.token, now());
+  return { ok: true, mine: t.owner === me.id };
 }
 async function createTimetable({ env, me, body }) {
   needLogin(me);
   const n = (await one(env.DB, 'SELECT COUNT(*) n FROM timetables WHERE owner = ?', me.id)).n;
   if (n >= 20) fail(400, '課表最多 20 張');
-  const t = { id: newId('tt'), name: str(body.name, '課表名稱', { max: 30, min: 1 }), ids: courseIds(body.ids), main: n === 0 ? 1 : 0 };
-  await run(env.DB, 'INSERT INTO timetables(id,owner,name,ids,main,updated_at) VALUES(?,?,?,?,?,?)', t.id, me.id, t.name, JSON.stringify(t.ids), t.main, now());
+  const t = { id: newId('tt'), name: str(body.name, '課表名稱', { max: 30, min: 1 }), ids: courseIds(body.ids), blk: blocks(body.blk), main: n === 0 ? 1 : 0 };
+  await run(env.DB, 'INSERT INTO timetables(id,owner,name,ids,blk,main,updated_at) VALUES(?,?,?,?,?,?,?)', t.id, me.id, t.name, JSON.stringify(t.ids), JSON.stringify(t.blk), t.main, now());
   return ttOut(await one(env.DB, 'SELECT * FROM timetables WHERE id = ?', t.id));
 }
 async function myTimetable(env, me, id) {
@@ -344,11 +376,12 @@ async function updateTimetable({ env, me, params, body }) {
   const t = await myTimetable(env, me, params.id);
   const name = body.name != null ? str(body.name, '課表名稱', { max: 30, min: 1 }) : t.name;
   const ids = body.ids != null ? JSON.stringify(courseIds(body.ids)) : t.ids;
+  const blk = body.blk != null ? JSON.stringify(blocks(body.blk)) : t.blk;
   if (body.main) await run(env.DB, 'UPDATE timetables SET main = 0 WHERE owner = ?', me.id);
   let token = t.share_token;
   if (body.shared === true && !token) token = newId('s') + newId();
   if (body.shared === false) token = null;
-  await run(env.DB, 'UPDATE timetables SET name = ?, ids = ?, main = ?, share_token = ?, updated_at = ? WHERE id = ?', name, ids, body.main ? 1 : t.main, token, now(), t.id);
+  await run(env.DB, 'UPDATE timetables SET name = ?, ids = ?, blk = ?, main = ?, share_token = ?, updated_at = ? WHERE id = ?', name, ids, blk, body.main ? 1 : t.main, token, now(), t.id);
   return ttOut(await one(env.DB, 'SELECT * FROM timetables WHERE id = ?', t.id));
 }
 async function deleteTimetable({ env, me, params }) {
@@ -361,6 +394,14 @@ async function sharedTimetable({ env, params }) {
   const t = await one(env.DB, 'SELECT t.*, a.name owner_name FROM timetables t JOIN accounts a ON a.id = t.owner WHERE share_token = ?', params.token);
   if (!t) fail(404, '這張課表沒有分享，或分享已經關閉');
   return { name: t.name, ids: parse(t.ids, []), owner: t.owner_name };
+}
+
+// ---------- 課程資料：站上改過的部分 ----------
+async function courseEdits({ env }) {
+  const v = await one(env.DB, 'SELECT data FROM course_versions ORDER BY n DESC LIMIT 1'), d = parse(v?.data, {});
+  const set = { ...(d.set || {}) };
+  for (const e of await all(env.DB, 'SELECT id, data FROM course_edits')) set[e.id] = { ...set[e.id], ...parse(e.data, {}) };
+  return { add: d.add || [], del: d.del || [], set };
 }
 
 // ---------- 行程 ----------
@@ -735,6 +776,11 @@ export const routes = [
   ['PATCH', '/api/timetables/:id', updateTimetable],
   ['DELETE', '/api/timetables/:id', deleteTimetable],
   ['GET', '/api/shared/:token', sharedTimetable],
+  ['PUT', '/api/shared/:token', keepShared],
+  ['DELETE', '/api/shared/:token', keepShared],
+  ['PUT', '/api/favs/:id', fav],
+  ['DELETE', '/api/favs/:id', fav],
+  ['GET', '/api/course-edits', courseEdits],
   ['GET', '/api/events', listEvents],
   ['POST', '/api/events', createEvent],
   ['PATCH', '/api/events/:id', updateEvent],

@@ -10,7 +10,7 @@ export const json = (data, status = 200, headers = {}) =>
 
 export const now = () => new Date().toISOString();
 export const newId = (prefix = '') => prefix + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-export const parse = (s, d) => { try { return s == null ? d : JSON.parse(s); } catch { return d; } };
+export const parse = (s, d) => { try { return s == null ? d : typeof s === 'string' ? JSON.parse(s) : s; } catch { return d; } };
 
 // ---------- 輸入檢查 ----------
 export function str(v, name, { max = 2000, min = 0, optional = false } = {}) {

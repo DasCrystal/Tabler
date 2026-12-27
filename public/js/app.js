@@ -2,34 +2,13 @@
 // 推薦排序、查課、衝堂、行程合併這些計算都在瀏覽器做，後端只提供資料與驗證。
 import { api } from './api.js';
 import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY } from './util.js';
+import { openPage, leavePage, askUnit, myCourses } from './course.js';
+import { toast, wireDialogs } from './dlg.js';
 import './components.js';
 
 const KINDNAME = { 校內: '校內單位', 社團: '社團', 合作單位: '合作單位' };
 const ROLENAME = { student: '學生', teacher: '老師', ta: '助教', staff: '職員', unit: '業務單位', club: '社團', coop: '合作單位', root: 'root' };
 window.NOW = { esc, ic, md, rel, dayName, hm, left, clock, size, plain, headline, unitIcon, DAY, ROLENAME };
-
-// ---------- 課程目錄（靜態檔，第一次用到才下載） ----------
-let CAT = null, BY = null;
-const runs = a => { const o = []; for (const p of [...new Set(a)].sort((x, y) => x - y)) { const l = o[o.length - 1]; l && p === l[1] + 1 ? l[1] = p : o.push([p, p]); } return o; };
-async function catalog(school) {
-  if (CAT) return CAT;
-  const rows = await api.staticData('courses');
-  CAT = rows.map((r, i) => {
-    const [id, group, cls, name, en, dept, grade, type, credits, people, weeks, hours, teacher, mt, note, abs] = r;
-    const seg = mt.flatMap(([d, ps, room]) => runs(ps).map(([a, b]) => ({ d, a, b, room })));
-    const c = { i, id, group, cls, name, en, dept, grade, type, credits, people, weeks, hours, teacher, note, abs, seg,
-      slots: new Set(seg.flatMap(s => Array.from({ length: s.b - s.a + 1 }, (_, k) => `${s.d}-${s.a + k}`))),
-      time: seg.map(s => `週${DAY[s.d]} ${s.a === s.b ? s.a : `${s.a}–${s.b}`} 節`).join('、') || '未排時間',
-      room: [...new Set(seg.map(s => s.room).filter(Boolean))].join('、') || '另行公布',
-      deptName: school.depts[dept.slice(0, 2)] || '其他', sys: school.systems[dept[3]] || '其他' };
-    c.text = nf([name, en, teacher, cls, c.room, id].join(' '));
-    return c;
-  });
-  BY = new Map(CAT.map(c => [c.id, c]));
-  return CAT;
-}
-const courseOf = id => BY?.get(id);
-const clash = (a, b) => [...a.slots].some(k => b.slots.has(k));
 
 document.addEventListener('alpine:init', () => {
   const A = window.Alpine;
@@ -37,7 +16,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, toastMsg: '', busy: false, gen: 0,
+    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -73,7 +52,7 @@ document.addEventListener('alpine:init', () => {
       if (this.me) { this.me.prefs = (await api.savePrefs(p)).prefs; } else localStorage.setItem('now-prefs', JSON.stringify(cur));
       this.applyPrefs();
     },
-    toast(m) { this.toastMsg = m; const t = document.getElementById('toast'); try { t.showPopover(); } catch { } clearTimeout(this._tt); this._tt = setTimeout(() => { try { t.hidePopover(); } catch { } }, 3200); },
+    toast,
     err(e) { this.toast(e?.message || '發生錯誤，請再試一次'); },
     go(h) { location.hash = h; },
     needLogin() { if (this.me) return true; document.getElementById('dLogin').showModal(); return false; },
@@ -89,7 +68,9 @@ document.addEventListener('alpine:init', () => {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     window.scrollTo(0, 0);
   };
-  addEventListener('hashchange', route); route();
+  // 找課與課表是獨立的模組，進到那幾頁才載入
+  const course = () => { const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); };
+  addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
   A.store('s').load().catch(e => A.store('s').err(e));
 
   // ---------- 標題列：招呼語、跑馬燈 ----------
@@ -99,12 +80,19 @@ document.addEventListener('alpine:init', () => {
     get sub() {
       const s = this.$store.s; if (!s.me) return '點此登入';
       const d = new Date(), h = s.school?.holidays?.[today()];
-      return `${d.getMonth() + 1}/${d.getDate()}（${DAY[d.getDay() || 7]}）${h ? h + '放假' : ''}`;
+      return `${d.getMonth() + 1}/${d.getDate()}（${DAY[d.getDay() || 7]}）${h ? h + '放假' : s.dayNote}`;
     },
     async init() {
       const load = async () => { const g = this.$store.s.gen; try { const r = await api.posts({ filter: 'pinned', limit: 12 }); if (g === this.$store.s.gen) this.pins = r.posts; } catch { } };
       window.addEventListener('now:reload', load); window.addEventListener('now:posted', load);
       if (this.$store.s.ready) load();
+      // 副標「今天有 N 門課」：學生和老師才有，算好放在全站狀態
+      const note = async () => {
+        const s = this.$store.s, g = s.gen; s.dayNote = ''; if (!['student', 'teacher', 'ta'].includes(s.role)) return;
+        try { const cs = await myCourses(), wd = new Date().getDay() || 7, n = today() > s.school.termEnd ? 0 : cs.filter(c => c.seg.some(x => x.d === wd)).length; if (g === s.gen) s.dayNote = n ? `今天有 ${n} 門課` : '今天沒有課'; } catch { }
+      };
+      window.addEventListener('now:reload', note);
+      if (this.$store.s.ready) note();
     },
     // 選單開在招呼語正下方、靠右對齊
     meClick(btn) {
@@ -141,29 +129,6 @@ document.addEventListener('alpine:init', () => {
     },
   }));
 
-  // ---------- 首頁 ----------
-  A.data('homePage', () => ({
-    news: [], agenda: [], threads: [], classes: null, loaded: false,
-    // 四格的位置依身分：師生先看課，單位先看訊息，訪客先看公告
-    at(k) {
-      const s = this.$store.s, o = !s.me ? ['news', 'agenda', 'cls', 'msg'] : ['student', 'teacher', 'ta'].includes(s.role) ? ['cls', 'agenda', 'news', 'msg'] : ['msg', 'news', 'agenda', 'cls'];
-      return 'q' + (o.indexOf(k) + 1);
-    },
-    init() { this.$watch('$store.s.route.page', p => p === 'home' && this.load()); window.addEventListener('now:reload', () => { this.loaded = false; this.news = []; this.agenda = []; this.threads = []; this.classes = null; this.load(); }); this.load(); },
-    async load() {
-      const s = this.$store.s; if (!s.ready || s.route.page !== 'home') return;
-      try {
-        const g = s.gen, [p, ag, th, tt] = await Promise.all([api.posts({ limit: 30 }), s.me ? agendaItems(s, 30) : [], s.me ? api.threads() : null, s.me ? api.timetables() : null, s.me ? catalog(s.school) : null]);
-        if (g !== s.gen) return;
-        this.news = rank(p.posts, s).filter(x => !x.mine).slice(0, 4);
-        this.agenda = ag.slice(0, 4);
-        this.threads = th ? th.threads.slice(0, 3) : [];
-        this.classes = tt ? nextClasses((tt.timetables.find(t => t.main)?.ids || []).map(courseOf).filter(Boolean), s.school) : null;
-        this.loaded = true;
-      } catch (e) { s.err(e); }
-    },
-  }));
-
   // ---------- 校園動態 ----------
   const feedPage = () => ({
     tab: 'all', posts: [], next: '', loading: false, forms: [], seq: 0,
@@ -184,6 +149,7 @@ document.addEventListener('alpine:init', () => {
       try {
         const o = { limit: 15, before: this.next || undefined };
         if (this.tab === 'saved') o.filter = 'saved';
+        if (this.tab === 'own') o.filter = 'mine';
         const r = await api.posts(o); if (q !== this.seq) return;
         let l = r.posts;
         if (this.tab === 'follow') l = l.filter(p => s.follows.includes(p.author));
@@ -299,36 +265,29 @@ document.addEventListener('alpine:init', () => {
   }));
 
   registerMore(A);
+  registerHome(A);
+  wireDialogs();
 });
 
 // ---------- 推薦排序（在瀏覽器裡算） ----------
-// 越新越前面；追蹤的來源、快到的活動、自己系年級的公告加分；已經過期的活動扣分。
+// 越新越前面；互動多的、追蹤的、和自己身分或系年級有關的加分。同時算出推薦理由，讓人知道為什麼看到這則。
+function score(p, s) {
+  const kind = s.src(p.author).kind, g = p.aud?.g, staff = s.isSource || ['teacher', 'ta', 'staff', 'root'].includes(s.role);
+  let x = 60 - (Date.now() - new Date(p.at)) / 36e5 * .35 + Math.log2(p.likes + p.comments * 3 + 1) * 2, why = '校園熱門';
+  if (p.mine) return { x: x + 40, why: '' };
+  if (s.follows.includes(p.author)) { x += 14; why = '你追蹤的單位'; }
+  if (staff) { if (g?.includes('職') && !g.includes('生')) { x += 26; why = '給教職員'; } else if (['社團', '合作單位'].includes(kind) || p.aud?.dept) x -= 30; }
+  else if (!s.me) { if (g?.includes('外')) { x += 60; why = '校外也能參加'; } }
+  else if (p.aud?.grade) { x += 20; why = `因為你是${s.school.depts[s.me.dept] || ''}${DAY[s.me.grade] || ''}年級`; }
+  else if (p.aud?.dept) { x += 10; why = `和${s.school.depts[p.aud.dept] || '你的系所'}相關`; }
+  if (p.ev && p.ev.at.slice(0, 10) < today()) x -= 25; // 已經辦完的往後排
+  return { x, why };
+}
 function rank(posts, s) {
-  const now = Date.now();
-  const score = p => {
-    let x = -(now - new Date(p.at)) / 36e5; // 每舊一小時扣 1 分
-    if (s.follows.includes(p.author)) x += 24;
-    if (p.ev) { const d = (new Date(p.ev.at.slice(0, 10) + 'T23:59') - now) / 864e5; x += d < 0 ? -72 : d < 7 ? 36 - d * 3 : 0; }
-    if (p.aud?.dept && p.aud.dept === s.me?.dept) x += 18;
-    if (p.pin) x += 12;
-    x += Math.log2(1 + p.likes) * 2;
-    return x;
-  };
-  return [...posts].sort((a, b) => score(b) - score(a));
+  return posts.map(p => { const r = score(p, s); p.why = r.why; return [r.x, p]; }).sort((a, b) => b[0] - a[0]).map(r => r[1]);
 }
-
-// 接下來的課（今天還沒上完的，或下一個有課的日子；放假和學期結束後不算）
-function nextClasses(cs, school) {
-  const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  for (let i = 0; i < 14; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = ymd(d), wd = d.getDay() || 7;
-    if (k > school.termEnd) break;
-    if (school.holidays[k]) continue;
-    const l = cs.flatMap(c => c.seg.filter(s => s.d === wd && (i || school.periods[s.b]?.[1] > hhmm)).map(s => ({ c, s }))).sort((a, b) => a.s.a - b.s.a);
-    if (l.length) return { i, wd, l };
-  }
-  return { i: -1, l: [], any: cs.length > 0 };
-}
+// 單位要回的訊息：最後一則是對方傳的，而且沒有轉給別的單位
+const toDo = t => !t.movedTo && t.lastMine === false;
 
 // 行程：加入行程的公告、自己的事件、學校行事曆，合在一起依日期排
 async function agendaItems(s, days = 90) {
@@ -346,4 +305,5 @@ async function agendaItems(s, days = 90) {
 }
 
 import { registerMore } from './pages.js';
-export { catalog, courseOf, clash, agendaItems, rank };
+import { registerHome } from './home.js';
+export { agendaItems, rank, toDo };
