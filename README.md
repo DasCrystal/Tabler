@@ -14,13 +14,17 @@
 | 路徑 | 內容 |
 | --- | --- |
 | `src/worker.js` | Worker 進入點與路由 |
-| `src/routes.js` | 所有 API |
+| `src/routes.js` | 公告、課表、行程、表單等 API |
+| `src/messages.js` | 訊息、轉單位、自動回覆、代表單位 |
+| `src/courses.js` | 課程異動與版本、通知修課學生、助教、教材 |
+| `src/admin.js` | 帳號、身分組、申請核准、紀錄 |
 | `src/lib.js` | 登入、授權、輸入檢查 |
-| `src/schema.js` | 資料表 |
+| `src/schema.js` | 資料表與升級步驟 |
 | `src/setup.js` | 第一次收到請求時建立資料表與示範資料 |
-| `seed/demo.json` | 示範資料 |
+| `seed/` | 示範資料與示範表單 |
 | `public/index.html` | 所有頁面（Alpine 模板） |
-| `public/js/app.js`、`pages.js` | 頁面狀態與操作 |
+| `public/js/app.js` | 登入、導覽、動態、發公告與共用操作 |
+| `public/js/*.js` | 每個功能一個檔：表單、訊息、課程、教材、行程、單位、課程資料管理、帳號管理 |
 | `public/js/components.js` | Web Components：公告、課表、桂枝、Markdown、附件 |
 | `public/js/api.js` | 呼叫後端 |
 | `public/data/` | 課程目錄（115-1）、單位與服務、學校行事曆 |
@@ -38,7 +42,7 @@
 node dev/server.mjs
 ```
 
-打開 http://127.0.0.1:8788/ 。示範帳號：`an.lin`（學生）、`fang`（老師）、`wu.t`（助教）、`ntunhs.dance`（熱舞社）、`reg`（註冊組）、`root`，本機的密碼都是 `DemoPass2026`。刪掉 `dev/.data/` 會重新建立示範資料。
+打開 http://127.0.0.1:8788/ 。示範帳號：`an.lin`（學生）、`fang`（老師）、`wu.t`（助教）、`ntunhs.dance`（熱舞社）、`reg`（註冊組）、`curri`（教學業務組，管理課程資料）、`hsu.staff`（職員）、`root`，本機的密碼都是 `DemoPass2026`。刪掉 `dev/.data/` 會重新建立示範資料。
 
 ## 部署到 Cloudflare
 
@@ -56,5 +60,4 @@ node dev/server.mjs
 ## 還沒做的
 
 - 學校的單一登入、iClass、選課系統、e-Portfolio：只放了按鈕，要學校開放介接。
-- 單位的常用回覆、轉件給其他單位、課程資料匯入：原型有，正式版還沒做。
-- 端對端測試：目前用 jsdom 跑過每一頁，沒有在真的瀏覽器測過。
+- 端對端測試沒有放進 repo：推上來之前用 Chromium 跑過每一頁，CI 只檢查語法與 API。

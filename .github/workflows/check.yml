@@ -39,4 +39,17 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8788/api/forms/$form/responses")" = 401
           curl -sf "http://127.0.0.1:8788/api/forms/$form" > form.json
           grep -q '"甲":1' form.json
-          ! grep -q 0912345678 form.json
+          if grep -q 0912345678 form.json; then exit 1; fi
+          # 還沒到公開日期的教材只有老師看得到；轉單位時給承辦人的說明，對方看不到
+          curl -sf -c f.txt -H 'content-type: application/json' -d '{"id":"fang","password":"DemoPass2026"}' http://127.0.0.1:8788/api/login > fang.json
+          cls=$(sed 's/.*"classes":\["\([0-9A-Za-z]*\)".*/\1/' fang.json)
+          curl -sf -b f.txt -H 'content-type: application/json' -d "{\"cls\":\"$cls\",\"title\":\"尚未公開的講義\",\"openOn\":\"2099-01-01\"}" http://127.0.0.1:8788/api/materials
+          curl -sf -b f.txt "http://127.0.0.1:8788/api/materials?cls=$cls" | grep -q 尚未公開的講義
+          if curl -sf -b c.txt "http://127.0.0.1:8788/api/materials?cls=$cls" | grep -q 尚未公開的講義; then exit 1; fi
+          t=$(curl -sf -b c.txt -H 'content-type: application/json' -d '{"to":"reg"}' http://127.0.0.1:8788/api/threads | sed 's/.*"id":"\([^"]*\)".*/\1/')
+          curl -sf -b r.txt -H 'content-type: application/json' -d '{"to":"cashier","note":"內部說明"}' "http://127.0.0.1:8788/api/threads/$t/forward"
+          curl -sf -b r.txt "http://127.0.0.1:8788/api/threads/$t/messages" | grep -q 內部說明
+          if curl -sf -b c.txt "http://127.0.0.1:8788/api/threads/$t/messages" | grep -q 內部說明; then exit 1; fi
+          # 只能換成自己可以代表的單位
+          curl -sf -b c.txt -H 'content-type: application/json' -d '{"id":"ntunhs.dance"}' http://127.0.0.1:8788/api/as | grep -q '"real":{"id":"an.lin"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt -H 'content-type: application/json' -d '{"id":"reg"}' http://127.0.0.1:8788/api/as)" = 403

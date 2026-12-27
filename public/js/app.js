@@ -3,7 +3,12 @@
 import { api } from './api.js';
 import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY } from './util.js';
 import { openPage, leavePage, askUnit, myCourses } from './course.js';
-import { toast, wireDialogs } from './dlg.js';
+import { toast, wireDialogs, ask } from './dlg.js';
+import { openUnits } from './units.js';
+import { openAgenda } from './agenda.js';
+import { openRoot } from './root.js';
+import { openMats } from './mats.js';
+import { openAdmin } from './courseadmin.js';
 import { openForms, leaveForms, fSt, dt } from './forms.js';
 import './components.js';
 import './rich.js';
@@ -18,7 +23,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, svForms: [], gen: 0,
+    school: null, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -66,13 +71,20 @@ document.addEventListener('alpine:init', () => {
   // 網址的 # 決定顯示哪一頁：#feed、#post/p1、#messages/t1、#form/f1/edit……
   const route = () => {
     const [page = 'home', arg = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-    A.store('s').route = { page: page || 'home', arg, sub };
+    const s = A.store('s'), was = s.route, y = scrollY;
+    // 從哪裡點進公告，返回就回到哪裡、原本捲到的位置
+    if (page === 'post' && was.page !== 'post') s.back = { h: s.hash || '#home', y, page: was.page, arg: was.arg };
+    s.kept = was.page === 'post' && page !== 'post' && location.hash === s.back.h; s.hash = location.hash;
+    s.route = { page: page || 'home', arg, sub };
     document.body.dataset.p = page || 'home'; // 樣式表依這個決定手機版哪一頁要顯示跑馬燈
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); if (s.kept) { const to = s.back.y; setTimeout(() => window.scrollTo(0, to), 80); }
   };
-  // 找課、課表與表單是獨立的模組，進到那幾頁才載入
-  const course = () => { const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); leaveForms(s.route); if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
+  // 各頁是獨立的模組，進到那一頁才讀資料
+  const course = () => {
+    const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); leaveForms(s.route);
+    const open = { mats: openMats, courseadmin: openAdmin, admin: openRoot, agenda: openAgenda, func: openUnits, service: openUnits, unit: openUnits }[p]; if (s.ready && open) open(s.route);
+    if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
   addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
   A.store('s').load().catch(e => A.store('s').err(e));
 
@@ -123,7 +135,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 帳戶選單（名片、外觀、變更密碼、登出） ----------
   A.data('meMenu', () => ({
     pwOpen: false, old: '', pw: '', pw2: '', msg: '',
-    async logout() { try { const b = await api.logout(); document.getElementById('meP').hidePopover(); location.hash = '#home'; this.$store.s.use(b); this.$store.s.toast('已登出'); } catch (e) { this.$store.s.err(e); } },
+    async logout() { try { const b = await api.logout(); for (const k of Object.keys(localStorage)) if (k.startsWith('now-draft-')) localStorage.removeItem(k); document.getElementById('meP').hidePopover(); location.hash = '#home'; this.$store.s.use(b); this.$store.s.toast('已登出'); } catch (e) { this.$store.s.err(e); } },
     hide() { document.getElementById('meP').hidePopover(); },
     get unitOf() { return this.$store.s.org.some(u => u.id === this.$store.s.me?.id); },
     async as(id) { try { const b = await api.as(id); this.hide(); this.pwOpen = false; location.hash = '#home'; this.$store.s.use(b); this.$store.s.toast(`現在是${b.me.name}`); } catch (e) { this.$store.s.err(e); } },
@@ -139,7 +151,7 @@ document.addEventListener('alpine:init', () => {
   const feedPage = () => ({
     tab: 'all', posts: [], next: '', loading: false, forms: [], seq: 0,
     async init() {
-      const go = () => { const r = this.$store.s.route; if (r.page !== 'feed') return; if (r.arg === 'forms') this.tab = 'forms'; else if (this.tab === 'forms') this.tab = 'all'; this.reset(); };
+      const go = () => { const r = this.$store.s.route; if (r.page !== 'feed') return; if (this.$store.s.kept && this.posts.length) return; if (r.arg === 'forms') this.tab = 'forms'; else if (this.tab === 'forms') this.tab = 'all'; this.reset(); };
       this.$watch('$store.s.route', go);
       window.addEventListener('now:reload', () => { if (!this.$store.s.me && this.tab !== 'forms') this.tab = 'all'; this.posts = []; if (this.$store.s.route.page === 'feed') this.reset(); });
       go();
@@ -180,7 +192,13 @@ document.addEventListener('alpine:init', () => {
         else if (a === 'follow') { const on = !s.follows.includes(p.author); await api.follow(p.author, on); s.follows = on ? [...s.follows, p.author] : s.follows.filter(x => x !== p.author); }
         else if (a === 'dm') { const t = await api.openThread(p.author, p.id); location.hash = `#messages/${t.id}`; return; }
         else if (a === 'edit') { window.dispatchEvent(new CustomEvent('now:compose', { detail: p })); return; }
-        else if (a === 'pull') { if (!confirm('撤下後大家就看不到這則公告，確定嗎？')) return; await api.pullPost(p.id); if (list) list.splice(list.indexOf(p), 1); s.toast('已撤下'); if (s.route.page === 'post') location.hash = '#feed'; return; }
+        else if (a === 'pull') {
+          const t = headline(p.md), again = () => { window.dispatchEvent(new Event('now:posted')); };
+          return ask('撤下這則公告？', [`「${t}」會從動態、跑馬燈和行程消失。`, p.joins ? `會通知 ${p.joins} 位加入行程的人。` : '還沒有人加入行程。'], '撤下', async () => {
+            await api.pullPost(p.id, true, `「${t}」已經撤下。`); if (s.route.page === 'post') location.hash = s.back.h; again();
+            s.toast('已撤下', async () => { try { await api.pullPost(p.id, false, `「${t}」重新公布了。`); again(); s.toast('已復原'); } catch (x) { s.err(x); } });
+          });
+        }
         if (list) list.splice(list.indexOf(p), 1, { ...p });
       } catch (err) { s.err(err); }
     },
@@ -190,9 +208,17 @@ document.addEventListener('alpine:init', () => {
   // ---------- 單則公告與留言 ----------
   A.data('postPage', () => ({
     ...postActs(),
-    p: null, cm: '', gone: '',
+    p: null, cm: '', gone: '', more: [], other: [],
+    get from() { const s = this.$store.s, b = s.back; return b.page === 'unit' ? s.org.find(u => u.id === b.arg)?.name || '單位' : { home: '首頁', feed: '動態', agenda: '行程', messages: '訊息', func: '功能', service: '服務與單位', form: '表單', forms: '表單' }[b.page] || '動態'; },
+    head(x) { return x.pin || headline(x.md); },
     init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); window.addEventListener('now:reload', () => this.$store.s.route.page === 'post' && this.load(true)); if (this.$store.s.ready && this.$store.s.route.page === 'post') this.load(); },
-    async load(keep) { if (!keep) this.p = null; this.gone = ''; try { this.p = await api.post(this.$store.s.route.arg); } catch (e) { this.gone = e.message; } },
+    async load(keep) { if (!keep) this.p = null; this.gone = ''; 
+      const id = this.$store.s.route.arg; try { this.p = await api.post(id); } catch (e) { this.gone = e.message; return; }
+      try { // 旁邊列出同一個單位的其他公告，和跑馬燈上的公告
+        const [a, b] = await Promise.all([api.posts({ source: this.p.author, limit: 5 }), api.posts({ filter: 'pinned', limit: 8 })]); if (id !== this.$store.s.route.arg) return;
+        this.more = a.posts.filter(x => x.id !== id).slice(0, 4); this.other = b.posts.filter(x => x.id !== id && x.author !== this.p.author).slice(0, 5);
+      } catch { }
+    },
     async send() {
       if (!this.$store.s.needLogin() || !this.cm.trim()) return;
       try { const c = await api.comment(this.p.id, this.cm); this.p.commentList.push(c); this.p.comments++; this.cm = ''; } catch (e) { this.$store.s.err(e); }
@@ -201,78 +227,75 @@ document.addEventListener('alpine:init', () => {
   }));
 
   // ---------- 發布、編輯公告 ----------
+  // 沒發布就關掉的草稿留在這個瀏覽器，登出時清掉
+  const DK = () => 'now-draft-' + A.store('s').me?.id;
   A.data('composeDlg', () => ({
-    edit: null, f: {}, att: [], up: 0, msg: '', forms: [],
-    blank() { return { md: '', g: ['生', '職'], dept: '', grade: '', tr: '', date: '', start: '', end: '', t: '', dl: '', pin: false, pinText: '', pinEnd: '', link: '', formId: '' }; },
+    edit: null, f: {}, att: [], up: 0, msg: '', forms: [], was: '', sent: false,
+    blank() { const s = this.$store.s, w = s.org.find(u => u.id === s.me?.id)?.sv?.map(x => x.who).join('') || '生'; return { h: '', b: '', g: [...'生職外'].filter(x => w.includes(x) && (x !== '外' || s.can('ext'))), dept: '', grade: '', tr: '', date: '', start: '', end: '', t: '', dl: '', pin: false, pinText: '', pinEnd: '', link: '', formId: '' }; },
     init() { window.addEventListener('now:compose', e => this.open(e.detail)); this.f = this.blank(); },
     async open(p) {
-      const fo = p?.form; p = p?.id ? p : null; // 發布新公告時沒有帶公告進來；從表單頁過來會帶表單
-      this.edit = p; this.msg = ''; this.att = p ? p.att.filter(a => a.id) : [];
-      this.f = p ? { md: p.md, g: p.aud ? [...p.aud.g] : ['生', '職', '外'], dept: p.aud?.dept || '', grade: p.aud?.grade || '', tr: p.aud?.tr || '', date: p.ev?.at.slice(0, 10) || '', start: hm(p.ev?.at), end: p.ev?.end || '', t: p.ev?.t || '', dl: p.dl || '', pin: !!p.pin, pinText: p.pin || '', pinEnd: p.pinEnd || '', link: p.link || '', formId: p.formId || '' } : this.blank();
+      const fo = p?.form, s = this.$store.s; if (!s.can('post')) return; p = p?.id ? p : null; // 從表單頁過來會帶表單
+      document.querySelectorAll('[popover]:popover-open').forEach(x => x.hidePopover());
+      this.edit = p; this.msg = ''; this.sent = false; this.att = p ? p.att.filter(a => a.id) : []; this.$root.querySelector('now-tb')?.view(false);
+      const h = p && p.md.match(/^#{1,6} (.*)\n?/), at = p?.ev?.at || '';
+      this.f = p ? { h: h ? h[1] : '', b: h ? p.md.slice(h[0].length) : p.md, g: p.aud ? [...p.aud.g] : ['生', '職', '外'], dept: p.aud?.dept || '', grade: p.aud?.grade || '', tr: p.aud?.tr || '', date: at.slice(0, 10), start: hm(at), end: p.ev?.end || '', t: p.ev?.t || '', dl: p.dl || '', pin: !!p.pin, pinText: p.pin && p.pin !== headline(p.md) ? p.pin : '', pinEnd: p.pinEnd || '', link: p.link || '', formId: p.formId || '' } : this.blank();
       try { this.forms = (await api.forms()).mine.filter(f => fSt(f) !== '草稿' || f.id === this.f.formId); } catch { this.forms = []; }
-      if (fo) Object.assign(this.f, { formId: fo.id, md: '### ' + fo.title + '\n', dl: (fo.close || '').slice(0, 10), g: fo.aud ? [...fo.aud.g] : ['生', '職', '外'], dept: fo.aud?.dept || '', grade: fo.aud?.grade || '', tr: fo.aud?.tr || '' });
-      this.$root.showModal();
+      if (fo) Object.assign(this.f, { formId: fo.id, h: fo.title, dl: (fo.close || '').slice(0, 10), g: fo.aud ? [...fo.aud.g] : ['生', '職', '外'], dept: fo.aud?.dept || '', grade: fo.aud?.grade || '', tr: fo.aud?.tr || '' });
+      this.$root.showModal(); this.$nextTick(() => { this.$root.querySelector('.dlgs').scrollTop = 0; this.$refs.h.focus(); });
+      const d = !p && !fo && localStorage.getItem(DK());
+      if (d) { try { Object.assign(this.f, JSON.parse(d)); s.toast('已接回上次沒發布的草稿', () => { localStorage.removeItem(DK()); this.f = this.blank(); }, null, '清空重寫'); } catch { } }
+      this.was = this.raw();
     },
+    raw() { return JSON.stringify([this.f, this.att.map(a => a.id)]); },
+    closed() { if (this.sent || this.edit || (!this.f.h.trim() && !this.f.b.trim())) return; localStorage.setItem(DK(), JSON.stringify(this.f)); this.$store.s.toast('草稿已留著，下次按「發布公告」會接著寫'); },
     async files(e) {
       for (const file of e.target.files) {
-        if (!/^(image|video)\//.test(file.type)) { this.$store.s.toast('公告只能附上圖片或影片'); continue; }
+        if (!/^(image|video)\//.test(file.type)) { this.$store.s.toast('這裡只收圖片或影片，文件請貼連結'); continue; }
+        if (this.att.length >= 4) { this.$store.s.toast('最多四個附件'); break; }
         this.up++; try { this.att.push(await api.upload(file)); } catch (err) { this.$store.s.err(err); } this.up--;
       }
       e.target.value = '';
     },
-    get preview() {
-      const f = this.f;
-      return { id: 'preview', author: this.$store.s.me?.id, at: new Date().toISOString(), md: f.md || '（內容）', aud: { g: f.g }, ev: f.date ? { at: f.date + (f.start ? 'T' + f.start : ''), end: f.end, t: f.t } : null, dl: f.dl, att: this.att, likes: 0, comments: 0, mine: false };
+    // 送出去的內容。只填截止日時，截止日就是行程上的日期
+    get body() {
+      const f = this.f, t = f.h.trim(), st = f.g.includes('生'), l = f.link.trim();
+      return { md: (t ? `### ${t}\n` : '') + f.b.trim(), aud: { g: f.g, dept: (st && f.dept) || undefined, grade: (st && f.grade) || undefined, tr: (st && f.tr) || undefined },
+        ev: f.date ? { date: f.date, start: f.start, end: f.start ? f.end : '', t: f.t.trim() || t.slice(0, 30) || '活動' } : f.dl ? { date: f.dl, start: '', end: '', t: (f.t.trim() || (t || '報名').slice(0, 26)) + (f.t.trim() ? '' : '截止') } : null,
+        dl: f.dl, pin: f.pin ? (f.pinText.trim() || t || headline(f.b)).slice(0, 40) : null, pinEnd: f.pin ? f.pinEnd || f.dl || f.date || ymd(new Date(Date.now() + 6048e5)) : '', link: l && !/^https?:/.test(l) && /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(l) ? 'https://' + l : l, formId: f.formId || null, att: this.att.map(a => a.id) };
     },
+    get preview() {
+      const b = this.body;
+      return { id: 'preview', author: this.$store.s.me?.id, at: new Date().toISOString(), md: b.md || '填寫後，這裡會顯示公告的樣子。', aud: b.aud, ev: b.ev ? { at: b.ev.date + (b.ev.start ? 'T' + b.ev.start : ''), end: b.ev.end, t: b.ev.t } : null, dl: b.dl, formTitle: this.forms.find(x => x.id === b.formId)?.title, formId: b.formId, link: b.link, att: this.att, likes: 0, comments: 0, mine: false };
+    },
+    get who() { const f = this.f, G = { 生: '學生', 職: '教職員', 外: '校外人士' }, st = f.g.includes('生') && [f.tr, this.$store.s.school?.depts[f.dept], f.grade && `${f.grade} 年級`].filter(Boolean).join(' '); return !f.g.length ? '還沒有選誰看得到。' : `${f.g.length === 3 && !st ? '所有人' : f.g.map(x => (x === '生' && st ? st : G[x])).join('、')}看得到${f.g.includes('職') ? '' : '，教職員也查得到'}。`; },
+    get pinNote() { const b = this.body; return b.pin ? `會在跑馬燈顯示到 ${dayName(b.pinEnd)}，之後自動下架，貼文保留。${this.f.pinEnd ? '' : '日期改了，下架日會跟著改。'}` : ''; },
+    // 內文寫的日期和欄位對不上時提醒
     get dateWarn() {
-      const m = this.f.md.match(/(\d{1,2})\/(\d{1,2})/); if (!m || !this.f.date) return '';
-      const d = new Date(this.f.date + 'T00:00');
-      return (+m[1] !== d.getMonth() + 1 || +m[2] !== d.getDate()) ? `內文寫 ${m[1]}/${m[2]}，日期欄位是 ${dayName(this.f.date)}，請確認哪個才對。` : '';
+      const f = this.f, ds = [...`${f.h} ${f.b}`.matchAll(/(?<![\d/])(\d{1,2})[/月](\d{1,2})(?![\d/])/g)].map(m => `${+m[1]}/${+m[2]}`), l = [f.date, f.dl].filter(Boolean).map(x => `${+x.slice(5, 7)}/${+x.slice(8, 10)}`);
+      if (f.date && f.dl && f.dl > f.date) return '截止日比活動日晚，請再確認。';
+      if (f.end && (!f.start || f.end <= f.start)) return f.start ? '結束時間要比開始時間晚。' : '填了結束時間，也要填開始時間。';
+      if (!ds.length || !l.length) return ds.length && !l.length ? '內文有日期，填進下面的欄位後，大家才能加入行程。' : '';
+      const no = l.filter(x => !ds.includes(x)); return no.length ? `內文寫的是 ${[...new Set(ds)].slice(0, 3).join('、')}，欄位是 ${no.join('、')}，請確認哪個才對。` : '';
     },
     async submit() {
-      const f = this.f; this.msg = '';
-      if (!f.g.length) { this.msg = '至少要選一種對象'; return; }
-      const body = { md: f.md, aud: { g: f.g, dept: f.dept || undefined, grade: f.grade || undefined, tr: f.tr || undefined },
-        ev: f.date ? { date: f.date, start: f.start, end: f.end, t: f.t } : null, dl: f.dl, pin: f.pin ? (f.pinText || headline(f.md).slice(0, 40)) : null, pinEnd: f.pinEnd, link: f.link, formId: f.formId || null, att: this.att.map(a => a.id) };
+      const f = this.f, s = this.$store.s, p = this.edit, b = this.body, bad = m => { this.msg = m; s.toast(m); }; this.msg = '';
+      if (!f.h.trim() && !(p && f.b.trim())) return bad('請寫標題'); if (!f.g.length) return bad('請選誰看得到'); if (this.up) return bad('檔案還在上傳，請等一下');
+      if (b.link && !/^https?:\/\/\S+\.\S+/.test(b.link)) return bad('連結看起來不完整，請貼上完整網址'); if (f.end && (!f.start || f.end <= f.start)) return bad('結束時間要比開始時間晚');
+      if (!p && b.ev && b.ev.date < today()) return bad('日期已經過了，請再確認'); if (p && this.raw() === this.was) return bad('內容沒有改動');
+      const again = () => { window.dispatchEvent(new Event('now:posted')); if (s.route.page === 'post') window.dispatchEvent(new Event('now:reload')); };
       try {
-        if (this.edit) await api.updatePost(this.edit.id, body); else await api.createPost(body);
-        this.$root.close(); this.$store.s.toast(this.edit ? '已更正' : '已發布');
-        window.dispatchEvent(new Event('now:posted')); if (this.$store.s.route.page === 'post') window.dispatchEvent(new Event('hashchange'));
-      } catch (e) { this.msg = e.message; }
+        if (p) {
+          const e = p.ev, old = { md: p.md, aud: p.aud || { g: ['生', '職', '外'] }, ev: e ? { date: e.at.slice(0, 10), start: hm(e.at), end: e.end || '', t: e.t } : null, dl: p.dl, pin: p.pin, pinEnd: p.pinEnd, link: p.link, formId: p.formId, att: p.att.filter(a => a.id).map(a => a.id) };
+          const r = await api.updatePost(p.id, { ...b, tell: `公告更正：${headline(b.md)}${b.ev ? `，${dayName(b.ev.date)}${b.ev.start ? ` ${b.ev.start}` : ''}` : ''}` });
+          this.sent = true; this.$root.close(); again(); s.toast(`已更正${r.told ? `，並通知 ${r.told} 位加入行程的人` : ''}`, async () => { try { await api.updatePost(p.id, old); again(); s.toast('已復原'); } catch (x) { s.err(x); } });
+        } else {
+          const r = await api.createPost(b); this.sent = true; localStorage.removeItem(DK()); this.$root.close(); again(); s.toast('已發布', null, ['看這則', '#post/' + r.id]);
+        }
+      } catch (e) { bad(e.message); }
     },
   }));
 
-  // ---------- 全部功能（導覽列最右側） ----------
-  A.data('funcPage', () => ({
-    q: '',
-    get groups() {
-      const s = this.$store.s, me = !!s.me, t = nf(this.q).trim();
-      const G = [
-        ['每天會用到', [['feed', '校園動態', '#feed', '公告 貼文 社團 活動'], ['msg', '訊息', '#messages', '聊天 私訊 詢問 問單位'], ['cal', '行程', '#agenda', '行事曆 日曆 校曆 截止 考試'], s.can('post') && ['edit', '發布公告', '@compose', '發文 貼文']]],
-        ['課程', [['search', '找課', '#courses', '查課 選課 通識 教室 老師 空堂'], me && ['grid', '課表', '#timetable', '排課 預選 空堂 衝堂 分享'], me && ['folder', '教材', '#mats', '講義 投影片 筆記']]],
-        ['辦事', [['doc', '開放中的表單', '#feed/forms', '填寫 報名 申請 問卷'], ['form', '我的表單', '#forms', '報名 問卷 申請 試算表 回覆'], s.can('form') && ['plus', '建立表單', '#newform', '問卷 報名'], ['people', '服務與單位', '#service', '處室 電話 分機 請假 報修 成績單'], s.can('root') && ['shield', '帳號與授權', '#admin', '權限 身分組 root']]],
-        ['依單位找', s.org.filter(u => !u.up).map(u => [unitIcon(u), u.name, '#unit/' + u.id, s.org.filter(c => c.up === u.k).map(c => c.name).join(' ')])],
-      ];
-      return G.map(([n, l]) => [n, l.filter(x => x && (!t || nf(x[1] + x[3]).includes(t)))]).filter(x => x[1].length);
-    },
-  }));
-
-  // ---------- 服務與單位 ----------
-  A.data('servicePage', () => ({
-    q: '', who: '生', on: '',
-    subs(k) { return this.$store.s.org.filter(c => c.up === k); },
-    up(u) { return u.up ? this.$store.s.org.find(x => x.k === u.up) : null; },
-    whoT(w) { return [...(w || '生')].map(x => ({ 生: '學生', 職: '教職員', 外: '校外人士' })[x]).join('、'); },
-    get hits() {
-      const s = this.$store.s, t = nf(this.q).trim();
-      const all = s.org.flatMap(u => (u.sv || []).map(v => ({ ...v, unit: u })));
-      return all.filter(v => (v.who || '生').includes(this.who) && (!t || nf([v.t, v.how, v.kw, v.need, v.unit.name].join(' ')).includes(t))).slice(0, 30);
-    },
-    get unit() { return this.$store.s.org.find(u => u.id === this.$store.s.route.arg || u.k === this.$store.s.route.arg); },
-    ask(u, t) { askUnit(u.id, t ? `想請問「${t}」：` : ''); },
-  }));
-
-  registerMore(A);
+  registerMsgs(A);
   registerHome(A);
   wireDialogs();
 });
@@ -299,19 +322,22 @@ const toDo = t => !t.movedTo && t.lastMine === false;
 
 // 行程：加入行程的公告、自己的事件、學校行事曆，合在一起依日期排
 async function agendaItems(s, days = 90) {
-  const [marked, ev] = await Promise.all([api.posts({ filter: 'marked', limit: 50 }), api.events()]);
+  const none = { posts: [], events: [] };
+  const [marked, own, ev] = await Promise.all([s.me ? api.posts({ filter: 'marked', limit: 50 }) : api.posts({ limit: 50 }), s.isSource ? api.posts({ filter: 'mine', limit: 50 }) : none, s.me ? api.events() : none]);
+  if (!s.me) marked.posts = marked.posts.filter(p => p.aud?.g.includes('外')); // 訪客看開放給校外的活動
+  marked.posts = [...new Map([...marked.posts, ...own.posts].map(p => [p.id, p])).values()]; // 單位自己發的公告也在行程裡
   const until = ymd(new Date(Date.now() + days * 864e5)), from = today();
   const l = [
-    ...marked.posts.filter(p => p.ev).map(p => ({ kind: 'post', id: p.id, at: p.ev.at, e: p.ev.end, t: p.ev.t || headline(p.md).slice(0, 20), sub: s.src(p.author).name })),
-    ...marked.posts.filter(p => p.dl && p.dl !== p.ev?.at.slice(0, 10)).map(p => ({ kind: 'dl', id: p.id, at: p.dl, all: true, t: (p.ev?.t || headline(p.md).slice(0, 16)) + ' 截止', sub: s.src(p.author).name })),
+    ...marked.posts.filter(p => p.ev).map(p => ({ kind: 'post', id: p.id, at: p.ev.at, e: p.ev.end, t: p.ev.t || headline(p.md).slice(0, 20), sub: s.src(p.author).name, mine: p.mine })),
+    ...marked.posts.filter(p => p.dl && p.dl !== p.ev?.at.slice(0, 10)).map(p => ({ kind: 'dl', id: p.id, at: p.dl, all: true, t: (p.ev?.t || headline(p.md).slice(0, 16)) + ' 截止', sub: s.src(p.author).name, mine: p.mine })),
     ...ev.events.map(e => ({ kind: 'own', id: e.id, at: e.date + (e.start ? 'T' + e.start : ''), e: e.end, t: e.title, sub: e.note, raw: e, all: !e.start })),
   ];
   // 同一天、同一件事，公告和學校行事曆都有時只留公告那筆（名稱有連續四個字相同就算同一件，學期代號不算）
   const twin = (d, t) => { const k = t.replace(/\d+-\d\s*/, ''); return l.some(x => x.kind !== 'own' && x.at.startsWith(d) && [...k].some((_, i) => i + 4 <= k.length && x.t.includes(k.slice(i, i + 4)))); };
-  l.push(...(s.school?.calendar || []).filter(([d, t]) => !twin(d, t)).map(([d, t, h]) => ({ kind: 'cal', id: d + t, at: d + (h ? 'T' + h : ''), t, sub: '學校行事曆', all: !h })));
+  l.push(...(s.me ? s.school?.calendar || [] : []).filter(([d, t]) => !twin(d, t)).map(([d, t, h]) => ({ kind: 'cal', id: d + t, at: d + (h ? 'T' + h : ''), t, sub: '學校行事曆', all: !h })));
   return l.filter(x => x.at.slice(0, 10) >= from && x.at.slice(0, 10) <= until).sort((a, b) => (a.at.length === 10 ? a.at + 'T00:00' : a.at).localeCompare(b.at.length === 10 ? b.at + 'T00:00' : b.at));
 }
 
-import { registerMore } from './pages.js';
+import { registerMsgs } from './msgs.js';
 import { registerHome } from './home.js';
 export { agendaItems, rank, toDo };

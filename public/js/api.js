@@ -36,7 +36,7 @@ export const api = {
   post: id => call('GET', '/api/posts/' + encodeURIComponent(id)),
   createPost: p => call('POST', '/api/posts', p),
   updatePost: (id, p) => call('PATCH', '/api/posts/' + encodeURIComponent(id), p),
-  pullPost: (id, pulled = true) => call('PATCH', '/api/posts/' + encodeURIComponent(id), { pulled }),
+  pullPost: (id, pulled = true, tell = '') => call('PATCH', '/api/posts/' + encodeURIComponent(id), { pulled, tell }),
   like: (id, on) => toggle(`/api/posts/${encodeURIComponent(id)}/like`, on),
   save: (id, on) => toggle(`/api/posts/${encodeURIComponent(id)}/save`, on),
   mark: (id, on) => toggle(`/api/posts/${encodeURIComponent(id)}/mark`, on),
@@ -68,6 +68,14 @@ export const api = {
   // 課程資料裡站上改過的部分
   courseEdits: () => call('GET', '/api/course-edits'),
 
+  courseVersions: () => call('GET', '/api/courses/versions'),
+  addCourseVersion: v => call('POST', '/api/courses/versions', v),
+  dropCourseVersion: n => call('DELETE', '/api/courses/versions/' + n),
+  courseImpact: ids => call('POST', '/api/courses/impact', { ids }),
+  editCourse: (id, b) => call('PUT', '/api/courses/' + encodeURIComponent(id), b),
+  notifyClass: (id, text) => call('POST', `/api/classes/${encodeURIComponent(id)}/notify`, { text }),
+  setTas: (id, ids) => call('PUT', `/api/classes/${encodeURIComponent(id)}/tas`, { ids }),
+
   // 行程
   events: () => call('GET', '/api/events'),
   createEvent: e => call('POST', '/api/events', e),
@@ -76,6 +84,7 @@ export const api = {
 
   // 教材與我的筆記
   materials: cls => call('GET', '/api/materials' + qs({ cls })),
+  materialCounts: ids => call('GET', '/api/materials/counts' + qs({ ids: ids.join(',') })),
   createMaterial: m => call('POST', '/api/materials', m),
   updateMaterial: (id, m) => call('PATCH', '/api/materials/' + encodeURIComponent(id), m),
   deleteMaterial: id => call('DELETE', '/api/materials/' + encodeURIComponent(id)),
@@ -95,11 +104,13 @@ export const api = {
   accounts: () => call('GET', '/api/admin/accounts'),
   createAccount: a => call('POST', '/api/admin/accounts', a),
   updateAccount: (id, a) => call('PATCH', '/api/admin/accounts/' + encodeURIComponent(id), a),
+  createRole: r => call('POST', '/api/admin/roles', r),
+  deleteRole: k => call('DELETE', '/api/admin/roles/' + encodeURIComponent(k)),
   updateRole: (k, r) => call('PATCH', '/api/admin/roles/' + encodeURIComponent(k), r),
   requests: () => call('GET', '/api/admin/requests'),
   decide: (id, approve, password) => call('POST', '/api/admin/requests/' + encodeURIComponent(id), { approve, password }),
   audit: () => call('GET', '/api/admin/audit'),
 
   // 靜態資料（課程目錄、單位與服務、學校行事曆）
-  staticData: name => fetch(`/data/${name}.json`).then(r => r.json()),
+  staticData: name => fetch(`/data/${name}.json`).then(r => { if (!r.ok) throw new ApiError(r.status, '資料沒有載入成功，請重新整理'); return r.json(); }),
 };

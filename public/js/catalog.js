@@ -24,28 +24,24 @@ let ROWS = null;
 export function catalog(school) {
   SC = school || SC;
   return loading ||= (async () => {
-    const [rows, ed] = await Promise.all([ROWS || api.staticData('courses'), api.courseEdits().catch(() => ({ add: [], del: [], set: {} }))]);
+    const [rows, ed] = await Promise.all([ROWS || api.staticData('courses'), api.courseEdits()]);
     ROWS = rows;
     apply(ed);
     return CAT;
   })().catch(e => { loading = null; throw e; });
 }
-// 站上的修改：add 新增的班、del 下架的課號、set 改過的欄位
+const AT = { cls: 2, name: 3, en: 4, dept: 5, grade: 6, type: 7, credits: 8, people: 9, weeks: 10, hours: 11, teacher: 12, mt: 13, note: 14, abs: 15 };
+const patch = (r, s) => { if (!s) return r; r = [...r]; for (const k in s) if (AT[k]) r[AT[k]] = s[k]; if (s.room != null) r[13] = r[13].map(([d, p]) => [d, p, s.room]); return r; };
+let VER = [];
+export let updated = ''; // 最近一次修改的時間
+// 站上的修改：add 新增的班、del 下架的課號、set 匯入時改過的欄位、edits 單獨修改的課
 export function apply(ed) {
-  const del = new Set(ed.del || []), all = [...ROWS, ...(ed.add || [])];
-  CAT = all.filter(r => !del.has(r[0])).map((r, i) => {
-    const s = ed.set?.[r[0]]; if (!s) return build(r, i);
-    r = [...r];
-    if (s.room != null) r[13] = r[13].map(([d, p]) => [d, p, s.room]);
-    if (s.note != null) r[14] = s.note;
-    if (s.teacher != null) r[12] = s.teacher;
-    if (s.mt) r[13] = s.mt;
-    if (s.people != null) r[9] = s.people;
-    return build(r, i);
-  });
+  const del = new Set(ed.del || []);
+  VER = [...ROWS, ...(ed.add || [])].filter(r => !del.has(r[0])).map(r => patch(r, ed.set?.[r[0]]));
+  CAT = VER.map((r, i) => build(patch(r, ed.edits?.[r[0]]), i)); updated = ed.at || '';
   BY = new Map(CAT.map(c => [c.id, c]));
 }
-export const rowsNow = () => ROWS;
+export const baseRows = () => ROWS, verRows = () => VER; // 學期初的檔案、目前版本（還沒套用單獨修改）
 export const reloadCatalog = () => { loading = null; return catalog(); };
 export const courseOf = id => BY.get(id);
 export const clash = (a, b) => [...a.slots].some(k => b.slots.has(k));

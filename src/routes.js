@@ -133,7 +133,7 @@ async function listPosts({ env, me, url: u }) {
   const filter = u.searchParams.get('filter'); // saved、marked、mine、pinned
   if (['saved', 'marked', 'mine'].includes(filter)) needLogin(me);
   const where = ['p.pulled = 0', 'p.at < ?2'], args = [mid, before];
-  if (source) { where.push(`p.author = ?${args.length + 1}`); args.push(source); }
+  if (source) { where.push(`p.author IN (SELECT value FROM json_each(?${args.length + 1}))`); args.push(JSON.stringify(source.split(',').slice(0, 20))); }
   if (filter === 'saved') where.push('my_save');
   if (filter === 'marked') where.push('my_mark');
   if (filter === 'mine') where.push('p.author = ?1');

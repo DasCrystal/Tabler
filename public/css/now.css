@@ -14,10 +14,11 @@
 .x>.q1{order:1}.x>.q2{order:2}.x>.q3{order:3}.x>.q4{order:4}
 /* 訊息：標題橫跨兩欄 */
 .dmg{display:contents}
-.dm>.tbar,.dm>.nada,.mpage>.tbar,.mpage>p{grid-column:1/-1}
+.dm>.tbar,.dm>.nada{grid-column:1/-1}
 .dm>.tbar,.mpage>.tbar{margin-bottom:0}
-.chip{display:inline-flex;align-items:center;gap:4px;padding:0 4px 0 12px;min-height:36px;background:var(--b2);font-size:var(--t4)}
-span.chip:not(:has(button)){padding-right:12px}
+.mpage{display:flex;flex-direction:column;align-items:stretch;gap:24px}
+#mats{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px 36px;align-items:start}#mats>.nada{grid-column:1/-1}
+@media (max-width:1079px){#mats{grid-template-columns:minmax(0,1fr)}}
 /* 附件 */
 .att.files{display:flex;flex-wrap:wrap;gap:8px}
 .att.files .pic{width:220px;max-width:100%}
@@ -37,14 +38,12 @@ span.chip:not(:has(button)){padding-right:12px}
 #meP{width:min(340px,calc(100vw - 24px));left:auto}
 #meP .stack>.btn{align-self:stretch}
 #meP fieldset{display:flex;flex-direction:column;gap:8px}
-/* 行程：事件用對話框新增，所以清單用整個寬度；只有一顆按鈕時放在右邊 */
-.agp{grid-template-columns:minmax(0,1fr)}
+/* 行程：只有一顆按鈕時放在右邊 */
 .agw{display:flex;flex-direction:column;gap:28px}
 @media (max-width:899px){.agr:not(.own) .df:has(:nth-child(2)){grid-column:auto}}
 /* 標題和內容的距離由頁面的間隔決定 */
 .cpage>.tbar,.tpage>.tbar{margin-bottom:4px}
 .fmpage>.tbar{margin-bottom:0}
-.ttw>.df{gap:8px;align-items:center;flex-wrap:wrap}.ttw>.df h2{margin-right:8px}.ttw>.df .s13{flex:1 0 auto}
 .pk{background:var(--b2)}
 /* 公告下方的按鈕：留言是連結，樣子要和其他按鈕一樣；儲存靠右 */
 .acts a.lk{display:flex;align-items:center;gap:6px;text-decoration:none;color:inherit;font-size:var(--t4)}
@@ -54,3 +53,4 @@ span.chip:not(:has(button)){padding-right:12px}
 .apage .tw table,.sheet table{width:100%;border-spacing:0}
 .apage .tw :is(th,td){text-align:left;padding:4px 12px 4px 0;white-space:nowrap}
 .bub>div{display:contents}.pcard>.stack,.pcard .stack{gap:10px;align-items:flex-start}
+.pg1 aside a.li,.ug a.li{text-decoration:none}

@@ -6,9 +6,9 @@ const cid = v => { if (typeof v !== 'string' || !/^[0-9A-Za-z]{6,20}$/.test(v)) 
 const FIELDS = ['cls', 'name', 'en', 'dept', 'grade', 'type', 'credits', 'people', 'weeks', 'hours', 'teacher', 'mt', 'note', 'abs', 'room'];
 
 export async function courseEdits({ env }) {
-  const v = await one(env.DB, 'SELECT data, at FROM course_versions ORDER BY n DESC LIMIT 1'), d = parse(v?.data, {}), set = { ...(d.set || {}) }; let at = v?.at || '';
-  for (const e of await all(env.DB, 'SELECT id, data, at FROM course_edits')) { set[e.id] = { ...set[e.id], ...parse(e.data, {}) }; if (e.at > at) at = e.at; }
-  return { add: d.add || [], del: d.del || [], set, at };
+  const v = await one(env.DB, 'SELECT data, at FROM course_versions ORDER BY n DESC LIMIT 1'), d = parse(v?.data, {}), edits = {}; let at = v?.at || '';
+  for (const e of await all(env.DB, 'SELECT id, data, at FROM course_edits')) { edits[e.id] = parse(e.data, {}); if (e.at > at) at = e.at; }
+  return { add: d.add || [], del: d.del || [], set: d.set || {}, edits, at }; // edits 是單獨修改的課，蓋在匯入的版本上面
 }
 export async function courseVersions({ env, me }) {
   need(me, 'course');
@@ -81,7 +81,8 @@ export async function listMaterials({ env, me, url: u }) {
 }
 export async function countMaterials({ env, me, url: u }) {
   needLogin(me); const ids = (u.searchParams.get('ids') || '').split(',').filter(Boolean).slice(0, 60).map(cid);
-  return { n: Object.fromEntries((await all(env.DB, `SELECT cls, COUNT(*) n FROM materials WHERE ${SEE} AND private = 0 AND cls IN (SELECT value FROM json_each(?4)) GROUP BY cls`, me.id, ['teacher', 'ta'].includes(me.role) ? 1 : 0, local().slice(0, 10), JSON.stringify(ids))).map(r => [r.cls, r.n])) };
+  const own = await all(env.DB, 'SELECT DISTINCT cls FROM materials WHERE owner = ? AND private = 1 AND gone IS NULL', me.id); // 寫過筆記的課，退選後還是找得到
+  return { notes: own.map(r => r.cls), n: Object.fromEntries((await all(env.DB, `SELECT cls, COUNT(*) n FROM materials WHERE ${SEE} AND private = 0 AND cls IN (SELECT value FROM json_each(?4)) GROUP BY cls`, me.id, ['teacher', 'ta'].includes(me.role) ? 1 : 0, local().slice(0, 10), JSON.stringify(ids))).map(r => [r.cls, r.n])) };
 }
 const matInput = b => [str(b.title, '標題', { max: 80, min: 1 }), str(b.md, '內容', { max: 20000 }), Math.max(0, Math.min(18, Number(b.week) | 0)), date(b.openOn, '公開日期')];
 export async function createMaterial({ env, me, body }) {

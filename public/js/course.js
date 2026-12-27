@@ -1,7 +1,7 @@
 // 找課與課表：查詢、上課時段、教學計劃、換班、拖曳排課、分享。所有計算都在瀏覽器做，改動再存到後端。
 import { api } from './api.js';
 import { esc, ic, nf, ymd, DAY } from './util.js';
-import { CAT, BY, catalog, runs, rng, clash, short } from './catalog.js';
+import { CAT, BY, catalog, reloadCatalog, updated, runs, rng, clash, short } from './catalog.js';
 import { $, $$, copyOf, toast, copy, showDlg, formDlg, wireDialogs } from './dlg.js';
 
 const store = () => window.Alpine.store('s');
@@ -54,6 +54,10 @@ const tPlan = () => ({ k: 'teach', n: '授課課表', ids: store().me?.classes |
 /* 其他頁面要用的課：學生是首頁那張課表，老師是授課班級 */
 export async function myCourses() { await load(); return (is('teacher') ? coursesOf(tPlan()) : coursesOf(stuMain())); }
 export const gradNow = () => { const g = gradOf(stuMain()); return { g, left: creditLeft(g), bar }; };
+export const openCatalog = () => load();
+// 課程資料改過之後重新讀取，畫面上的課表和查詢結果一起更新
+export async function reloadCourses() { await reloadCatalog(); hits.clear(); pages.clear(); ver++; showDate(); results(); if ($('#board')) timetable(); }
+const showDate = () => { $('#cdate').textContent = updated ? ymd(new Date(updated)).replace(/-/g, '/') : store().school.courseDate; };
 export { coursesOf, altsOf, clashNames };
 // 對話裡的課表卡片：先預覽，不會加進自己的課表
 export const planCard = ids => miniBoard(ids.map(i => BY.get(i)).filter(Boolean));
@@ -548,7 +552,7 @@ export async function openPage(r) {
     await load();
     if (r.page === 'courses') {
       if (/^\d-\d+$/.test(r.arg)) setQ({ kw: '', type: '', dept: '', grade: '', sys: '', mode: 'pick', slots: new Set([r.arg]), fav: false }); else { syncOpts(); results(); }
-      $('#cdate').textContent = store().school.courseDate;
+      showDate();
     }
     if (r.page === 'timetable') { timetable(); if (r.arg) setTimeout(() => $(r.arg === 'grad' ? '#grad' : '#got')?.scrollIntoView(), 60); }
     if (r.page === 'shared') {

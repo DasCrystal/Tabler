@@ -53,7 +53,7 @@
   <a href="#messages" data-nav="messages" :aria-current="['messages','forms','form','newform'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-msg"/></svg><span>訊息</span><span class="badge" aria-label="未讀訊息" x-show="$store.s.unread" x-text="$store.s.unread"></span></a>
   <a href="#courses" data-nav="courses" :aria-current="['courses','timetable','mats','shared'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-book"/></svg><span>課程</span></a>
   <a href="#agenda" data-nav="agenda" :aria-current="$store.s.route.page==='agenda'&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-cal"/></svg><span>行程</span></a>
-  <a href="#admin" data-nav="admin" x-show="$store.s.can('root')" :aria-current="$store.s.route.page==='admin'&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-shield"/></svg><span>管理</span></a>
+  <a :href="$store.s.can('root')?'#admin':'#courseadmin'" data-nav="admin" x-show="$store.s.can('root')||$store.s.can('course')" :aria-current="['admin','courseadmin'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-shield"/></svg><span>管理</span></a>
   <a href="#func" data-nav="func" :aria-current="['func','service','unit'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
 </nav>
 <button type="button" class="hi2" @click="meClick($el)" :aria-label="$store.s.me?hello+'開啟帳戶選單':'您尚未登入，點此登入'"><span class="hin"><b x-text="hello"></b><span class="s13" x-text="sub"></span></span><span x-html="NOW.ic($store.s.me?'down':'login',20)"></span></button>
@@ -64,7 +64,7 @@
   <a href="#messages" :aria-current="['messages','forms','form','newform'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-msg"/></svg><span>訊息</span><span class="badge" x-show="$store.s.unread" x-text="$store.s.unread"></span></a>
   <a href="#courses" :aria-current="['courses','timetable','mats','shared'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-book"/></svg><span>課程</span></a>
   <a href="#agenda" :aria-current="$store.s.route.page==='agenda'&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-cal"/></svg><span>行程</span></a>
-  <a href="#func" :aria-current="['func','service','unit','admin'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
+  <a href="#func" :aria-current="['func','service','unit','admin','courseadmin'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
 </nav>
 <main class="w" id="main" tabindex="-1">
 <header class="top">
@@ -96,47 +96,32 @@
 
 <!-- 單則公告 -->
 <section class="ppage" x-data="postPage" x-show="$store.s.route.page==='post'" x-cloak>
-  <div class="phd"><button class="ib back" type="button" @click="history.length>1?history.back():$store.s.go('#feed')" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1>公告</h1></div>
+  <h1 class="vh">公告</h1><button type="button" class="btn bk2" @click="$store.s.go($store.s.back.h)"><span x-html="NOW.ic('back')"></span><span x-text="'返回'+from"></span></button>
   <p x-show="gone" x-text="gone"></p>
-  <template x-if="p"><div @act="act($event)">
+  <template x-if="p"><div class="pg1" @act="act($event)"><div>
     <now-post x-effect="$el.data={post:p,src:$store.s.src(p.author),me:$store.s.me,full:true,following:$store.s.follows.includes(p.author)}"></now-post>
     <section class="blk cmt"><h2 x-text="`留言 ${p.comments}`"></h2>
       <template x-for="c in p.commentList" :key="c.id"><div class="row2"><span class="pa" :style="`background:var(${c.color||'--d4'})`" x-text="c.ini||'?'"></span><div><span class="b" x-text="c.name||c.author"></span> <span class="s12 mu" x-text="NOW.rel(c.at)"></span><p x-text="c.body"></p></div><button class="btn sm" type="button" x-show="$store.s.me&&(c.author===$store.s.me.id||p.mine)" @click="rm(c)">刪除</button></div></template>
       <form class="mrow" @submit.prevent="send()" x-show="$store.s.me"><label class="field"><span class="vh">留言</span><input class="tin" x-model="cm" maxlength="1000" placeholder="留言"></label><button class="btn dk" type="submit">送出</button></form>
       <p class="s13" x-show="!$store.s.me"><button class="btn sm" type="button" @click="$store.s.needLogin()">登入</button> 後可以留言。</p>
-    </section>
+    </section></div>
+    <aside><template x-for="[t,l] in [[$store.s.src(p.author).name+'的其他公告',more],['跑馬燈上的公告',other]].filter(x=>x[1].length)" :key="t"><div><h2 x-text="t"></h2><div><template x-for="x in l" :key="x.id"><a class="li" :href="'#post/'+x.id"><span class="s13" x-text="$store.s.src(x.author).name"></span><b x-text="head(x)"></b></a></template></div></div></template></aside>
   </div></template>
 </section>
 
-<!-- 全部功能 -->
-<section class="fnpage" x-data="funcPage" x-show="$store.s.route.page==='func'" x-cloak>
+<!-- 全部功能、服務與單位，內容由 js/units.js 畫 -->
+<section class="fnpage" x-data x-show="$store.s.route.page==='func'" x-cloak>
   <div class="phd"><h1>全部功能</h1></div>
-  <label class="field big"><span x-html="NOW.ic('search')"></span><span class="vh">找功能或想辦的事</span><input type="search" x-model="q" placeholder="例如：請假、報修、空堂、換班" autocomplete="off"></label>
-  <div id="fnR" aria-live="polite"><template x-for="[n,l] in groups" :key="n"><section class="fng"><h2 x-text="n"></h2><div class="fnl"><template x-for="f in l" :key="f[2]"><a class="fn" :href="f[2]" @click="if(f[2]==='@compose'){$event.preventDefault();$dispatch('now:compose')}"><span x-html="NOW.ic(f[0],24)"></span><span x-text="f[1]"></span></a></template></div></section></template></div>
-  <div class="empty" x-show="q&&!groups.length"><p>沒有找到「<span x-text="q"></span>」。換個說法，或到服務與單位依單位找。</p><a class="btn" href="#service">服務與單位</a></div>
+  <label class="field big"><span x-html="NOW.ic('search')"></span><span class="vh">找功能或想辦的事</span><input type="search" id="fnk" placeholder="例如：請假、報修、空堂、換班" autocomplete="off"></label>
+  <div id="fnR" aria-live="polite"></div>
 </section>
-
-<!-- 服務與單位 -->
-<section class="spage" x-data="servicePage" x-show="['service','unit'].includes($store.s.route.page)" x-cloak>
-  <template x-if="$store.s.route.page==='service'"><div class="spage">
-    <div class="phd"><h1>服務與單位</h1></div>
-    <label class="field big"><span x-html="NOW.ic('search')"></span><span class="vh">想辦什麼事</span><input type="search" x-model="q" placeholder="例如：請假、報修、成績單" autocomplete="off"></label>
-    <div class="spg"><section class="svs"><div class="seg" role="group" aria-label="身分"><template x-for="w in [['生','學生'],['職','教職員'],['外','校外人士']]"><button type="button" :aria-pressed="who===w[0]" @click="who=w[0]" x-text="w[1]"></button></template></div>
-      <h2 x-text="q?`找到 ${hits.length} 項服務`:whoT(who)+'可以辦的事'"></h2>
-      <div class="svl"><template x-for="v in hits" :key="v.unit.k+v.t"><article class="sv" :class="on===v.t&&'on'"><button type="button" class="svh" @click="on=on===v.t?'':v.t" :aria-expanded="on===v.t"><svg width="24" height="24" aria-hidden="true"><use :href="'#i-'+NOW.unitIcon(v.unit)"/></svg><span><b x-text="v.t"></b><span class="s13" x-text="v.unit.name+'　'+whoT(v.who)"></span></span><svg width="20" height="20" aria-hidden="true"><use href="#i-down"/></svg></button>
-        <template x-if="on===v.t"><div class="svb"><p x-text="v.how"></p><dl class="kv"><dt>要準備</dt><dd x-text="v.need||'不用另外準備'"></dd><dt>服務時間</dt><dd x-text="v.unit.h||'—'"></dd><dt>電話</dt><dd x-text="'02-2822-7101 轉 '+(v.unit.ext||'—')"></dd><dt>地點</dt><dd x-text="v.unit.at||'—'"></dd></dl><div class="df"><button class="btn dk" type="button" @click="ask(v.unit,v.t)"><svg width="20" height="20" aria-hidden="true"><use href="#i-send"/></svg>傳訊息</button><a class="btn" :href="'#unit/'+v.unit.id">單位介紹</a></div></div></template></article></template>
-      <div class="empty" x-show="!hits.length"><p>沒有找到。換個說法，或打總機 02-2822-7101，由總機轉接。</p></div></div></section>
-      <section class="orgs"><h2>依單位找</h2><div id="org"><template x-for="u in $store.s.org.filter(u=>!u.up)" :key="u.k"><section><button type="button" class="orh" @click="$store.s.go('#unit/'+u.id)"><svg width="24" height="24" aria-hidden="true"><use :href="'#i-'+NOW.unitIcon(u)"/></svg><b x-text="u.name"></b></button><div x-show="subs(u.k).length"><template x-for="c in subs(u.k)" :key="c.k"><button type="button" @click="$store.s.go('#unit/'+c.id)" x-text="c.name"></button></template></div></section></template></div></section></div>
-  </div></template>
-  <template x-if="$store.s.route.page==='unit'&&unit"><div class="upage">
-    <a class="bk" href="#service"><svg width="20" height="20" aria-hidden="true"><use href="#i-back"/></svg>全部單位</a>
-    <div class="uh"><h1 x-text="unit.name"></h1><dl class="kv"><template x-if="up(unit)"><dt>隸屬</dt></template><template x-if="up(unit)"><dd x-text="up(unit).name"></dd></template><dt>電話</dt><dd x-text="'02-2822-7101 轉 '+(unit.ext||'—')"></dd><dt>地點</dt><dd x-text="unit.at||'—'"></dd><dt>服務時間</dt><dd x-text="unit.h||'—'"></dd></dl>
-      <div class="df"><button class="btn" type="button" @click="ask(unit)"><svg width="20" height="20" aria-hidden="true"><use href="#i-send"/></svg>傳訊息</button></div></div>
-    <div class="ug"><section><h2>負責的事</h2><div class="svl"><template x-for="v in unit.sv||[]" :key="v.t"><article class="sv" :class="on===v.t&&'on'"><button type="button" class="svh" @click="on=on===v.t?'':v.t" :aria-expanded="on===v.t"><svg width="24" height="24" aria-hidden="true"><use :href="'#i-'+NOW.unitIcon(unit)"/></svg><span><b x-text="v.t"></b><span class="s13" x-text="unit.name+'　'+whoT(v.who)"></span></span><svg width="20" height="20" aria-hidden="true"><use href="#i-down"/></svg></button>
-        <template x-if="on===v.t"><div class="svb"><p x-text="v.how"></p><dl class="kv"><dt>要準備</dt><dd x-text="v.need||'不用另外準備'"></dd><dt>服務時間</dt><dd x-text="unit.h||'—'"></dd><dt>電話</dt><dd x-text="'02-2822-7101 轉 '+(unit.ext||'—')"></dd><dt>地點</dt><dd x-text="unit.at||'—'"></dd></dl><div class="df"><button class="btn dk" type="button" @click="ask(unit,v.t)"><svg width="20" height="20" aria-hidden="true"><use href="#i-send"/></svg>傳訊息</button></div></div></template></article></template><p x-show="!(unit.sv||[]).length">這個單位還沒有列出服務，可以傳訊息詢問。</p></div></section>
-      <section x-show="subs(unit.k).length||up(unit)"><h2 x-text="subs(unit.k).length?'所屬各組':'同處的單位'"></h2><div class="row"><template x-for="c in subs(unit.k).length?subs(unit.k):[up(unit),...subs(unit.up)].filter(x=>x&&x.k!==unit.k)" :key="c.k"><a class="btn" :href="'#unit/'+c.id" x-text="c.name"></a></template></div></section></div>
-  </div></template>
+<section class="spage" x-data x-show="$store.s.route.page==='service'" x-cloak>
+  <div class="phd"><h1>服務與單位</h1></div>
+  <label class="field big"><span x-html="NOW.ic('search')"></span><span class="vh">想辦什麼事</span><input type="search" id="svk" placeholder="例如：請假、報修、成績單" autocomplete="off"></label>
+  <div class="spg"><section class="svs"><div class="seg" role="group" aria-label="身分" id="svWho"><button type="button" data-v="生">學生</button><button type="button" data-v="職">教職員</button><button type="button" data-v="外">校外人士</button></div><div id="svR" aria-live="polite"></div></section>
+    <section class="orgs"><h2>依單位找</h2><div id="org"></div></section></div>
 </section>
+<section class="spage" x-data x-show="$store.s.route.page==='unit'" x-cloak><div class="upage" id="unit"></div></section>
 
 <!-- 訊息 -->
 <section class="dm" x-data="msgPage" x-show="$store.s.route.page==='messages'" x-cloak :data-open="cur?'chat':null">
@@ -201,82 +186,22 @@
 </section>
 
 <!-- 課程：教材與我的筆記 -->
-<section class="mpage" x-data="matsPage" x-show="$store.s.route.page==='mats'" x-cloak>
+<section class="mpage" x-data x-show="$store.s.route.page==='mats'" x-cloak>
   <div class="phd tbar"><h1>課程</h1><nav class="seg ctabs" aria-label="課程"><a href="#courses"><svg width="20" height="20" aria-hidden="true"><use href="#i-search"/></svg>找課</a><a href="#timetable" x-show="!$store.s.me||[&#39;student&#39;,&#39;teacher&#39;,&#39;ta&#39;].includes($store.s.role)"><svg width="20" height="20" aria-hidden="true"><use href="#i-grid"/></svg>課表</a><a href="#mats" aria-current=page x-show="!$store.s.me||[&#39;student&#39;,&#39;teacher&#39;,&#39;ta&#39;].includes($store.s.role)"><svg width="20" height="20" aria-hidden="true"><use href="#i-folder"/></svg>教材</a></nav></div>
-  <template x-if="!$store.s.me"><p>登入後可以看修課的教材，也能寫只有自己看得到的筆記。</p></template>
-  <template x-if="$store.s.me&&!classes.length"><div class="blk nada"><h2>還沒有課程</h2><p>把課加進課表後，教材會出現在這裡。</p><a class="btn dk" href="#courses">去找課</a></div></template>
-  <template x-if="$store.s.me&&classes.length"><nav class="mls" aria-label="課程"><template x-for="c in classes" :key="c.id"><button type="button" :aria-pressed="cls===c.id" @click="cls=c.id;loadList()"><b x-text="c.name"></b><span class="s13" x-text="c.cls"></span></button></template></nav></template>
-  <template x-if="$store.s.me&&classes.length"><div class="mbd">
-    <label class="sel msel"><span class="vh">課程</span><select x-model="cls" @change="loadList()"><template x-for="c in classes" :key="c.id"><option :value="c.id" x-text="`${c.name}（${c.cls}）`" :selected="cls===c.id"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></label>
-    <template x-if="cls"><div class="stack">
-      <div class="df"><h2 class="grow">教材</h2><button class="btn dk sm" type="button" x-show="canPost" @click="newOne(false)"><span x-html="NOW.ic('plus',16)"></span>放教材</button></div>
-      <template x-for="m in pub" :key="m.id"><article class="mt"><div class="mth"><h4 x-text="m.title"></h4><span class="s12 mu" x-text="`${m.ownerName||''}　${NOW.clock(m.at)}`"></span></div><now-md x-effect="$el.text=m.md"></now-md><now-files x-effect="$el.files=m.att"></now-files>
-        <div class="df" x-show="canPost||m.owner===$store.s.me.id"><button class="btn sm" type="button" @click="edit(m)">修改</button><button class="btn sm" type="button" @click="remove(m)">刪除</button></div></article></template>
-      <p class="s13" x-show="!pub.length">老師或助教還沒有放教材。</p>
-      <div class="df"><h2 class="grow">我的筆記</h2><button class="btn sm" type="button" @click="newOne(true)"><span x-html="NOW.ic('plus',16)"></span>寫筆記</button></div>
-      <p class="s13">筆記只有你自己看得到。</p>
-      <template x-for="m in notes" :key="m.id"><article class="mt"><div class="mth"><h4 x-text="m.title"></h4><span class="s12 mu" x-text="NOW.clock(m.at)"></span></div><now-md x-effect="$el.text=m.md"></now-md><now-files x-effect="$el.files=m.att"></now-files><div class="df"><button class="btn sm" type="button" @click="edit(m)">修改</button><button class="btn sm" type="button" @click="remove(m)">刪除</button></div></article></template>
-    </div></template>
-  </div></template>
-  <dialog class="dlg wdlg" x-ref="ed"><template x-if="ed"><form @submit.prevent="save()"><div class="dh2"><h2 x-text="ed.id?'修改':(ed.private?'寫筆記':'放教材')"></h2><button class="ib" type="button" @click="$refs.ed.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
-    <div class="dlgs stack"><label class="fl"><span class="s13">標題</span><input class="tin" x-model="ed.title" maxlength="80" required></label><label class="fl"><span class="s13">內容（可以用清單、粗體、表格）</span><textarea class="tin" x-model="ed.md" rows="8"></textarea></label>
-      <template x-if="ed.id"><div class="stack"><template x-for="a in ed.att.filter(a=>a.id)"><label class="chk"><input type="checkbox" :value="a.id" x-model="ed.keep"><span x-text="'保留 '+a.name"></span></label></template></div></template>
-      <div><label class="btn"><span x-html="NOW.ic('clip')"></span>加入檔案<input class="vh" type="file" multiple @change="files($event)"></label> <span class="s13" x-show="up">上傳中…</span><template x-for="a in att"><span class="chip" x-text="a.name"></span></template></div></div>
-    <div class="df"><button class="btn" type="button" @click="$refs.ed.close()">取消</button><button class="btn dk grow" type="submit">儲存</button></div></form></template></dialog>
+  <div id="mats"></div>
 </section>
 
-<!-- 行程 -->
-<section class="tpage" x-data="agendaPage" x-show="$store.s.route.page==='agenda'" x-cloak>
-  <div class="phd"><h1>行程</h1><div class="seg" role="group" aria-label="顯示內容" x-show="$store.s.me"><button type="button" :aria-pressed="!noClass" @click="noClass=false">全部</button><button type="button" :aria-pressed="noClass" @click="noClass=true">不含上課</button></div><button class="btn dk sm" type="button" @click="newEv()"><span x-html="NOW.ic('plus',16)"></span>新增事件</button></div>
-  <div class="agp"><section class="agw">
-    <template x-for="d in days" :key="d.k"><section class="ag"><h3><b x-text="NOW.dayName(d.k)"></b><span x-text="NOW.left(d.k)"></span><button type="button" class="btn sm agn" x-show="$store.s.me" @click="newEv(d.k)" :aria-label="`在 ${NOW.dayName(d.k)} 新增事件`"><span x-html="NOW.ic('plus',16)"></span>新增</button></h3>
-      <div><template x-for="x in d.l" :key="x.kind+x.id+x.at">
-        <div>
-          <template x-for="g in d.gaps.filter(g=>g.before===x.id+x.at)"><button type="button" class="agi" @click="newEv(d.k,hhmm(g.from),hhmm(Math.min(g.to,g.from+60)))" :aria-label="`${hhmm(g.from)} 到 ${hhmm(g.to)} 有空，插入事件`"><span class="num" x-text="`${hhmm(g.from)}–${hhmm(g.to)}`"></span><span><span x-html="NOW.ic('plus',16)"></span>插入事件</span></button></template>
-          <div class="agr" :class="x.kind"><span class="num" x-text="x.all||x.at.length===10?(x.kind==='dl'?'截止':'全天'):NOW.hm(x.at)+(x.e?`–${x.e}`:'')"></span>
-            <span class="agm"><template x-if="x.kind==='post'||x.kind==='dl'"><a class="nm" :href="'#post/'+x.id" x-text="x.t"></a></template><template x-if="!['post','dl'].includes(x.kind)"><b x-text="x.t"></b></template><span class="s13" x-text="x.sub"></span><span class="s13 cl2" x-show="overlap(x,d.l).length" x-text="'和'+overlap(x,d.l).join('、')+'重疊'"></span></span>
-            <span class="df" x-show="['own','post','dl'].includes(x.kind)"><button type="button" class="btn sm" x-show="x.kind==='own'" @click="editEv(x)">修改</button><button type="button" class="btn sm" @click="rm(x)">移除</button></span></div>
-        </div>
-      </template></div></section></template>
-    <p x-show="!days.length">接下來沒有行程。看到有日期的公告時，按「加入行程」就會出現在這裡。</p>
-  </section></div>
-  <dialog class="dlg" x-ref="ef"><template x-if="ev"><form @submit.prevent="saveEv()"><div class="dh2"><h2 x-text="ev.id?'修改事件':'新增事件'"></h2><button class="ib" type="button" @click="$refs.ef.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
-    <div class="dlgs stack"><label class="fl"><span class="s13">名稱</span><input class="tin" x-model="ev.title" maxlength="40" required></label><label class="fl"><span class="s13">日期</span><input class="tin" type="date" x-model="ev.date" required></label>
-      <div class="f2"><label class="fl"><span class="s13">開始時間（可不填）</span><input class="tin" type="time" x-model="ev.start"></label><label class="fl"><span class="s13">結束時間</span><input class="tin" type="time" x-model="ev.end"></label></div>
-      <label class="fl"><span class="s13">備註</span><input class="tin" x-model="ev.note" maxlength="500"></label><p class="cl2" role="alert" x-text="msg"></p></div>
-    <div class="df"><button class="btn" type="button" @click="$refs.ef.close()">取消</button><button class="btn dk grow" type="submit">儲存</button></div></form></template></dialog>
+<!-- 行程，內容由 js/agenda.js 畫 -->
+<section class="tpage" x-data x-show="$store.s.route.page==='agenda'" x-cloak>
+  <div class="phd"><h1>行程</h1><div class="seg" role="group" aria-label="顯示內容" id="agSeg"><button type="button" data-v="all">全部</button><button type="button" data-v="noc">不含上課</button></div></div>
+  <div class="agp"><section class="agw"><div id="agL"></div></section><form class="blk evf" id="agF"></form></div>
 </section>
 
-<!-- root：帳號、身分組、申請、紀錄 -->
-<section class="apage" x-data="rootPage" x-show="$store.s.route.page==='admin'" x-cloak>
-  <div class="phd"><h1>帳號與授權</h1></div>
-  <template x-if="!$store.s.can('root')"><p>需要 root 權限。</p></template>
-  <template x-if="$store.s.can('root')"><div class="stack">
-    <div class="seg" role="group" aria-label="管理項目"><template x-for="t in [['acc','帳號'],['role','身分組'],['req','申請'],['log','異動紀錄']]"><button type="button" :aria-pressed="tab===t[0]" @click="tab=t[0]" x-text="t[1]+(t[0]==='req'&&reqs.filter(r=>r.status==='pending').length?`（${reqs.filter(r=>r.status==='pending').length}）`:'')"></button></template></div>
-    <div x-show="tab==='acc'" class="stack">
-      <div class="df"><label class="field grow"><span x-html="NOW.ic('search')"></span><span class="vh">找帳號</span><input x-model="q" placeholder="帳號或名稱"></label><span class="sel"><select x-model="role"><option value="">全部身分組</option><template x-for="r in $store.s.roles"><option :value="r.k" x-text="`${r.name}（${count(r.k)}）`"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span><button class="btn dk" type="button" @click="open()"><span x-html="NOW.ic('plus')"></span>新增帳號</button></div>
-      <div class="tw"><table><tr><th>帳號</th><th>名稱</th><th>身分組</th><th>所屬單位</th><th>狀態</th><th></th></tr>
-        <template x-for="a in shown" :key="a.id"><tr><td class="num" x-text="a.id"></td><td x-text="a.name"></td><td x-text="NOW.ROLENAME[a.role]||a.role"></td><td x-text="a.unit||''"></td><td x-text="a.active?'啟用':'停用'"></td><td><button class="btn sm" type="button" @click="open(a)">修改</button></td></tr></template></table></div>
-    </div>
-    <div x-show="tab==='role'" class="stack"><template x-for="r in $store.s.roles.filter(r=>r.k!=='root')" :key="r.k"><div class="blk"><h3 x-text="r.name"></h3><p class="s13" x-text="r.descr"></p>
-      <div class="f3"><template x-for="p in perms"><label class="fl"><span class="s13" x-text="p[1]"></span><span class="sel"><select :value="r.perms[p[0]]||''" @change="setRole(r,p[0],$event.target.value)"><template x-for="v in p[2]"><option :value="v" x-text="scopes[v]" :selected="(r.perms[p[0]]||'')===v"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></template></div></div></template>
-      <p class="s13">例如把「學生」的「建立表單」改成「不允許」，學生就不能建立表單。</p></div>
-    <div x-show="tab==='req'" class="stack"><template x-for="r in reqs" :key="r.id"><div class="blk"><div class="df"><h3 class="grow" x-text="r.title"></h3><span class="s12 mu" x-text="`${r.by}　${NOW.clock(r.at)}`"></span></div><p class="s13" x-text="r.data.note||''"></p>
-      <div class="df" x-show="r.status==='pending'"><button class="btn dk sm" type="button" @click="decide(r,true)">核准</button><button class="btn sm" type="button" @click="decide(r,false)">退回</button></div><p class="s13" x-show="r.status!=='pending'" x-text="r.status==='approved'?'已核准':'已退回'"></p></div></template><p x-show="!reqs.length" class="s13">沒有申請。</p></div>
-    <div x-show="tab==='log'" class="tw"><table><tr><th>時間</th><th>誰</th><th>動作</th><th>內容</th></tr><template x-for="l in logs" :key="l.id"><tr><td class="num" x-text="NOW.clock(l.at)"></td><td x-text="l.actor"></td><td x-text="l.action"></td><td x-text="l.detail"></td></tr></template></table></div>
-  </div></template>
-  <dialog class="dlg wdlg" x-ref="ad"><template x-if="ed"><form @submit.prevent="save()"><div class="dh2"><h2 x-text="ed.isNew?'新增帳號':`修改 ${ed.id}`"></h2><button class="ib" type="button" @click="$refs.ad.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
-    <div class="dlgs stack">
-      <div class="f2"><label class="fl" x-show="ed.isNew"><span class="s13">帳號（英文小寫）</span><input class="tin" x-model="ed.id" pattern="[a-z0-9._-]+"></label><label class="fl"><span class="s13">名稱</span><input class="tin" x-model="ed.name" required></label></div>
-      <div class="f2"><label class="fl"><span class="s13">身分組</span><span class="sel"><select x-model="ed.role"><template x-for="r in $store.s.roles"><option :value="r.k" x-text="r.name" :selected="ed.role===r.k"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
-        <label class="fl"><span class="s13">所屬單位或社團</span><span class="sel"><select x-model="ed.unit"><option value="">無</option><template x-for="u in units"><option :value="u.id" x-text="u.name" :selected="ed.unit===u.id"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></div>
-      <label class="fl" x-show="['teacher','ta'].includes(ed.role)"><span class="s13">負責的班級（課號，空白分隔）</span><input class="tin" x-model="ed.classes"></label>
-      <fieldset><legend>這個帳號自己的授權（沒改就跟著身分組）</legend><div class="f3"><template x-for="p in perms"><label class="fl"><span class="s13" x-text="p[1]"></span><span class="sel"><select :value="ed.perms[p[0]]??'__'" @change="ed.perms[p[0]]=$event.target.value"><option value="__" x-text="`跟著身分組（${scopes[eff(p[0])]}）`"></option><template x-for="v in p[2]"><option :value="v" x-text="scopes[v]" :selected="ed.perms[p[0]]===v"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></template></div></fieldset>
-      <label class="fl"><span class="s13" x-text="ed.isNew?'初始密碼（至少 10 個字）':'重設密碼（不改就留空）'"></span><input class="tin" type="password" x-model="ed.password" autocomplete="new-password"></label>
-      <label class="chk"><input type="checkbox" x-model="ed.active">啟用</label>
-      <p class="cl2" role="alert" x-text="msg"></p></div>
-    <div class="df"><button class="btn" type="button" @click="$refs.ad.close()">取消</button><button class="btn dk grow" type="submit">儲存</button></div></form></template></dialog>
-</section>
+<!-- 課程資料管理，內容由 js/courseadmin.js 畫 -->
+<section class="apage" x-data x-show="$store.s.route.page==='courseadmin'" x-cloak><div class="phd"><h1>課程資料管理</h1></div><div id="cad" class="stack"></div></section>
+
+<!-- 帳號與身分，內容由 js/root.js 畫 -->
+<section class="apage" x-data x-show="$store.s.route.page==='admin'" x-cloak id="acc"></section>
 
 </main>
 <svg class="sky" viewBox="0 0 1280 151" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M0 104C90 70 130 60 190 84S300 46 372 40s96 46 150 38 96-44 160-30 92 44 150 34 120-50 190-36 120 50 258 30"/><path fill="var(--bg,#fff)" d="M120 150V88h130V150z"/><path d="M132 100h8v9h-8z"/><path d="M148 100h8v9h-8z"/><path d="M165 100h8v9h-8z"/><path d="M181 100h8v9h-8z"/><path d="M197 100h8v9h-8z"/><path d="M214 100h8v9h-8z"/><path d="M230 100h8v9h-8z"/><path d="M132 118h8v9h-8z"/><path d="M148 118h8v9h-8z"/><path d="M165 118h8v9h-8z"/><path d="M181 118h8v9h-8z"/><path d="M197 118h8v9h-8z"/><path d="M214 118h8v9h-8z"/><path d="M230 118h8v9h-8z"/><path d="M160 150v-20h20v20M120 88l8-8h114l8 8"/><path fill="var(--bg,#fff)" d="M270 150V54h70V150z"/><path d="M284 66h8v8h-8z"/><path d="M301 66h8v8h-8z"/><path d="M318 66h8v8h-8z"/><path d="M284 80h8v8h-8z"/><path d="M301 80h8v8h-8z"/><path d="M318 80h8v8h-8z"/><path d="M284 94h8v8h-8z"/><path d="M301 94h8v8h-8z"/><path d="M318 94h8v8h-8z"/><path d="M284 108h8v8h-8z"/><path d="M301 108h8v8h-8z"/><path d="M318 108h8v8h-8z"/><path d="M284 122h8v8h-8z"/><path d="M301 122h8v8h-8z"/><path d="M318 122h8v8h-8z"/><path d="M296 54v-14h18v14M305 28v12M299 34h12"/><path fill="var(--bg,#fff)" d="M356 150V76h160V150z"/><path d="M368 88h8v9h-8z"/><path d="M384 88h8v9h-8z"/><path d="M400 88h8v9h-8z"/><path d="M416 88h8v9h-8z"/><path d="M432 88h8v9h-8z"/><path d="M448 88h8v9h-8z"/><path d="M464 88h8v9h-8z"/><path d="M480 88h8v9h-8z"/><path d="M496 88h8v9h-8z"/><path d="M368 104h8v9h-8z"/><path d="M384 104h8v9h-8z"/><path d="M400 104h8v9h-8z"/><path d="M416 104h8v9h-8z"/><path d="M432 104h8v9h-8z"/><path d="M448 104h8v9h-8z"/><path d="M464 104h8v9h-8z"/><path d="M480 104h8v9h-8z"/><path d="M496 104h8v9h-8z"/><path d="M368 120h8v9h-8z"/><path d="M384 120h8v9h-8z"/><path d="M400 120h8v9h-8z"/><path d="M416 120h8v9h-8z"/><path d="M432 120h8v9h-8z"/><path d="M448 120h8v9h-8z"/><path d="M464 120h8v9h-8z"/><path d="M480 120h8v9h-8z"/><path d="M496 120h8v9h-8z"/><path d="M420 150v-22h30v22M356 76h160M414 128h42"/><path fill="var(--bg,#fff)" d="M980 150V46h96V150z"/><path d="M992 58h8v8h-8z"/><path d="M1008 58h8v8h-8z"/><path d="M1024 58h8v8h-8z"/><path d="M1040 58h8v8h-8z"/><path d="M1056 58h8v8h-8z"/><path d="M992 71h8v8h-8z"/><path d="M1008 71h8v8h-8z"/><path d="M1024 71h8v8h-8z"/><path d="M1040 71h8v8h-8z"/><path d="M1056 71h8v8h-8z"/><path d="M992 84h8v8h-8z"/><path d="M1008 84h8v8h-8z"/><path d="M1024 84h8v8h-8z"/><path d="M1040 84h8v8h-8z"/><path d="M1056 84h8v8h-8z"/><path d="M992 97h8v8h-8z"/><path d="M1008 97h8v8h-8z"/><path d="M1024 97h8v8h-8z"/><path d="M1040 97h8v8h-8z"/><path d="M1056 97h8v8h-8z"/><path d="M992 110h8v8h-8z"/><path d="M1008 110h8v8h-8z"/><path d="M1024 110h8v8h-8z"/><path d="M1040 110h8v8h-8z"/><path d="M1056 110h8v8h-8z"/><path d="M992 123h8v8h-8z"/><path d="M1008 123h8v8h-8z"/><path d="M1024 123h8v8h-8z"/><path d="M1040 123h8v8h-8z"/><path d="M1056 123h8v8h-8z"/><path d="M980 46h96M1010 46v-12h36v12M1028 18v16M1020 26h16"/><path fill="var(--bg,#fff)" d="M1092 150V92h120V150z"/><path d="M1105 104h8v9h-8z"/><path d="M1122 104h8v9h-8z"/><path d="M1139 104h8v9h-8z"/><path d="M1157 104h8v9h-8z"/><path d="M1174 104h8v9h-8z"/><path d="M1191 104h8v9h-8z"/><path d="M1105 120h8v9h-8z"/><path d="M1122 120h8v9h-8z"/><path d="M1139 120h8v9h-8z"/><path d="M1157 120h8v9h-8z"/><path d="M1174 120h8v9h-8z"/><path d="M1191 120h8v9h-8z"/><path d="M1140 150v-20h24v20M1092 92l60-16 60 16"/><path d="M60 150v-20M60 135c-18 2-19-22-5-23 2-13 16-13 14-2 18 2 11 24-9 24"/><path d="M88 150v-15M88 138c-14 2-15-17-4-18 2-10 12-10 11-2 14 2 9 18-7 18"/><path d="M540 150v-18M540 136c-17 2-18-20-5-21 2-12 14-12 13-2 16 2 10 22-8 22"/><path d="M566 150v-22M566 132c-21 2-22-25-6-26 2-15 18-15 16-2 20 2 13 27-10 27"/><path d="M930 150v-21M930 134c-19 2-20-23-6-24 2-14 17-14 15-2 18 2 12 25-9 25"/><path d="M956 150v-15M956 138c-14 2-15-17-4-18 2-10 12-10 11-2 14 2 9 18-7 18"/><path d="M1236 150v-22M1236 133c-20 2-21-24-6-25 2-14 17-14 15-2 19 2 12 26-10 26"/><path d="M640 150v-26h44v26M634 124h56M662 124v-6M654 118h16M656 118l4-26h5l4 26M660 92l-10 12M665 92l12-14M658 82a5 5 0 1 0 10 0 5 5 0 1 0-10 0"/><path d="M0 150H1280"/><g transform="translate(735 89.1) scale(1.05)" stroke-width="1.43"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g><g transform="translate(772 65.9) scale(1.45)" stroke-width="1.03"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g><g transform="translate(826 97.8) scale(0.9)" stroke-width="1.67"><path d="M31 58c-1-15-1-22 1-30M32 28C18 26 14 15 18 8c8-3 24 0 32-6 3 14-4 27-18 26zM32 27c1-6 3-10 7-14M31 48c-8-2-13-8-14-15 8 1 13 6 14 15zM32 52c7-1 13-6 15-13-8 0-14 5-15 13"/></g></g></svg>
@@ -311,27 +236,28 @@
 </dialog>
 
 <!-- 發布、編輯公告 -->
-<dialog class="dlg wdlg" aria-labelledby="cmpT" x-data="composeDlg">
+<dialog class="dlg wdlg" aria-labelledby="cmpT" x-data="composeDlg" @close="closed()">
   <form @submit.prevent="submit()">
     <div class="dh2"><div class="hd"><h2 id="cmpT" x-text="edit?'更正公告':'發布公告'"></h2><span class="s13" x-text="$store.s.me?`以${$store.s.me.name}的名義`:''"></span></div><button class="ib" type="button" @click="$root.close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
     <div class="dlgs cmpg"><div class="stack">
-      <div class="fl"><label class="s13" for="cmpTx">內容（第一行是標題，可以用粗體、清單、表格）</label><textarea id="cmpTx" class="tin" x-model="f.md" rows="8" maxlength="20000"></textarea></div>
+      <label class="fl"><span class="s13">標題</span><input class="tin" x-ref="h" x-model="f.h" maxlength="60" autocomplete="off"></label>
+      <div class="fl"><label class="s13" for="cmpTx">內容</label><now-tb for="cmpTx" id="cmpTb"></now-tb><textarea id="cmpTx" class="tin" x-model="f.b" rows="8" maxlength="19000"></textarea></div>
       <fieldset><legend>誰看得到</legend><div class="cks"><template x-for="g in [['生','學生'],['職','教職員'],['外','校外人士']]"><label class="chk"><input type="checkbox" :value="g[0]" x-model="f.g" :disabled="g[0]==='外'&&!$store.s.can('ext')"><span x-text="g[1]"></span></label></template></div>
         <div class="f3" x-show="f.g.includes('生')"><label class="fl"><span class="s13">哪些學生</span><span class="sel"><select x-model="f.tr"><option value="">全部學生</option><template x-for="t in ['大學部','研究生','進修部','國際學生','住宿生']"><option x-text="t"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
           <label class="fl"><span class="s13">系所</span><span class="sel"><select x-model="f.dept"><option value="">全部系所</option><template x-for="[k,v] in Object.entries($store.s.school?.depts||{})"><option :value="k" x-text="v"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
-          <label class="fl"><span class="s13">年級</span><span class="sel"><select x-model="f.grade"><option value="">不限</option><template x-for="g in [1,2,3,4]"><option :value="g" x-text="g+' 年級'"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></div></fieldset>
+          <label class="fl"><span class="s13">年級</span><span class="sel"><select x-model="f.grade"><option value="">不限</option><template x-for="g in [1,2,3,4]"><option :value="g" x-text="g+' 年級'"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></div><p class="s13" role="status" x-text="who"></p></fieldset>
       <fieldset><legend>日期（可以加入行程）</legend><div class="f2"><label class="fl"><span class="s13">活動或開始日期</span><input class="tin" type="date" x-model="f.date"></label><div class="f2 ti2"><label class="fl"><span class="s13">開始時間</span><input class="tin" type="time" x-model="f.start"></label><label class="fl"><span class="s13">結束時間</span><input class="tin" type="time" x-model="f.end"></label></div></div>
         <div class="f2"><label class="fl"><span class="s13">行程上顯示的名稱</span><input class="tin" x-model="f.t" maxlength="30" placeholder="例如：成果展"></label><label class="fl"><span class="s13">報名或申請截止（可不填）</span><input class="tin" type="date" x-model="f.dl"></label></div><p class="s13 cl2" role="status" x-text="dateWarn"></p></fieldset>
-      <label class="chk" x-show="$store.s.can('pin')"><input type="checkbox" x-model="f.pin">同時放進公告跑馬燈</label>
-      <div class="stack" x-show="f.pin"><label class="fl"><span class="s13">跑馬燈文字（40 字內，不填就用內容開頭）</span><input class="tin" x-model="f.pinText" maxlength="40"></label><label class="fl"><span class="s13">下架日期（不填就用上面的日期）</span><input class="tin" type="date" x-model="f.pinEnd"></label></div>
+      <label class="chk"><input type="checkbox" x-model="f.pin" :disabled="!$store.s.can('pin')&&!f.pin"><span x-text="$store.s.can('pin')?'同時放進公告跑馬燈':'跑馬燈要先向系統管理申請'"></span></label>
+      <div class="stack" x-show="f.pin"><label class="fl"><span class="s13">跑馬燈文字（40 字內，不填就用標題）</span><input class="tin" x-model="f.pinText" maxlength="40"></label><label class="fl"><span class="s13">下架日期（不填就用上面的日期）</span><input class="tin" type="date" x-model="f.pinEnd"></label><p class="s13" x-text="pinNote"></p></div>
       <label class="fl"><span class="s13">附上表單</span><span class="sel"><select x-model="f.formId"><option value="">不附</option><template x-for="x in forms"><option :value="x.id" x-text="x.title" :selected="f.formId===x.id"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
-      <label class="fl"><span class="s13">相關連結（簡章或原公告）</span><input class="tin" type="url" x-model="f.link" placeholder="https://"></label>
+      <label class="fl"><span class="s13">相關連結（簡章或原公告）</span><input class="tin" type="text" inputmode="url" x-model="f.link" placeholder="https://"></label>
       <div><label class="btn"><span x-html="NOW.ic('img')"></span>加入圖片或影片<input class="vh" type="file" accept="image/*,video/*" multiple @change="files($event)"></label> <span class="s13" x-show="up">上傳中…</span></div>
       <div class="att two" x-show="att.length"><template x-for="(a,i) in att"><div class="pic"><template x-if="a.type.startsWith('image/')"><img :src="a.url" :alt="a.name"></template><template x-if="a.type.startsWith('video/')"><video :src="a.url" controls></video></template><button type="button" class="ib" @click="att.splice(i,1)" aria-label="移除" x-html="NOW.ic('x',16)"></button></div></template></div>
     </div>
     <section class="cmpv"><h3>大家看到的樣子</h3><now-post x-effect="$el.data={post:preview,src:$store.s.me?$store.s.src($store.s.me.id):null,me:null}"></now-post></section></div>
     <p class="cl2" role="alert" x-text="msg"></p>
-    <div class="df"><button class="btn" type="button" @click="$root.close()">取消</button><button class="btn dk grow" type="submit" x-text="edit?'更正':'發布'"></button></div>
+    <div class="df"><button class="btn" type="button" @click="$root.close()">取消</button><button class="btn dk grow" type="submit" x-text="edit?'儲存更正':'發布'"></button></div>
   </form>
 </dialog>
 

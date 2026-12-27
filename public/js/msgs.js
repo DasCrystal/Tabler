@@ -4,9 +4,14 @@ import { esc, ic, plain, headline, dayName, unitIcon } from './util.js';
 import { $, formDlg, toast } from './dlg.js';
 import { fSt } from './forms.js';
 import { openPM, miniOf } from './course.js';
-import { onPage } from './pages.js';
 
 const TPL = u => u?.sv?.length ? ['您好，已經收到，我們查詢後回覆您。', `請帶${(u.sv[0].need || '證件').split('、')[0]}到${u.at}，服務時間是${u.h}。`, `詳細說明在服務頁的「${u.sv[0].t}」，有問題再傳訊息給我們。`] : ['您好，已經收到，我們確認後回覆您。', '謝謝來訊，詳細時間地點請看我們的公告。'];
+
+// 進到訊息頁、或資料重新載入時執行
+const onPage = (ctx, pages, fn) => {
+  const go = () => { const s = ctx.$store.s; if (s.ready && pages.includes(s.route.page)) fn(); };
+  ctx.$watch('$store.s.route', go); window.addEventListener('now:reload', go); go();
+};
 
 export function registerMsgs(A) {
   A.data('msgPage', () => ({
