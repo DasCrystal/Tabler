@@ -79,3 +79,6 @@ body[data-down]>:not(#down){display:none!important}
 #down summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;list-style:none}
 #down form{display:grid;gap:12px;margin-top:8px}
 #ofT{font:inherit;color:inherit}
+/* 系所與學制的代碼對應 */
+.cdr{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center}
+@media (max-width:899px){.cdr{grid-template-columns:56px minmax(0,1fr)}.cdr>span{grid-column:2}.cdr>span:empty{display:none}}

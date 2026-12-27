@@ -62,7 +62,7 @@ function importAll() {
   if (on('term')) { Object.assign(d, { term: t.sem, termStart: t.start, termEnd: t.end }); Object.assign(was, { term: s.term, termStart: s.termStart, termEnd: s.termEnd }); L.push(`學期改成 ${t.sem}，${t.start} 到 ${t.end}。`); if (s.term && semOf(s.term) !== t.sem) L.push('學期換了之後，全校課表要另外匯入。'); }
   if (on('cal')) { Object.assign(d, { calendar: grid.calendar, holidays: grid.holidays, source: file, sourceHash: hash, sourceUrl: url }); Object.assign(was, { calendar: s.calendar, holidays: s.holidays }); L.push(s.calendar.length ? `目前的 ${s.calendar.length} 件行事曆會換成 ${grid.calendar.length} 件。` : `匯入 ${grid.calendar.length} 件行事曆。`); }
   if (!L.length) return toast('還沒有勾選項目');
-  if ([...$('#termF').elements].some(x => x.name && x.value !== x.defaultValue)) L.push('下面還沒儲存的修改會不見，要留的話請先儲存。');
+  if ([...$('#termF').elements].some(x => x.classList.contains('tin') && x.value !== x.defaultValue)) L.push('下面還沒儲存的修改會不見，要留的話請先儲存。');
   ask('從學校網站匯入？', L, '確認匯入', async () => { if (await save({ ...d, text: `從學校網站帶入${on('cal') ? ` ${file}` : ''}` }, '已匯入', was)) { got = null; link = null; redrawSchool(); } });
 }
 document.addEventListener('click', e => {

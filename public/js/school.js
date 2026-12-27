@@ -2,11 +2,13 @@
 import { readODS } from './office.js';
 import { readPDF } from './pdf.js';
 import { readGrid, semOf } from './calfile.js';
+import { codesHTML, readCodes } from './codes.js';
 import { officialHTML, checkedText } from './official.js';
 import { api } from './api.js';
 import { esc, ic, ymd, dayName, today } from './util.js';
 import { $, toast, ask } from './dlg.js';
 import { CAT, updated } from './catalog.js';
+import { reloadCourses } from './course.js'; // 系所名稱改了，課程也要換上新名稱
 import { readFile } from './import.js';
 import { saveCSV } from './forms.js';
 
@@ -33,22 +35,21 @@ export function overviewHTML(versions) {
   ${step(s.term && s.termStart && s.termEnd && periods, '1. 學期與節次', s.termStart ? `${esc(s.term)}，${s.termStart} 到 ${s.termEnd}，共 ${store().weeks()} 週，今天是${store().termOff() ? '學期結束後' : store().week() ? `第 ${store().week()} 週` : '開學前'}。節次 ${periods} 節。` : '學期名稱、開學日、結束日、每一節的時間。週次照這裡算。', '#courseadmin/term', '學期設定')}
   ${step(s.calendar.length || Object.keys(s.holidays).length, '2. 行事曆', src ? `${s.calendar.length} 件事、${Object.keys(s.holidays).length} 天放假，來自 ${esc(src.file)}（${ymd(new Date(src.at))} ${esc(src.by)}匯入）` : '匯入學校行事曆（ods、pdf、xlsx、csv 或 ics）。', '#courseadmin/cal', '匯入行事曆')}
   ${step(CAT.length, '3. 全校課表', CAT.length ? `${CAT.length.toLocaleString()} 門課，${v ? esc(v.title) : ''}` : '匯入教務系統匯出的全校課程檔。找課和課表都用這份。', '#courseadmin/imp', '匯入課表')}
-  ${step(CAT.length && !need.length, '4. 系所名稱', need.length ? `課表裡有 ${need.length} 個系所代碼還沒有名稱：${need.slice(0, 8).join('、')}` : CAT.length ? '課表裡的系所代碼都有名稱了。' : '匯入課表後，這裡會列出還沒有名稱的系所代碼。', '#courseadmin/term', '填系所名稱')}</div>
+  ${step(CAT.length && !need.length, '4. 系所名稱', need.length ? `課表裡有 ${need.length} 個系所代碼還沒有名稱：${need.slice(0, 8).join('、')}` : CAT.length ? '課表裡的系所代碼都有名稱了。' : '匯入課表後，到「學期設定」確認預存的系所名稱並儲存。', '#courseadmin/term', '對應系所名稱')}</div>
   ${store().can('root') ? '<div class="blk stack"><h2>人員</h2><p>啟用單位帳號、建立老師與學生、指定老師的授課班級（課號），都在「帳號與身分」。</p><div class="df"><a class="btn" href="#admin">帳號與身分</a></div></div>' : '<p class="s13">帳號與老師的授課班級由系統管理者（root）建立。</p>'}`;
 }
 
 // ---------- 學期設定 ----------
 const lines = v => String(v).split('\n').map(x => x.trim()).filter(Boolean);
-const pairs = (text, name) => Object.fromEntries(lines(text).map(l => { const m = l.match(/^([0-9A-Za-z]+)\s*[=＝:：]\s*(.*)$/); if (!m) throw new Error(`${name}要寫成「代碼=名稱」：${l}`); return [m[1], m[2].trim()]; }).filter(x => x[1]));
 export function termHTML() {
-  const s = store().school, need = [...new Set(CAT.map(c => c.dept.slice(0, 2)).filter(k => !s.depts[k]))].sort();
+  const s = store().school;
   const f = (k, l, v, type = 'text', more = '') => `<label class="fl"><span class="s13">${l}</span><input class="tin" name="${k}" type="${type}" value="${esc(v)}" ${more}></label>`;
   const area = (k, l, v, hint, rows = 6) => `<label class="fl"><span class="s13">${l}</span><textarea class="tin" name="${k}" rows="${rows}" placeholder="${esc(hint)}">${esc(v)}</textarea></label>`;
   return `${officialHTML()}<form id="termF" class="blk stack"><h2>學期設定</h2>
   <div class="f3">${f('term', '學期名稱，例如 115-2', s.term, 'text', 'maxlength="20"')}${f('termStart', '開學日（第 1 週）', s.termStart, 'date')}${f('termEnd', '學期結束日', s.termEnd, 'date')}</div>
   ${area('periods', '節次時間，一行一節，依序是第 1、2、3 節', s.periods.slice(1).filter(p => p[0]).map(p => p.join('-')).join('\n'), '08:10-09:00\n09:10-10:00')}
-  ${area('depts', '系所，一行一個「代碼=名稱」（代碼是系所代碼前兩碼，沒填名稱的行會略過）', [...Object.entries(s.depts).map(([k, v]) => `${k}=${v}`), ...need.map(k => `${k}=`)].join('\n'), '11=護理系')}
-  ${area('systems', '學制，一行一個「代碼=名稱」（代碼是系所代碼第四碼，沒有可以不填）', Object.entries(s.systems).map(([k, v]) => `${k}=${v}`).join('\n'), '4=四技', 4)}
+  ${codesHTML('depts', s.depts)}
+  ${codesHTML('systems', s.systems)}
   ${f('creditCap', '每學期學分上限（0 是不限制）', s.creditCap, 'number', 'min="0" max="60"')}
   ${area('grad', '畢業門檻，一行一項「名稱=應修學分」，體育寫「體育=4門」（可以不填）', s.grad.map(g => `${g[0]}=${g[2]}${g[3] || ''}`).join('\n'), '專業必修=64', 4)}
   <p class="cl2" role="alert" id="termMsg"></p><div class="df"><button class="btn dk grow" type="submit">儲存學期設定</button></div></form>`;
@@ -60,12 +61,12 @@ async function saveTerm(F) {
     d = {
       term: F.term.value.trim(), termStart: F.termStart.value, termEnd: F.termEnd.value, creditCap: Number(F.creditCap.value || 0),
       periods: lines(F.periods.value).map(l => { const m = l.match(/(\d{1,2}):(\d\d)\s*[-~到至–]\s*(\d{1,2}):(\d\d)/); if (!m) throw new Error(`節次要寫成「08:10-09:00」：${l}`); return [`${m[1].padStart(2, '0')}:${m[2]}`, `${m[3].padStart(2, '0')}:${m[4]}`]; }),
-      depts: pairs(F.depts.value, '系所'), systems: pairs(F.systems.value, '學制'),
+      depts: readCodes(F, 'depts'), systems: readCodes(F, 'systems'),
       grad: lines(F.grad.value).map(l => { const m = l.match(/^(.+?)\s*[=＝:：]\s*(\d+)\s*(\S*)$/); if (!m) throw new Error(`畢業門檻要寫成「名稱=學分」：${l}`); return [m[1], 0, Number(m[2]), ...(m[3] && m[3] !== '學分' ? [m[3]] : [])]; }),
     };
   } catch (e) { return msg(e.message); }
   if (!d.term || !d.termStart || !d.termEnd) return msg('學期名稱、開學日和結束日都要填');
-  if (await save(d, '學期設定已儲存')) redraw(); else $('#termMsg').textContent = '沒有存成功';
+  if (await save(d, '學期設定已儲存')) { await reloadCourses(); redraw(); } else $('#termMsg').textContent = '沒有存成功';
 }
 
 // ---------- 行事曆匯入 ----------
