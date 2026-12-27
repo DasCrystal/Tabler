@@ -66,3 +66,13 @@
 html[data-busy]::before{content:"";position:fixed;left:0;top:0;height:3px;width:100%;background:var(--now);z-index:100;transform-origin:left;animation:busy 1.2s ease-in-out infinite}
 @keyframes busy{0%{transform:scaleX(0)}60%{transform:scaleX(.7)}100%{transform:scaleX(1)}}
 .mast .hi2 .s13{white-space:nowrap}
+
+/* 維護頁：開站資料回來前先不畫，避免一般畫面閃過 */
+body[data-boot]>*{visibility:hidden}
+body[data-down]>:not(#down){display:none!important}
+#down:not([hidden]){display:grid;place-items:center;min-height:100dvh;padding:24px;box-sizing:border-box}
+#down>div{width:min(100%,360px);display:grid;gap:16px}
+#down svg.now{width:160px;color:var(--cG)}
+#down h1,#down p{margin:0}
+#down summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;list-style:none}
+#down form{display:grid;gap:12px;margin-top:8px}

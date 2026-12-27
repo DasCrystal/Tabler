@@ -5,6 +5,7 @@ import {
   sessionCookie, SESSION_DAYS, publicAccount, PERMS, SCOPES, SOURCE_ROLES, COOKIE, readCookie, all, one, run, inList,
 } from './lib.js';
 import { readSchool, putSchool } from './school.js';
+import { maintenance, putMaintenance, isRoot, DOWN } from './maintenance.js';
 import { listThreads, openThread, listMessages, sendMessage, forwardThread, editUnit, actAs } from './messages.js';
 import { courseEdits, courseVersions, addVersion, dropVersion, editCourse, impact, notifyClass, listMaterials, countMaterials, createMaterial, updateMaterial, deleteMaterial, setTas } from './courses.js';
 import { adminAccounts, adminCreateAccount, adminUpdateAccount, adminCreateRole, adminUpdateRole, adminDeleteRole, adminRequests, adminDecide, adminAudit } from './admin.js';
@@ -16,6 +17,7 @@ async function login({ env, req, body }) {
   const id = str(body.id, '帳號', { max: 64, min: 1 }).toLowerCase();
   const pw = str(body.password, '密碼', { max: 200, min: 1 });
   const a = await one(env.DB, 'SELECT * FROM accounts WHERE id = ? AND active = 1', id);
+  if (a?.role !== 'root' && (await maintenance(env.DB)).on) fail(503, DOWN);
   if (a?.locked && a.locked > now()) fail(429, '密碼錯太多次，這個帳號先鎖住 15 分鐘。急著用可以請系統管理解除');
   if (!(await checkPassword(pw, a))) {
     // 連續錯 10 次就鎖 15 分鐘
@@ -39,6 +41,8 @@ async function logout({ env, req }) {
 
 export async function bootstrap({ env, me }) {
   const db = env.DB, none = Promise.resolve([]);
+  const mt = await maintenance(db);
+  if (mt.on && !isRoot(me)) return { maintenance: { on: true }, me: null };
   const acts = (me?.real || me)?.acts || [];
   // 互不相依的查詢一起送，登入與開站才不用一個一個等
   const [src, rl, un, sv, ac, fl, unread, school] = await Promise.all([
@@ -56,6 +60,7 @@ export async function bootstrap({ env, me }) {
   // 單位自己改過的介紹；常用回覆只給自己看
   const units = {}, own = {}; for (const u of un) { const { tpl, ...d } = parse(u.data, {}); units[u.id] = d; own[u.id] = tpl; }
   const out = { units, me: null, sources: src.map(s => publicAccount(s)), roles: rl.map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) })), follows: fl.map(r => r.source), unread: unread?.n || 0, perms: Object.fromEntries(PERMS.map(p => [p, me ? scope(me, p) : ''])), now: now(), svForms: sv, school };
+  if (isRoot(me)) out.maintenance = mt;
   if (me) { out.me = { ...publicAccount(me, true), tpl: own[me.id] || null, real: me.real ? { id: me.real.id, name: me.real.name } : null }; out.acts = ac; }
   return out;
 }
@@ -397,6 +402,7 @@ export const routes = [
   ['POST', '/api/threads/:id/forward', forwardThread],
   ['PATCH', '/api/unit', editUnit],
   ['PUT', '/api/school', putSchool],
+  ['PUT', '/api/maintenance', putMaintenance],
   ['POST', '/api/as', actAs],
   ['GET', '/api/timetables', listTimetables],
   ['POST', '/api/timetables', createTimetable],

@@ -40,6 +40,12 @@ document.addEventListener('alpine:init', () => {
     },
     // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
     use(b) {
+      // 維護中而且不是 root：整個網站只剩維護頁
+      const down = !!b.maintenance?.on && b.me?.role !== 'root' && b.me?.real?.id !== 'root';
+      delete document.body.dataset.boot; document.body.toggleAttribute('data-down', down);
+      document.getElementById('down').hidden = !down;
+      if (down) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.title = '系統維護中｜北護 NOW'; this.me = null; this.ready = false; this.gen++; return; }
+      document.title = '北護 NOW'; this.maint = b.maintenance || null;
       this.raw = b.school || {};
       Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, acts: b.acts || [] });
       this.org = this.org0.map(u => ({ ...u, ...b.units[u.id] })); // 單位自己改過的介紹蓋在校方資料上
@@ -93,7 +99,12 @@ document.addEventListener('alpine:init', () => {
     const open = { mats: openMats, courseadmin: openAdmin, admin: openRoot, agenda: openAgenda, func: openUnits, service: openUnits, unit: openUnits }[p]; if (s.ready && open) open(s.route);
     if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
   addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
-  A.store('s').load().catch(e => A.store('s').err(e));
+  A.store('s').load().catch(e => { delete document.body.dataset.boot; A.store('s').err(e); });
+  document.getElementById('downF').addEventListener('submit', async e => {
+    e.preventDefault(); const F = e.target, m = F.querySelector('[role=alert]'); m.textContent = '';
+    try { await api.login(F.id_.value.trim(), F.pw.value); location.hash = '#admin'; location.reload(); }
+    catch (err) { m.textContent = err.message === '系統維護中' ? '維護期間只有系統管理員可以登入。' : err.message; }
+  });
 
   // ---------- 標題列：招呼語、跑馬燈 ----------
   A.data('shell', () => ({
@@ -101,6 +112,7 @@ document.addEventListener('alpine:init', () => {
     get hello() { const s = this.$store.s; return s.me ? `${greet()}，${s.me.name}！` : '您尚未登入'; },
     get sub() {
       const s = this.$store.s; if (!s.me) return '點此登入';
+      if (s.maint?.on) return '維護模式中';
       const d = new Date(), h = s.school?.holidays?.[today()];
       return `${d.getMonth() + 1}/${d.getDate()}（${DAY[d.getDay() || 7]}）${h ? h + '放假' : s.dayNote}`;
     },

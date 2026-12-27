@@ -12,6 +12,7 @@ async function send(method, path, body) {
   let r;
   try { r = await fetch(path, opt); } catch { throw new ApiError(0, '連不上伺服器，請檢查網路後再試一次'); }
   const data = await r.json().catch(() => ({}));
+  if (data.maintenance === true && r.status === 503 && !document.body.hasAttribute('data-down')) location.reload(); // 使用中被切成維護模式
   if (!r.ok) throw new ApiError(r.status, data.error || '發生錯誤，請再試一次');
   return data;
 }
@@ -77,6 +78,7 @@ export const api = {
 
   // 課程資料裡站上改過的部分
   courseEdits: () => call('GET', '/api/course-edits'),
+  saveMaintenance: on => call('PUT', '/api/maintenance', { on }),
   saveSchool: d => call('PUT', '/api/school', d),
 
   courseVersions: () => call('GET', '/api/courses/versions'),

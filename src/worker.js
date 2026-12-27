@@ -3,6 +3,10 @@
 import { HttpError, json, readCookie, sha256, COOKIE, account } from './lib.js';
 import { routes } from './routes.js';
 import { ensureDb } from './setup.js';
+import { maintenance, isRoot, DOWN } from './maintenance.js';
+
+// 維護中也要能呼叫：登入（只放行 root）、登出、開站資料（只回維護狀態）
+const OPEN = ['/api/login', '/api/logout', '/api/bootstrap'];
 
 const compiled = routes.map(([method, path, fn]) => {
   const keys = [];
@@ -36,6 +40,7 @@ export async function handle(req, env) {
     try {
       await ensureDb(env);
       const me = await loadMe(env, req);
+      if (!isRoot(me) && !OPEN.includes(u.pathname) && (await maintenance(env.DB)).on) return json({ error: DOWN, maintenance: true }, 503);
       let body = null;
       const ct = req.headers.get('content-type') || '';
       if (ct.includes('application/json')) {

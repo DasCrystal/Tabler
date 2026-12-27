@@ -11,12 +11,12 @@ const R = k => roles.find(r => r.k === k) || { name: k, perms: {} }, A = id => a
 
 export async function openRoot(r) {
   const s = store(), E = $('#acc'), g = s.gen; if (!s.can('root')) { E.innerHTML = '<p>這一頁只有 root 能使用。</p>'; return; }
-  tab = ['role', 'log'].includes(r.arg) ? r.arg : 'acc'; PERM = s.school.perms; SCP = s.school.scopes;
+  tab = ['role', 'log', 'mt'].includes(r.arg) ? r.arg : 'acc'; PERM = s.school.perms; SCP = s.school.scopes;
   try { await load(); if (g === s.gen) draw(); } catch (e) { s.err(e); }
 }
 async function load() {
   const [a, r, l, b] = await Promise.all([api.accounts(), api.requests(), api.audit(), api.bootstrap()]);
-  accs = a.accounts; reqs = r.requests.filter(x => x.status === 'pending'); logs = l.audit; const s = store(); s.roles = b.roles; s.sources = Object.fromEntries(b.sources.map(x => [x.id, x])); // 名稱改了，其他頁一起更新
+  accs = a.accounts; reqs = r.requests.filter(x => x.status === 'pending'); logs = l.audit; const s = store(); s.roles = b.roles; s.maint = b.maintenance || null; s.sources = Object.fromEntries(b.sources.map(x => [x.id, x])); // 名稱改了，其他頁一起更新
   roles = [...b.roles.filter(x => x.k !== 'root'), ...b.roles.filter(x => x.k === 'root')];
 }
 const done = async (fn, text, undo) => { try { await fn(); await load(); draw(); toast(text, undo && (() => done(undo, '已復原'))); return true; } catch (e) { toast(e.message); return false; } };
@@ -24,10 +24,17 @@ const done = async (fn, text, undo) => { try { await fn(); await load(); draw();
 const accRow = a => { const n = Object.keys(a.perms || {}).length, s = st(a); return `<div class="acr"><div><b>${esc(a.name)}</b><span class="s13">${esc(a.id)}　${esc(R(a.role).name)}${a.unit ? `　${esc(nm(a.unit))}` : ''}</span></div><div class="s13">${a.acts.length ? `<span>可以代表${esc(a.acts.map(nm).join('、'))}</span>` : ''}${n ? `<span>另外授權 ${n} 項</span>` : ''}${a.until ? `<span>到 ${a.until.replace(/-/g, '/')}</span>` : ''}</div><span class="s13 ${s === '啟用' && a.login ? '' : 'cl2 b'}">${s === '啟用' && !a.login ? '未設密碼' : s}</span>${s === '已鎖定' ? `<button type="button" class="btn" data-aul="${esc(a.id)}">解除鎖定</button>` : ''}<button type="button" class="btn" data-aed="${esc(a.id)}">${ic('edit')}編輯</button></div>`; };
 function draw() {
   const cnt = k => accs.filter(a => a.role === k).length;
-  $('#acc').innerHTML = `<div class="phd"><h1>帳號與身分</h1><a class="btn" href="#courseadmin">學期與課程</a><div class="seg" role="group" aria-label="管理項目">${[['acc', '帳號'], ['role', '身分組'], ['log', '紀錄']].map(([k, t]) => `<button type="button" data-at="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div></div>` + (tab === 'acc' ? `${reqs.length ? `<section class="blk"><h2>等你核准的申請</h2>${reqs.map(r => `<div class="acr"><div><b>${esc(r.title)}</b><span class="s13">${esc(r.data.note || '')}</span></div><span class="s13">${esc(nm(r.by))}　${clock(r.at)}</span><button type="button" class="btn" data-rno="${r.id}">退回</button><button type="button" class="btn dk" data-rok="${r.id}">核准</button></div>`).join('')}</section>` : ''}
+  $('#acc').innerHTML = `<div class="phd"><h1>帳號與身分</h1><a class="btn" href="#courseadmin">學期與課程</a><div class="seg" role="group" aria-label="管理項目">${[['acc', '帳號'], ['role', '身分組'], ['log', '紀錄'], ['mt', '維護模式']].map(([k, t]) => `<button type="button" data-at="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div></div>` + (tab === 'acc' ? `${reqs.length ? `<section class="blk"><h2>等你核准的申請</h2>${reqs.map(r => `<div class="acr"><div><b>${esc(r.title)}</b><span class="s13">${esc(r.data.note || '')}</span></div><span class="s13">${esc(nm(r.by))}　${clock(r.at)}</span><button type="button" class="btn" data-rno="${r.id}">退回</button><button type="button" class="btn dk" data-rok="${r.id}">核准</button></div>`).join('')}</section>` : ''}
    <div class="fbar"><label class="field grow">${ic('search')}<span class="vh">搜尋帳號</span><input id="aQ" type="search" placeholder="姓名、帳號、單位或狀態" value="${esc(q)}" autocomplete="off"></label><span class="sel"><select id="aR" aria-label="身分組"><option value="">全部身分組（${accs.length}）</option>${roles.map(r => `<option value="${r.k}" ${r.k === rf ? 'selected' : ''}>${esc(r.name)}（${cnt(r.k)}）</option>`).join('')}</select>${ic('down', 16)}</span><button type="button" class="btn" data-aimp>${ic('folder')}批次新增</button><button type="button" class="btn dk" data-anew>${ic('plus')}新增帳號</button></div><div id="aL"></div>`
-    : tab === 'role' ? roleHTML() : `<div class="tw"><table class="adt"><thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>內容</th></tr></thead><tbody>${logs.map(l => `<tr><td data-h="時間">${clock(l.at)}</td><td data-h="操作者">${esc(nm(l.actor))}</td><td data-h="動作">${esc(l.action)}</td><td data-h="內容">${esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>`);
+    : tab === 'role' ? roleHTML() : tab === 'mt' ? mtHTML() : `<div class="tw"><table class="adt"><thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>內容</th></tr></thead><tbody>${logs.map(l => `<tr><td data-h="時間">${clock(l.at)}</td><td data-h="操作者">${esc(nm(l.actor))}</td><td data-h="動作">${esc(l.action)}</td><td data-h="內容">${esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>`);
   if (tab === 'acc') list();
+}
+function mtHTML() {
+  const m = store().maint || { on: false, manual: false, missing: [] };
+  return `<div class="blk stack"><h2>${m.on ? '維護模式開啟中' : '網站正常開放'}</h2>
+  <p>維護模式開啟時，任何網址都只顯示「系統維護中」，除了 root 之外的人不能登入，也讀不到資料。</p>
+  ${m.missing.length ? `<p>還沒備齊：${esc(m.missing.join('、'))}。備齊之前維護模式會一直開著。</p><div class="df"><a class="btn dk" href="#courseadmin">去「學期與課程」</a></div>` : ''}
+  <div class="df">${m.manual ? '<button type="button" class="btn dk" data-mt="0">關閉手動維護模式</button>' : '<button type="button" class="btn" data-mt="1">手動開啟維護模式</button>'}</div></div>`;
 }
 function list() {
   const w = nf(q).split(/\s+/).filter(Boolean), l = accs.filter(a => (!rf || a.role === rf) && w.every(x => nf([a.name, a.id, a.unit && nm(a.unit), R(a.role).name, st(a), ...a.acts.map(nm)].join(' ')).includes(x)));
@@ -143,6 +150,10 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
   if (!e.target.closest?.('#acc')) return; const T = s => e.target.closest(s); let b;
   if (b = T('[data-at]')) { tab = b.dataset.at; history.replaceState(history.state, '', '#admin' + (tab === 'acc' ? '' : '/' + tab)); draw(); return $(`#acc [data-at=${tab}]`).focus(); }
+  if (b = T('[data-mt]')) {
+    const on = b.dataset.mt === '1', run = () => done(() => api.saveMaintenance(on), on ? '維護模式已開啟' : '已關閉手動維護模式');
+    return on ? ask('開啟維護模式', ['除了 root 之外的人會立刻無法使用網站。'], '開啟', run) : run();
+  }
   if (b = T('[data-rg]')) { rg = b.dataset.rg; draw(); return $(`#acc [data-rg="${rg}"]`).focus({ preventScroll: true }); }
   if (b = T('[data-aul]')) return done(() => api.updateAccount(b.dataset.aul, { unlock: true }), `已解除${nm(b.dataset.aul)}的鎖定`);
   if (b = T('[data-aed]')) return accDlg(A(b.dataset.aed)); if (T('[data-anew]')) return accDlg(); if (T('[data-aimp]')) return impDlg();
