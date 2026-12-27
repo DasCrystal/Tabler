@@ -1,5 +1,12 @@
 // api.js：畫面和後端之間唯一的通道。畫面不直接用 fetch，都透過這裡。
+// 超過 0.3 秒還沒回來，頂端顯示進度條，讓人知道系統有收到
+let waiting = 0, timer;
+const busy = d => { waiting += d; clearTimeout(timer); if (!waiting) delete document.documentElement.dataset.busy; else timer = setTimeout(() => (document.documentElement.dataset.busy = 1), 300); };
 async function call(method, path, body) {
+  busy(1);
+  try { return await send(method, path, body); } finally { busy(-1); }
+}
+async function send(method, path, body) {
   const opt = { method, headers: {}, credentials: 'same-origin' };
   if (body !== undefined) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
   let r;
@@ -11,14 +18,17 @@ async function call(method, path, body) {
 export class ApiError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 const qs = o => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v != null && v !== '') p.set(k, v); const s = p.toString(); return s ? '?' + s : ''; };
-const toggle = (path, on) => call(on ? 'PUT' : 'DELETE', path);
+// 開關類的操作畫面先改、再送出；同一個開關依點擊順序送，才不會後發先至
+const chain = {};
+const inOrder = (k, fn) => (chain[k] = (chain[k] || Promise.resolve()).catch(() => { }).then(fn));
+const toggle = (path, on) => inOrder(path, () => call(on ? 'PUT' : 'DELETE', path));
 
 export const api = {
   // 帳號
   login: (id, password) => call('POST', '/api/login', { id, password }),
   logout: () => call('POST', '/api/logout'),
   bootstrap: () => call('GET', '/api/bootstrap'),
-  savePrefs: prefs => call('PATCH', '/api/me', { prefs }),
+  savePrefs: prefs => inOrder('prefs', () => call('PATCH', '/api/me', { prefs })),
   changePassword: (old, password) => call('POST', '/api/me/password', { old, password }),
 
   // 附件：直接把檔案內容送出（訪客填表單時要帶表單代號），回傳 { id, name, type, size, url }

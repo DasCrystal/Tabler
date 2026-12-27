@@ -55,10 +55,13 @@ document.addEventListener('alpine:init', () => {
       for (const x of [r, document.body]) { if (t === 'system') delete x.dataset.eff; else x.dataset.eff = t; }
       if (p.size) r.dataset.size = 'lg'; else delete r.dataset.size;
     },
+    // 先換畫面，再存回伺服器；存不起來就換回原本的
     async setPrefs(p) {
-      const cur = { ...(this.me?.prefs || JSON.parse(localStorage.getItem('now-prefs') || '{}')), ...p };
-      if (this.me) { this.me.prefs = (await api.savePrefs(p)).prefs; } else localStorage.setItem('now-prefs', JSON.stringify(cur));
+      const me = this.me, was = me ? me.prefs : JSON.parse(localStorage.getItem('now-prefs') || '{}'), cur = { ...was, ...p };
+      if (me) me.prefs = cur; else localStorage.setItem('now-prefs', JSON.stringify(cur));
       this.applyPrefs();
+      if (!me) return;
+      try { await api.savePrefs(p); } catch (e) { if (this.me === me && me.prefs === cur) { me.prefs = was; this.applyPrefs(); } this.err(e); }
     },
     toast,
     err(e) { this.toast(e?.message || '發生錯誤，請再試一次'); },
@@ -114,7 +117,7 @@ document.addEventListener('alpine:init', () => {
       if (!this.$store.s.me) { document.getElementById('dLogin').showModal(); return; }
       const p = document.getElementById('meP'), r = btn.getBoundingClientRect();
       p.style.top = `${r.bottom + 8}px`; p.style.right = `${Math.max(12, document.documentElement.clientWidth - r.right)}px`; p.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 20)}px)`;
-      p.togglePopover();
+      // 開和關交給按鈕的 popovertarget，這裡只決定位置
     },
   }));
 
@@ -180,6 +183,20 @@ document.addEventListener('alpine:init', () => {
     },
   });
 
+  // 讚、儲存、加入行程、追蹤：畫面先改，伺服器沒收到才改回來
+  async function flip(s, a, p, list) {
+    const id = p.id, show = () => { if (!list) return; const i = list.findIndex(x => x.id === id); if (i >= 0) list.splice(i, 1, { ...list[i] }); };
+    const set = on => {
+      if (a === 'follow') { s.follows = on ? [...new Set([...s.follows, p.author])] : s.follows.filter(x => x !== p.author); }
+      else { const key = { like: 'liked', save: 'saved', mark: 'marked' }[a], x = list?.find(y => y.id === id) || p; if (a === 'like' && x[key] !== on) x.likes += on ? 1 : -1; x[key] = on; }
+      show();
+    };
+    const on = a === 'follow' ? !s.follows.includes(p.author) : !p[{ like: 'liked', save: 'saved', mark: 'marked' }[a]];
+    set(on);
+    if (a === 'save') s.toast(on ? '已儲存' : '已取消儲存'); if (a === 'mark') s.toast(on ? '已加入行程' : '已從行程移除');
+    try { await api[a](a === 'follow' ? p.author : id, on); } catch (e) { set(!on); s.err(e); }
+  }
+
   // 公告上的按鈕（讚、儲存、加入行程、追蹤、分享、私訊、編輯、撤下）
   const postActs = () => ({
     async act(e, list) {
@@ -187,11 +204,8 @@ document.addEventListener('alpine:init', () => {
       if (a === 'share') { const u = `${location.origin}/#post/${p.id}`; try { if (navigator.share) await navigator.share({ title: headline(p.md).slice(0, 40), url: u }); else { await navigator.clipboard.writeText(u); s.toast('已複製連結'); } } catch { } return; }
       if (!s.needLogin()) return;
       try {
-        if (a === 'like') { const on = !p.liked; await api.like(p.id, on); p.liked = on; p.likes += on ? 1 : -1; }
-        else if (a === 'save') { const on = !p.saved; await api.save(p.id, on); p.saved = on; s.toast(on ? '已儲存' : '已取消儲存'); }
-        else if (a === 'mark') { const on = !p.marked; await api.mark(p.id, on); p.marked = on; s.toast(on ? '已加入行程' : '已從行程移除'); }
-        else if (a === 'follow') { const on = !s.follows.includes(p.author); await api.follow(p.author, on); s.follows = on ? [...s.follows, p.author] : s.follows.filter(x => x !== p.author); }
-        else if (a === 'dm') { const t = await api.openThread(p.author, p.id); location.hash = `#messages/${t.id}`; return; }
+        if (['like', 'save', 'mark', 'follow'].includes(a)) return await flip(s, a, p, list);
+        if (a === 'dm') { const t = await api.openThread(p.author, p.id); location.hash = `#messages/${t.id}`; return; }
         else if (a === 'edit') { window.dispatchEvent(new CustomEvent('now:compose', { detail: p })); return; }
         else if (a === 'pull') {
           const t = headline(p.md), again = () => { window.dispatchEvent(new Event('now:posted')); };

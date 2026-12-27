@@ -56,7 +56,7 @@
   <a :href="$store.s.can('root')?'#admin':'#courseadmin'" data-nav="admin" x-show="$store.s.can('root')||$store.s.can('course')" :aria-current="['admin','courseadmin'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-shield"/></svg><span>管理</span></a>
   <a href="#func" data-nav="func" :aria-current="['func','service','unit'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
 </nav>
-<button type="button" class="hi2" @click="meClick($el)" :aria-label="$store.s.me?hello+'開啟帳戶選單':'您尚未登入，點此登入'"><span class="hin"><b x-text="hello"></b><span class="s13" x-text="sub"></span></span><span x-html="NOW.ic($store.s.me?'down':'login',20)"></span></button>
+<button type="button" class="hi2" :popovertarget="$store.s.me?'meP':null" @click="meClick($el)" :aria-label="$store.s.me?hello+'開啟帳戶選單':'您尚未登入，點此登入'"><span class="hin"><b x-text="hello"></b><span class="s13" x-text="sub"></span></span><span x-html="NOW.ic($store.s.me?'down':'login',20)"></span></button>
 </div></div>
 <nav class="mnav" aria-label="主要導覽">
   <a href="#home" :aria-current="$store.s.route.page==='home'&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-home1"/></svg><span>首頁</span></a>
@@ -71,7 +71,6 @@
   <div class="marq" role="region" aria-label="公告" x-show="pins.length" :class="still&&'still'"><div class="vp"><div class="track">
     <template x-for="h in [0,1]"><span><template x-for="p in pins" :key="p.id+h"><a :href="'#post/'+p.id" :tabindex="h?-1:0" :aria-hidden="h?'true':null"><b x-text="$store.s.src(p.author).name"></b><span x-text="p.pin"></span></a></template></span></template>
   </div></div><button class="ib" type="button" @click="still=!still" :aria-label="still?'繼續播放公告':'暫停公告'" x-html="NOW.ic(still?'play':'pause')"></button></div>
-  <button type="button" class="hello" @click="meClick($el)"><span class="hin"><b x-text="hello" :class="hello.length>10&&'lng'"></b><span class="s13" x-text="sub"></span></span><span x-html="NOW.ic($store.s.me?'down':'login',20)"></span></button>
 </header>
 <!-- 首頁 -->
 <section class="hpage" x-data="homePage" x-show="$store.s.route.page==='home'" x-cloak>

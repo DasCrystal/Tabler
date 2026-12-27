@@ -1,6 +1,8 @@
 // 北護 NOW 的 Cloudflare Workers 設定。在 repo 最外層執行 npx wrangler@4 deploy 就能部署，完整指令見 README.md。
 // 前端（public/）由 Workers 靜態資源直接回應；只有 /api/ 與 /media/ 會進到 src/worker.js。
 {
+  // 讓 Worker 在靠近 D1 的地方執行，一個請求要查好幾次資料庫時才不會每次都跨區
+  "placement": { "mode": "smart" },
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
   "name": "now",
   "main": "./src/worker.js",

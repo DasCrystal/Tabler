@@ -56,3 +56,13 @@
 .pg1 aside a.li,.ug a.li{text-decoration:none}
 /* 桌面版首頁的桂冠只有一條桂枝，週次寫在上面 */
 @media (min-width:980px){.x>.wreath p{align-self:start}.x>.wreath .wv{top:72px;height:calc(100% - 72px)}}
+/* 招呼語（帳戶選單）固定在頂欄右側，跑馬燈獨占下面一列 */
+.mast .hi2{display:flex;flex:0 1 auto;margin-left:16px;padding:0 0 0 12px;max-width:260px}
+.mast .hi2 .hin{min-width:0}
+.top{grid-template-columns:minmax(0,1fr)!important}
+@media (min-width:900px) and (max-width:1179px){.mast .hi2 .hin .s13{display:none!important}.mast .hi2{max-width:180px;margin-left:8px}.nav a{padding:0 9px!important}}
+@media (max-width:899px){.mast .hi2{margin-left:auto}}
+/* 等伺服器超過 0.3 秒 */
+html[data-busy]::before{content:"";position:fixed;left:0;top:0;height:3px;width:100%;background:var(--now);z-index:100;transform-origin:left;animation:busy 1.2s ease-in-out infinite}
+@keyframes busy{0%{transform:scaleX(0)}60%{transform:scaleX(.7)}100%{transform:scaleX(1)}}
+.mast .hi2 .s13{white-space:nowrap}
