@@ -476,10 +476,13 @@ async function getForm({ env, me, params }) {
     const r = await one(env.DB, 'SELECT * FROM responses WHERE form_id = ? AND account_id = ?', f.id, me.id);
     if (r) extra.myResponse = { id: r.id, data: parse(r.data, {}), at: r.at, updatedAt: r.updated_at };
   }
-  // 名額：每個選項已經被選了幾次（不含個資）
+  // 名額：只數「有名額的選項」被選了幾次。簡答和段落是別人寫的內容，不能出現在這裡。
   const counts = {};
-  for (const r of await all(env.DB, 'SELECT data FROM responses WHERE form_id = ?', f.id)) {
-    for (const [k, v] of Object.entries(parse(r.data, {}))) for (const x of [].concat(v)) { counts[k] ??= {}; counts[k][x] = (counts[k][x] || 0) + 1; }
+  const capped = (parse(f.spec, {}).secs || []).flatMap(s => s.qs).filter(q => q.opts?.some(o => o.cap));
+  for (const q of capped) counts[q.id] = Object.fromEntries(q.opts.filter(o => o.cap).map(o => [o.t, 0]));
+  if (capped.length) for (const r of await all(env.DB, 'SELECT data FROM responses WHERE form_id = ?', f.id)) {
+    const d = parse(r.data, {});
+    for (const q of capped) for (const x of [].concat(d[q.id] ?? [])) if (Object.hasOwn(counts[q.id], x)) counts[q.id][x]++;
   }
   extra.counts = counts;
   return formOut(f, extra);
