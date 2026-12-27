@@ -169,13 +169,15 @@ document.addEventListener('alpine:init', () => {
         const o = { limit: 15, before: this.next || undefined };
         if (this.tab === 'saved') o.filter = 'saved';
         if (this.tab === 'own') o.filter = 'mine';
-        const r = await api.posts(o); if (q !== this.seq) return;
+        if (this.tab === 'follow') o.source = s.follows.join(',');
+        const r = this.tab === 'follow' && !o.source ? { posts: [], next: null } : await api.posts(o); if (q !== this.seq) return;
         let l = r.posts;
-        if (this.tab === 'follow') l = l.filter(p => s.follows.includes(p.author));
         if (this.tab === 'all') l = rank(l, s);
         this.posts.push(...l); this.next = r.next;
-      } catch (e) { s.err(e); if (q !== this.seq) return; }
+      } catch (e) { s.err(e); if (q === this.seq) this.loading = false; return; }
       this.loading = false;
+      // 這一頁太短、頁尾還在畫面裡時，捲動不會再觸發，要自己接著載入
+      this.$nextTick(() => q === this.seq && this.next !== null && this.$refs.end.getBoundingClientRect().top < innerHeight && this.more());
     },
   });
 
