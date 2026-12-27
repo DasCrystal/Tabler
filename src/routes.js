@@ -20,13 +20,16 @@ async function login({ env, req, body }) {
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const exp = new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString();
   await run(env.DB, 'INSERT INTO sessions(token_hash, account_id, expires_at) VALUES(?,?,?)', await sha256(token), a.id, exp);
-  return json({ ok: true }, 200, { 'set-cookie': sessionCookie(token, req) });
+  // 登入後直接把這個帳號要用的資料一起交回去，畫面不用再等第二個請求
+  const role = await one(env.DB, 'SELECT perms FROM roles WHERE k = ?', a.role);
+  const me = { ...a, perms: parse(a.perms, {}), rolePerms: parse(role?.perms, {}), classes: parse(a.classes, []) };
+  return json(await bootstrap({ env, me }), 200, { 'set-cookie': sessionCookie(token, req) });
 }
 
 async function logout({ env, req }) {
   const t = readCookie(req, COOKIE);
   if (t) await run(env.DB, 'DELETE FROM sessions WHERE token_hash = ?', await sha256(t));
-  return json({ ok: true }, 200, { 'set-cookie': sessionCookie(null, req) });
+  return json(await bootstrap({ env, me: null }), 200, { 'set-cookie': sessionCookie(null, req) });
 }
 
 async function bootstrap({ env, me }) {

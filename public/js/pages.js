@@ -5,7 +5,7 @@ import { catalog, courseOf, clash, agendaItems } from './app.js';
 
 const onPage = (ctx, pages, fn) => {
   const go = () => { const s = ctx.$store.s; if (s.ready && pages.includes(s.route.page)) fn(); };
-  ctx.$watch('$store.s.route', go); ctx.$watch('$store.s.ready', go); window.addEventListener('now:reload', go); go();
+  ctx.$watch('$store.s.route', go); window.addEventListener('now:reload', go); go();
 };
 
 export function registerMore(A) {

@@ -77,12 +77,12 @@
 <section class="hpage" x-data="homePage" x-show="$store.s.route.page==='home'" x-cloak>
   <h1 class="vh">首頁</h1>
   <div class="x">
-    <section class="q" :class="at('cls')"><div class="bh"><h2><a href="#timetable" x-text="!classes?'找課':classes.i===0?'今天的課':classes.i===1?'明天的課':classes.i>1?`週${NOW.DAY[classes.wd]}的課`:classes.any?'接下來沒有課':'還沒有排課'"></a></h2><a class="s13 go" href="#timetable">看課表</a></div>
+    <section class="q" :class="at('cls')"><div class="bh"><h2><a href="#timetable" x-text="!classes?($store.s.me?'我的課':'找課'):classes.i===0?'今天的課':classes.i===1?'明天的課':classes.i>1?`週${NOW.DAY[classes.wd]}的課`:classes.any?'接下來沒有課':'還沒有排課'"></a></h2><a class="s13 go" href="#timetable">看課表</a></div>
       <div class="qb"><template x-for="x in (classes?.l||[]).slice(0,3)"><a class="cl" href="#timetable"><span class="tm num" x-text="$store.s.school?.periods[x.s.a]?.[0]"></span><span><b x-text="x.c.name"></b><span class="s13" x-text="x.s.room||'教室另行公布'"></span></span></a></template>
-      <template x-if="!classes||!classes.l.length"><div><p x-text="classes?.any?'本學期的課程已經結束。':'找到想修的課，加進課表後就會出現在這裡。'"></p><a class="btn qcta" href="#courses"><span x-html="NOW.ic('search')"></span>去找課</a></div></template></div></section>
+      <template x-if="!classes||!classes.l.length"><div><p x-text="$store.s.me&&!classes?'載入中…':classes?.any?'本學期的課程已經結束。':'找到想修的課，加進課表後就會出現在這裡。'"></p><a class="btn qcta" href="#courses"><span x-html="NOW.ic('search')"></span>去找課</a></div></template></div></section>
     <section class="q" :class="at('agenda')"><div class="bh"><h2><a href="#agenda">行程</a></h2><a class="s13 go" href="#agenda">全部行程</a></div>
       <div class="qb"><template x-for="x in agenda" :key="x.kind+x.id"><a class="li" :href="x.kind==='post'?'#post/'+x.id:'#agenda'"><span class="s13 num" x-text="NOW.dayName(x.at)"></span><span><b x-text="x.t"></b>，<span x-text="NOW.left(x.at)"></span></span></a></template>
-      <p x-show="!agenda.length" x-text="$store.s.me?'接下來沒有行程。看到有日期的公告，可以加進來。':'登入後，加入行程的活動會出現在這裡。'"></p></div></section>
+      <p x-show="!agenda.length" x-text="$store.s.me&&!loaded?'載入中…':$store.s.me?'接下來沒有行程。看到有日期的公告，可以加進來。':'登入後，加入行程的活動會出現在這裡。'"></p></div></section>
     <section class="q" :class="at('news')"><div class="bh"><h2><a href="#feed" x-text="$store.s.me?'公告':'學校公告'"></a></h2><a class="s13 go" href="#feed">全部動態</a></div>
       <div class="qb"><template x-for="p in news" :key="p.id"><a class="li" :href="'#post/'+p.id"><span class="s13 num" x-text="$store.s.src(p.author).name"></span><span><b x-text="NOW.headline(p.md)"></b></span></a></template>
       <p x-show="loaded&&!news.length">目前沒有新的公告。</p></div></section>
@@ -416,7 +416,7 @@
     <label class="fl"><span class="s13">帳號</span><input class="tin" x-model="id" autocomplete="username" autocapitalize="none" required></label>
     <label class="fl"><span class="s13">密碼</span><input class="tin" type="password" x-model="pw" x-ref="pw" autocomplete="current-password" required></label>
     <p class="cl2" role="alert" x-text="msg"></p>
-    <button class="btn dk" type="submit">登入</button>
+    <button class="btn dk" type="submit" :disabled="busy" x-text="busy?'登入中…':'登入'"></button>
     <h3>示範帳號</h3><p class="s13">點一下會填好帳號，密碼請向組員索取。</p>
     <div class="lgs"><template x-for="d in demo"><button type="button" @click="pick(d[0])"><b x-text="d[1]"></b><span class="s13" x-text="d[2]"></span></button></template></div>
   </div></form>

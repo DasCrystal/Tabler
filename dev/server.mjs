@@ -47,7 +47,7 @@ const port = Number(process.argv[2]) || 8788;
 createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
-  const r = await handle(new Request(`http://127.0.0.1:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body }), env);
+  const r = await handle(new Request(`http://${req.headers.host || `127.0.0.1:${port}`}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body }), env);
   const h = {}; r.headers.forEach((v, k) => { h[k] = v; });
   res.writeHead(r.status, h); res.end(Buffer.from(await r.arrayBuffer()));
 }).listen(port, '127.0.0.1', () => console.log(`北護 NOW：http://127.0.0.1:${port}/`));

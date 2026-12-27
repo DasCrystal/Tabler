@@ -37,7 +37,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, toastMsg: '', busy: false,
+    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, toastMsg: '', busy: false, gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -51,10 +51,16 @@ document.addEventListener('alpine:init', () => {
       const [b, school, org] = await Promise.all([api.bootstrap(), this.school ? null : api.staticData('school'), this.org.length ? null : api.staticData('org')]);
       if (school) this.school = school;
       if (org) this.org = org;
+      this.use(b);
+    },
+    // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
+    use(b) {
       Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread });
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
       this.applyPrefs();
       this.ready = true;
+      this.gen++; // 換帳號前送出的請求，回來時看到號碼不同就不再使用
+      window.dispatchEvent(new Event('now:reload'));
     },
     applyPrefs() {
       const p = this.me?.prefs || JSON.parse(localStorage.getItem('now-prefs') || '{}');
@@ -96,7 +102,9 @@ document.addEventListener('alpine:init', () => {
       return `${d.getMonth() + 1}/${d.getDate()}（${DAY[d.getDay() || 7]}）${h ? h + '放假' : ''}`;
     },
     async init() {
-      this.$watch('$store.s.ready', async () => { try { this.pins = (await api.posts({ filter: 'pinned', limit: 12 })).posts; } catch { } });
+      const load = async () => { const g = this.$store.s.gen; try { const r = await api.posts({ filter: 'pinned', limit: 12 }); if (g === this.$store.s.gen) this.pins = r.posts; } catch { } };
+      window.addEventListener('now:reload', load); window.addEventListener('now:posted', load);
+      if (this.$store.s.ready) load();
     },
     // 選單開在招呼語正下方、靠右對齊
     meClick(btn) {
@@ -111,17 +119,20 @@ document.addEventListener('alpine:init', () => {
   A.data('loginDlg', () => ({
     id: '', pw: '', msg: '', demo: [['an.lin', '林小安', '學生，護理系二年級'], ['fang', '方老師', '老師，教病理學'], ['wu.t', '吳助教', '助教，協助病理學'], ['ntunhs.dance', '熱舞社', '社團，可以發公告'], ['reg', '註冊組', '業務單位'], ['root', 'root', '管理帳號、身分與授權']],
     pick(i) { this.id = i; this.$nextTick(() => this.$refs.pw.focus()); },
+    busy: false,
     async submit() {
-      this.msg = '';
-      try { await api.login(this.id.trim(), this.pw); this.pw = ''; this.$el.closest('dialog').close(); await this.$store.s.load(); this.$store.s.toast('登入成功'); window.dispatchEvent(new Event('now:reload')); }
+      if (this.busy) return;
+      this.msg = ''; this.busy = true;
+      try { this.$store.s.use(await api.login(this.id.trim(), this.pw)); this.pw = ''; this.$root.close(); this.$store.s.toast('登入成功'); }
       catch (e) { this.msg = e.message; }
+      this.busy = false;
     },
   }));
 
   // ---------- 帳戶選單（名片、外觀、變更密碼、登出） ----------
   A.data('meMenu', () => ({
     pwOpen: false, old: '', pw: '', pw2: '', msg: '',
-    async logout() { await api.logout(); document.getElementById('meP').hidePopover(); await this.$store.s.load(); location.hash = '#home'; window.dispatchEvent(new Event('now:reload')); this.$store.s.toast('已登出'); },
+    async logout() { try { const b = await api.logout(); document.getElementById('meP').hidePopover(); location.hash = '#home'; this.$store.s.use(b); this.$store.s.toast('已登出'); } catch (e) { this.$store.s.err(e); } },
     async changePw() {
       this.msg = '';
       if (this.pw !== this.pw2) { this.msg = '兩次輸入的新密碼不一樣'; return; }
@@ -138,19 +149,16 @@ document.addEventListener('alpine:init', () => {
       const s = this.$store.s, o = !s.me ? ['news', 'agenda', 'cls', 'msg'] : ['student', 'teacher', 'ta'].includes(s.role) ? ['cls', 'agenda', 'news', 'msg'] : ['msg', 'news', 'agenda', 'cls'];
       return 'q' + (o.indexOf(k) + 1);
     },
-    async init() { this.$watch('$store.s.route.page', p => p === 'home' && this.load()); window.addEventListener('now:reload', () => this.load()); this.$watch('$store.s.ready', () => this.load()); },
+    init() { this.$watch('$store.s.route.page', p => p === 'home' && this.load()); window.addEventListener('now:reload', () => { this.loaded = false; this.news = []; this.agenda = []; this.threads = []; this.classes = null; this.load(); }); this.load(); },
     async load() {
       const s = this.$store.s; if (!s.ready || s.route.page !== 'home') return;
       try {
-        const [p, ag] = await Promise.all([api.posts({ limit: 30 }), s.me ? agendaItems(s, 30) : []]);
+        const g = s.gen, [p, ag, th, tt] = await Promise.all([api.posts({ limit: 30 }), s.me ? agendaItems(s, 30) : [], s.me ? api.threads() : null, s.me ? api.timetables() : null, s.me ? catalog(s.school) : null]);
+        if (g !== s.gen) return;
         this.news = rank(p.posts, s).filter(x => !x.mine).slice(0, 4);
         this.agenda = ag.slice(0, 4);
-        if (s.me) {
-          this.threads = (await api.threads()).threads.slice(0, 3);
-          const tt = (await api.timetables()).timetables.find(t => t.main);
-          await catalog(s.school);
-          this.classes = nextClasses(tt ? tt.ids.map(courseOf).filter(Boolean) : [], s.school);
-        } else { this.threads = []; this.classes = null; }
+        this.threads = th ? th.threads.slice(0, 3) : [];
+        this.classes = tt ? nextClasses((tt.timetables.find(t => t.main)?.ids || []).map(courseOf).filter(Boolean), s.school) : null;
         this.loaded = true;
       } catch (e) { s.err(e); }
     },
@@ -158,30 +166,30 @@ document.addEventListener('alpine:init', () => {
 
   // ---------- 校園動態 ----------
   const feedPage = () => ({
-    tab: 'all', posts: [], next: '', loading: false, forms: [],
+    tab: 'all', posts: [], next: '', loading: false, forms: [], seq: 0,
     async init() {
       this.$watch('$store.s.route.page', p => p === 'feed' && this.reset());
-      this.$watch('$store.s.ready', () => this.$store.s.route.page === 'feed' && this.reset());
-      window.addEventListener('now:reload', () => this.$store.s.route.page === 'feed' && this.reset());
+      window.addEventListener('now:reload', () => { if (!this.$store.s.me && this.tab !== 'forms') this.tab = 'all'; this.posts = []; if (this.$store.s.route.page === 'feed') this.reset(); });
+      if (this.$store.s.route.page === 'feed') this.reset();
       window.addEventListener('now:posted', () => this.reset());
       const io = new IntersectionObserver(es => es[0].isIntersecting && this.more(), { rootMargin: '600px' });
       io.observe(this.$refs.end);
     },
     setTab(t) { this.tab = t; this.reset(); },
-    async reset() { this.posts = []; this.next = ''; if (this.tab === 'forms') { this.forms = (await api.forms()).open; return; } await this.more(); },
+    async reset() { this.seq++; this.loading = false; this.posts = []; this.next = ''; if (this.tab === 'forms') { this.forms = (await api.forms()).open; return; } await this.more(); },
     async more() {
       const s = this.$store.s;
       if (!s.ready || this.loading || this.next === null || this.tab === 'forms' || s.route.page !== 'feed') return;
-      this.loading = true;
+      this.loading = true; const q = this.seq;
       try {
         const o = { limit: 15, before: this.next || undefined };
         if (this.tab === 'saved') o.filter = 'saved';
-        const r = await api.posts(o);
+        const r = await api.posts(o); if (q !== this.seq) return;
         let l = r.posts;
         if (this.tab === 'follow') l = l.filter(p => s.follows.includes(p.author));
         if (this.tab === 'all') l = rank(l, s);
         this.posts.push(...l); this.next = r.next;
-      } catch (e) { s.err(e); }
+      } catch (e) { s.err(e); if (q !== this.seq) return; }
       this.loading = false;
     },
   });
@@ -210,8 +218,8 @@ document.addEventListener('alpine:init', () => {
   A.data('postPage', () => ({
     ...postActs(),
     p: null, cm: '', gone: '',
-    init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); this.$watch('$store.s.ready', () => this.$store.s.route.page === 'post' && this.load()); },
-    async load() { this.p = null; this.gone = ''; try { this.p = await api.post(this.$store.s.route.arg); } catch (e) { this.gone = e.message; } },
+    init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); window.addEventListener('now:reload', () => this.$store.s.route.page === 'post' && this.load(true)); if (this.$store.s.ready && this.$store.s.route.page === 'post') this.load(); },
+    async load(keep) { if (!keep) this.p = null; this.gone = ''; try { this.p = await api.post(this.$store.s.route.arg); } catch (e) { this.gone = e.message; } },
     async send() {
       if (!this.$store.s.needLogin() || !this.cm.trim()) return;
       try { const c = await api.comment(this.p.id, this.cm); this.p.commentList.push(c); this.p.comments++; this.cm = ''; } catch (e) { this.$store.s.err(e); }
