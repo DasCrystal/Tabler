@@ -1,6 +1,6 @@
 // 北護 NOW 的 Cloudflare Worker。/api/ 與 /media/ 進到這裡，其他路徑由靜態資源（public/）回應。
 // 後端只做兩件事：提供資料、驗證（登入、權限、輸入）。
-import { HttpError, json, readCookie, sha256, COOKIE, account } from './lib.js';
+import { HttpError, json, tagged, readCookie, sha256, COOKIE, account } from './lib.js';
 import { routes } from './routes.js';
 import { ensureDb } from './setup.js';
 import { checkOfficial } from './official.js';
@@ -51,7 +51,8 @@ export async function handle(req, env, ctx) {
         try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
       }
       const out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
-      return out instanceof Response ? out : json(out ?? { ok: true });
+      if (out instanceof Response) return out;
+      return req.method === 'GET' ? tagged(req, out) : json(out ?? { ok: true });
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error(e);

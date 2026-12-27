@@ -10,6 +10,14 @@ export const fail = (status, message) => { throw new HttpError(status, message);
 export const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 
+// 讀取的回應帶著內容的指紋。瀏覽器帶來的指紋一樣，就只回 304，不重傳內容
+export const same = (req, tag) => (req.headers.get('if-none-match') || '').replace(/^W\//, '') === tag;
+export async function tagged(req, data) {
+  const res = json(data), tag = `"${(await sha256(await res.clone().text())).slice(0, 32)}"`;
+  if (same(req, tag)) return new Response(null, { status: 304, headers: { etag: 'W/' + tag, 'cache-control': 'no-store' } });
+  res.headers.set('etag', 'W/' + tag); return res;
+}
+
 export const now = () => new Date().toISOString();
 export const newId = (prefix = '') => prefix + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export const parse = (s, d) => { try { return s == null ? d : typeof s === 'string' ? JSON.parse(s) : s; } catch { return d; } };

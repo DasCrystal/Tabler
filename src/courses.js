@@ -1,16 +1,20 @@
 // 課程資料的修改與版本、通知修課學生、教材與筆記。
 // 課程目錄只來自管理者匯入的檔案，每次匯入存成一個版本；檔案的讀取與比對在瀏覽器做。
-import { fail, now, newId, parse, str, date, list, scope, need, needLogin, all, one, run, audit, tellAll, ownMedia, local } from './lib.js';
+import { fail, now, newId, parse, str, date, list, scope, need, needLogin, all, one, run, same, audit, tellAll, ownMedia, local } from './lib.js';
 
 const cid = v => { if (typeof v !== 'string' || !/^[0-9A-Za-z]{6,20}$/.test(v)) fail(400, '課號格式不對'); return v; };
 const FIELDS = ['cls', 'name', 'en', 'dept', 'grade', 'type', 'credits', 'people', 'weeks', 'hours', 'teacher', 'mt', 'note', 'abs', 'room'];
 
-// 版本資料可能有 1 MB，原樣接進回應，不在 Worker 裡拆開再組回去
-export async function courseEdits({ env }) {
+// 版本資料可能有 1 MB，原樣接進回應，不在 Worker 裡拆開再組回去。
+// 先只查版本編號與修改時間：瀏覽器手上的還是同一版，就不讀內容、只回 304
+export async function courseEdits({ env, req }) {
+  const h = await one(env.DB, 'SELECT (SELECT MAX(n) FROM course_versions) n, (SELECT at FROM course_versions ORDER BY n DESC LIMIT 1) at, COUNT(*) c, MAX(at) e FROM course_edits');
+  const tag = `"${[h.n, h.at, h.c, h.e].map(v => v ?? '').join('_')}"`, headers = { etag: 'W/' + tag, 'cache-control': 'private, no-cache' };
+  if (same(req, tag)) return new Response(null, { status: 304, headers });
   const v = await one(env.DB, 'SELECT data, at FROM course_versions ORDER BY n DESC LIMIT 1'), edits = {}; let at = v?.at || '';
   for (const e of await all(env.DB, 'SELECT id, data, at FROM course_edits')) { edits[e.id] = parse(e.data, {}); if (e.at > at) at = e.at; }
   // d 是匯入的版本（add 新增的班、del 下架的課號、set 改過的欄位），edits 是單獨修改的課
-  return new Response(`{"d":${v?.data || '{}'},"edits":${JSON.stringify(edits)},"at":${JSON.stringify(at)}}`, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  return new Response(`{"d":${v?.data || '{}'},"edits":${JSON.stringify(edits)},"at":${JSON.stringify(at)}}`, { headers: { ...headers, 'content-type': 'application/json; charset=utf-8' } });
 }
 export async function courseVersions({ env, me }) {
   need(me, 'course');

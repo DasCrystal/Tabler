@@ -31,7 +31,7 @@
 | `public/js/app.js` | 登入、導覽、動態、發公告與共用操作 |
 | `public/js/*.js` | 每個功能一個檔：表單、訊息、課程、教材、行程、單位、課程資料管理、帳號管理 |
 | `public/js/components.js` | Web Components：公告、課表、桂枝、Markdown、附件 |
-| `public/js/api.js` | 呼叫後端 |
+| `public/js/api.js` | 呼叫後端；讀過的列表留在記憶體一分鐘，自己改過就作廢，其餘帶版本詢問，沒變只回 304 |
 | `public/data/codes.json` | 預存的系所與學制代碼、名稱，當作學期設定的建議 |
 | `public/data/org.json` | 組織規程裡的單位名稱與隸屬 |
 | `public/img/icon-sea.svg` | 全站背景的圖示海，由 `tools/icon-sea.py` 從北護圖示集產生 |
