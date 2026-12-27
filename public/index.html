@@ -6,14 +6,31 @@
 <title>北護 NOW</title>
 <meta name="description" content="北護 NOW：國立臺北護理健康大學的校內動態、訊息、課程與行程。系統分析課程期末專題。">
 <link rel="icon" href="/img/favicon-32.png?2" sizes="32x32" type="image/png"><link rel="icon" href="/img/favicon.svg?2" sizes="any" type="image/svg+xml"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<style>#broken{display:none}[data-broken] body>*{display:none!important}[data-broken] #broken{display:block!important;margin:20vh auto 0;max-width:22em;padding:24px;font:16px/1.7 sans-serif}#broken button{font:inherit;min-height:44px;padding:0 20px;border:0;background:#0b5d3b;color:#fff}</style>
+<script>
+// 樣式或程式沒有載入完整時，不要露出沒有樣式的半成品：先自動重試兩次，還是不行就說明原因
+(() => {
+  const h = document.documentElement, K = 'now-retry', n = +sessionStorage.getItem(K) || 0; let bad = false;
+  const show = () => { h.dataset.broken = ''; }, again = () => { if (n < 2) { sessionStorage.setItem(K, n + 1); location.reload(); } };
+  addEventListener('error', e => {
+    const u = e.target.href || e.target.src; if (bad || !u || !/^(LINK|SCRIPT)$/.test(e.target.tagName) || !u.startsWith(location.origin) || e.target.rel === 'icon') return;
+    bad = true; show(); setTimeout(again, 1500 * (n + 1));
+  }, true);
+  const late = setTimeout(show, 12000), t = setInterval(() => {
+    if (bad || !window.NOW || !window.Alpine) return;
+    clearInterval(t); clearTimeout(late); delete h.dataset.broken; sessionStorage.removeItem(K);
+  }, 500);
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/now.css">
 <script type="module" src="/js/app.js"></script>
 <script defer src="/js/vendor/alpine.min.js"></script>
 </head>
 <body x-data="shell" data-boot>
+<div id="broken" role="alert"><p><b>網站沒有載入完整</b></p><p>網路可能不穩，有些檔案沒有下載到。</p><button type="button" onclick="location.reload()">重新載入</button></div>
 <section id="down" hidden><div>
   <svg class="now" viewBox="0 0 359 100" role="img" aria-label="北護 NOW"><path fill="currentColor" d="M0 0H12V100H0ZM84 0H96V100H84ZM16 0C50 14 75 50 80 100C46 86 21 50 16 0ZM193.21 13.84C169.8 -6.82 143.63 -2.69 125.72 15.22S103.68 59.3 124.34 82.71C125.72 62.05 133.98 48.28 146.38 35.88S172.55 15.22 193.21 13.84ZM196.66 17.29C217.32 40.7 213.19 66.87 195.28 84.78S151.2 106.82 127.79 86.16C148.45 84.78 162.22 76.52 174.62 64.12S195.28 37.95 196.66 17.29ZM221 0C250 20 263 60 261 100C233 76 221 44 221 0ZM265 100C267 60 277 24 289 0H275C268 20 265 38 264 58ZM291 0C320 20 333 60 331 100C303 76 291 44 291 0ZM335 100C337 60 347 24 359 0H345C338 20 335 38 334 58Z"/></svg>
   <h1>系統維護中</h1><p>目前暫停服務，請稍後再回來。</p>

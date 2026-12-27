@@ -31,6 +31,8 @@ async function loadMe(env, req) {
 
 export async function handle(req, env, ctx) {
   const u = new URL(req.url);
+  // 目前部署的是哪一版，Service Worker 用來判斷要不要更新網站的檔案。不查資料庫
+  if (u.pathname === '/api/version') return json({ v: env.VERSION?.id || '' });
   // 改資料的請求只接受同一個網站送來的，避免別的網站借用登入狀態
   if (!['GET', 'HEAD'].includes(req.method)) {
     const origin = req.headers.get('origin');
