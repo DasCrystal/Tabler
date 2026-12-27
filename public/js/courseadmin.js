@@ -7,6 +7,7 @@ import { onCourse, reloadCourses, openCatalog } from './course.js';
 import { saveCSV } from './forms.js';
 import { overviewHTML, termHTML, calHTML, onSchool } from './school.js';
 import { COLS, readFile, toRows, compare, show, NAMES } from './import.js';
+import { semOf } from './calfile.js';
 
 const store = () => window.Alpine.store('s');
 let tab = 'ov', kind = '異動', more = false, kw = '', imp = null, V = { versions: [], edited: [], logs: [] };
@@ -30,11 +31,16 @@ function rowsOf(k) {
 }
 function impHTML() {
   const down = `<button class="btn" type="button" data-x="out">${ic('dl')}${CAT.length ? '下載目前的課程' : '下載空白範本'}</button>`;
-  if (!imp) return `<div class="blk stack"><h2>匯入全校課表</h2><p>選擇教務系統匯出的全校課程檔，可以是 xlsx、csv 或 json。會先列出和目前資料的差別，確認後才會寫入。</p><div class="df"><label class="btn dk">${ic('folder')}選擇檔案<input class="vh" type="file" id="impF" accept=".xlsx,.csv,.json"></label>${down}</div><p class="s13">要有課號、課名、系所代碼、課別、學分、上課時間這幾欄。上課時間寫成「週二 1-2 @F906；週四 3-4 @G302」。可以先下載${CAT.length ? '目前的課程，照著改' : '範本，照著填'}再匯入。</p></div>`;
+  if (!imp) return `<div class="blk stack"><h2>匯入全校課表</h2><p>選擇教務系統匯出的全校課程檔，可以直接用教務系統的 xls，也可以是 xlsx、ods、csv 或 json。會先列出和目前資料的差別，確認後才會寫入。</p><div class="df"><label class="btn dk">${ic('folder')}選擇檔案<input class="vh" type="file" id="impF" accept=".xls,.xlsx,.ods,.csv,.json"></label>${down}</div><p class="s13">要有課號、課名、系所代碼、課別、學分、上課時間這幾欄。上課時間寫成「週二 1-2 @F906；週四 3-4 @G302」，或分成上課星期、上課節次、上課地點三欄。可以先下載${CAT.length ? '目前的課程，照著改' : '範本，照著填'}再匯入。</p></div>`;
   const { d } = imp, n = { 新增: d.add.length, 異動: d.chg.length, 將下架: d.gone.length, 錯誤: imp.errs.length }, rows = rowsOf(kind), any = n.新增 + n.異動 + n.將下架;
-  return `<div class="blk"><div class="bh"><h2>比對 ${esc(imp.name)}</h2><p class="s13">${(imp.rows.length + imp.errs.length).toLocaleString()} 列</p></div><div class="dfs" role="group" aria-label="差異類型">${Object.keys(n).map(k => `<button type="button" data-df="${k}" aria-pressed="${k === kind}"><b class="num">${n[k]}</b><span>${k}</span></button>`).join('')}</div>${rows.length ? table(H[kind], more ? rows.slice(0, 500) : rows.slice(0, 5)) : ''}${rows.length > 5 ? `<button class="btn" type="button" data-x="more">${more ? '收起' : rows.length > 500 ? '看前 500 筆' : `看全部 ${rows.length} 筆`}</button>` : ''}<p class="s13">${kind === '將下架' ? '匯入後會傳訊息通知已經收藏或排進課表的人。' : kind === '錯誤' ? (imp.errs.length ? '錯誤的列不會寫入，原本的課程會保留。' : '沒有錯誤。') : rows.length ? '其他課程和現有資料相同。' : '沒有這一類的改動。'}</p>
+  return `<div class="blk"><div class="bh"><h2>比對 ${esc(imp.name)}</h2><p class="s13">${(imp.rows.length + imp.errs.length).toLocaleString()} ${imp.sems?.length ? '門' : '列'}</p></div>${wrongSem()}<div class="dfs" role="group" aria-label="差異類型">${Object.keys(n).map(k => `<button type="button" data-df="${k}" aria-pressed="${k === kind}"><b class="num">${n[k]}</b><span>${k}</span></button>`).join('')}</div>${rows.length ? table(H[kind], more ? rows.slice(0, 500) : rows.slice(0, 5)) : ''}${rows.length > 5 ? `<button class="btn" type="button" data-x="more">${more ? '收起' : rows.length > 500 ? '看前 500 筆' : `看全部 ${rows.length} 筆`}</button>` : ''}<p class="s13">${kind === '將下架' ? '匯入後會傳訊息通知已經收藏或排進課表的人。' : kind === '錯誤' ? (imp.errs.length ? '錯誤的列不會寫入，原本的課程會保留。' : '沒有錯誤。') : rows.length ? '其他課程和現有資料相同。' : '沒有這一類的改動。'}</p>
   <label class="chk"><input type="checkbox" id="impP" ${imp.partial ? 'checked' : ''}>檔案只有部分課程，沒列到的課不要下架</label>
-  <div class="df"><button class="btn" type="button" data-x="drop">換一個檔案</button>${imp.errs.length ? '<button class="btn" type="button" data-x="errs">下載錯誤報表</button>' : ''}<button class="btn dk" type="button" data-x="imp" ${any ? '' : 'disabled'}>${any ? `匯入 ${imp.rows.length.toLocaleString()} 列` : '沒有要改的'}</button></div></div>`;
+  <div class="df"><button class="btn" type="button" data-x="drop">換一個檔案</button>${imp.errs.length ? '<button class="btn" type="button" data-x="errs">下載錯誤報表</button>' : ''}<button class="btn dk" type="button" data-x="imp" ${any ? '' : 'disabled'}>${any ? `匯入 ${imp.rows.length.toLocaleString()} ${imp.sems?.length ? '門' : '列'}` : '沒有要改的'}</button></div></div>`;
+}
+// 檔案是另一個學期的就提醒
+function wrongSem() {
+  const now = semOf(store().school.term), other = (imp.sems || []).map(semOf).filter(x => x && x !== now);
+  return now && other.length ? `<p class="cl2" role="alert">這個檔案是 ${esc(other.join('、'))} 學期的課表，目前的學期是 ${esc(store().school.term)}。</p>` : '';
 }
 const crsHTML = () => '<div class="blk stack"><h2>修改單一課程</h2><label class="field">' + ic('search') + `<span class="vh">查詢課程</span><input id="ckw" placeholder="輸入課名、班級、老師或課號" value="${esc(kw)}"></label><div id="cl"></div></div>`;
 function clist() {
@@ -53,7 +59,7 @@ function draw() {
 
 async function pick(f) {
   try {
-    const t = toRows(await readFile(f), store().school.depts); if (!t.rows.length && !t.errs.length) return toast('檔案裡沒有課程');
+    const t = toRows(await readFile(f)); if (!t.rows.length && !t.errs.length) return toast('檔案裡沒有課程');
     imp = { name: f.name, ...t, partial: t.rows.length < verRows().length / 2 }; await diff();
   } catch (e) { toast(e.message); }
 }
@@ -65,7 +71,7 @@ async function diff() {
 function doImport() {
   const { d } = imp, sum = o => Object.values(o).reduce((a, b) => a + b, 0), f = sum(imp.hit.fav), p = sum(imp.hit.plan), courses = new Set(d.chg.map(c => c[0][0])).size;
   const text = `新增 ${d.add.length}、異動 ${courses}、下架 ${d.gone.length}`;
-  ask(`匯入 ${imp.rows.length.toLocaleString()} 列？`, [`新增 ${d.add.length} 門、異動 ${courses} 門、下架 ${d.gone.length} 門${imp.errs.length ? `，略過 ${imp.errs.length} 列錯誤` : ''}。`, ...(f + p ? [`下架的課有 ${f} 人次收藏、${p} 人次排進課表，會用訊息通知他們。`] : []), '匯入後可以從「資料版本」回復。'], '確認匯入', async () => {
+  ask(`匯入 ${imp.rows.length.toLocaleString()} ${imp.sems?.length ? '門' : '列'}？`, [`新增 ${d.add.length} 門、異動 ${courses} 門、下架 ${d.gone.length} 門${imp.errs.length ? `，略過 ${imp.errs.length} 列錯誤` : ''}。`, ...(f + p ? [`下架的課有 ${f} 人次收藏、${p} 人次排進課表，會用訊息通知他們。`] : []), '匯入後可以從「資料版本」回復。'], '確認匯入', async () => {
     await api.addCourseVersion({ data: d.data, title: `匯入 ${imp.name}，${text}`, gone: d.gone.slice(0, 500).map(r => r[0]), tell: f + p ? `你收藏或排進課表的課程已經下架：\n\n${d.gone.filter(r => imp.hit.fav[r[0]] || imp.hit.plan[r[0]]).slice(0, 20).map(r => `- ${r[3]}（${r[2]}）`).join('\n')}\n\n請到課表換成其他班。` : '' });
     imp = null; await afterVersion('已匯入');
   });

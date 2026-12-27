@@ -1,16 +1,19 @@
 // 讀課程檔（xlsx、csv、json），轉成和 courses.json 一樣的 16 欄，並和目前的資料比對。全部在瀏覽器完成。
 import { nf, DAY } from './util.js';
 import { runs, rng } from './catalog.js';
+import { unzip, readXLS, readODS } from './office.js';
 
 // 欄位在一列裡的位置、匯出用的標題、認得的其他標題
 export const COLS = [
-  [0, '課號', '開課代碼 課程代碼 科目代碼 核心四碼'], [1, '班組', '組別'], [2, '班級', '開課班級 上課班級'], [3, '課名', '科目名稱 課程名稱 中文課名 科目中文名稱'], [4, '英文課名', '英文名稱 科目英文名稱'],
-  [5, '系所代碼', '系所 開課單位 開課系所 系所代號'], [6, '年級', ''], [7, '課別', '修別 課別名稱 必選修'], [8, '學分', '學分數'], [9, '人數', '修課人數 選課人數'], [10, '週次', '上課週次'], [11, '時數', '每週時數'],
-  [12, '教師', '授課教師 老師 主開課教師姓名 教師姓名'], [13, '上課時間', '時間 時間教室 上課時間教室'], [14, '備註', '課表備註'], [15, '摘要', '課程摘要 中文摘要 課程中文摘要'],
+  [0, '課號', '開課代碼 課程代碼 科目代碼 科目代碼新碼全碼 核心四碼'], [1, '班組', '組別 科目組別'], [2, '班級', '開課班級 上課班級'], [3, '課名', '科目名稱 課程名稱 中文課名 科目中文名稱'], [4, '英文課名', '英文名稱 科目英文名稱'],
+  [5, '系所代碼', '系所 開課單位 開課系所 系所代號'], [6, '年級', ''], [7, '課別', '修別 課別名稱 必選修'], [8, '學分', '學分數'], [9, '人數', '修課人數 選課人數 上課人數'], [10, '週次', '上課週次'], [11, '時數', '每週時數 上課時數/週'],
+  [12, '教師', '授課教師姓名 授課教師 老師 教師姓名'], [13, '上課時間', '時間 時間教室 上課時間教室'], [14, '備註', '課表備註'], [15, '摘要', '課程摘要 中文摘要 課程中文摘要'],
 ];
 export const NAMES = Object.fromEntries(COLS.map(([i, n]) => [i, n]));
 export const FIELD = ['id', 'group', 'cls', 'name', 'en', 'dept', 'grade', 'type', 'credits', 'people', 'weeks', 'hours', 'teacher', 'mt', 'note', 'abs'];
 const NEED = [0, 3, 5, 7, 8, 13];
+// 教務系統匯出檔（.xls）才有的欄位：時間分成三欄，班別只有代碼
+const EXTRA = [[16, '上課星期'], [17, '上課節次'], [18, '上課地點'], [19, '主開課教師姓名'], [20, '上課班組'], [21, '學期']];
 const TYPES = ['專業必修', '專業選修', '通識必修', '通識選修'];
 
 // ---------- 讀檔 ----------
@@ -27,21 +30,9 @@ export function readCSV(text) {
   if (v || row.length) { row.push(v); out.push(row); }
   return out;
 }
-// xlsx 是一個 zip，裡面是 XML。只讀第一張工作表的文字
+// xlsx 只讀第一張工作表的文字
 async function readXLSX(buf) {
-  const D = new DataView(buf), U = new Uint8Array(buf), dec = new TextDecoder(); let e = buf.byteLength - 22; while (e >= 0 && D.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error('這不是有效的 xlsx 檔');
-  const files = new Map(); let p = D.getUint32(e + 16, true);
-  for (let n = D.getUint16(e + 10, true); n--;) {
-    const nl = D.getUint16(p + 28, true), name = dec.decode(U.subarray(p + 46, p + 46 + nl)); files.set(name, { m: D.getUint16(p + 10, true), size: D.getUint32(p + 20, true), full: D.getUint32(p + 24, true), at: D.getUint32(p + 42, true) });
-    p += 46 + nl + D.getUint16(p + 30, true) + D.getUint16(p + 32, true);
-  }
-  const xml = async name => {
-    const f = files.get(name); if (!f) return null; if (f.full > 6e7) throw new Error('檔案太大');
-    const s = f.at + 30 + D.getUint16(f.at + 26, true) + D.getUint16(f.at + 28, true), raw = U.subarray(s, s + f.size);
-    const t = f.m === 0 ? dec.decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-    return new DOMParser().parseFromString(t, 'application/xml');
-  };
+  const xml = await unzip(buf, '這不是有效的 xlsx 檔');
   const tag = (n, t) => [...n.getElementsByTagNameNS('*', t)], text = n => tag(n, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
   const book = await xml('xl/workbook.xml'), rels = await xml('xl/_rels/workbook.xml.rels'); if (!book || !rels) throw new Error('這不是有效的 xlsx 檔');
   const rid = tag(book, 'sheet')[0]?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'), t = tag(rels, 'Relationship').find(r => r.getAttribute('Id') === rid)?.getAttribute('Target') || 'worksheets/sheet1.xml';
@@ -59,7 +50,8 @@ export async function readFile(f) {
   if (f.size > 3e7) throw new Error('檔案超過 30 MB');
   const buf = await f.arrayBuffer();
   if (/\.xlsx$/i.test(f.name)) return readXLSX(buf);
-  if (/\.xls$/i.test(f.name)) throw new Error('舊的 .xls 請先在 Excel 另存成 .xlsx');
+  if (/\.xls$/i.test(f.name)) return readXLS(buf);
+  if (/\.ods$/i.test(f.name)) return (await readODS(buf)).map(r => r.map(c => c.t));
   let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { t = new TextDecoder('big5').decode(buf); } // 學校系統匯出的 csv 可能是 Big5
   if (!/\.json$/i.test(f.name)) return readCSV(t);
   const j = JSON.parse(t), l = Array.isArray(j) ? j : j.courses || j.data; if (!Array.isArray(l) || !l.length) throw new Error('JSON 裡沒有課程清單');
@@ -84,24 +76,39 @@ export function parseTime(v) {
 // ---------- 轉成課程列 ----------
 // 回傳 { rows, has（檔案裡有哪些欄）, errs: [[位置, 問題, 怎麼改]], keep }
 export function toRows(table) {
-  const key = t => nf(t).replace(/[\s()（）*]/g, ''), alias = new Map(COLS.flatMap(([i, n, a]) => [[key(n), i], [key(FIELD[i]), i], ...a.split(' ').filter(Boolean).map(x => [key(x), i])]));
+  const key = t => nf(t).replace(/[\s()（）*]/g, ''), alias = new Map([...COLS.flatMap(([i, n, a]) => [[key(n), i], [key(FIELD[i]), i], ...a.split(' ').filter(Boolean).map(x => [key(x), i])]), ...EXTRA.map(([i, n]) => [key(n), i])]);
   const h = table.findIndex(r => r.filter(x => alias.has(key(x))).length >= 3); if (h < 0) throw new Error('找不到標題列。第一列要有課號、課名、學分這些欄位名稱');
   const at = new Map(); table[h].forEach((x, c) => { const i = alias.get(key(x)); if (i != null && !at.has(i)) at.set(i, c); });
+  const split = at.has(16) && at.has(17); if (split) at.set(13, -1);
   const miss = NEED.filter(i => !at.has(i)); if (miss.length) throw new Error(`檔案少了這些欄位：${miss.map(i => NAMES[i]).join('、')}`);
   const rows = [], errs = [], seen = new Map(), keep = new Set(); // keep：這一列有錯，但課號看得懂，原本的課要留著
+  const sems = new Set(), parts = new Map(); // parts：同一門課分好幾列時，每一列的上課時段
   table.slice(h + 1).forEach((r, n) => {
     if (!r.some(x => String(x ?? '').trim())) return; const where = `第 ${h + n + 2} 列`, g = i => (at.has(i) ? r[at.get(i)] ?? '' : ''), s = i => String(g(i)).trim().replace(/\r\n?/g, '\n').replace(/^'(?=[=+\-@])/, ''); // 匯出時加的單引號拿掉
     const bad = (p, fix) => { errs.push([where, p, fix]); if (s(0)) keep.add(s(0)); return null; }, num = i => Number(s(i) || 0);
     const id = s(0); if (id.startsWith('範例')) return; if (!id) return bad('課號空白', '補上課號'); if (!/^[0-9A-Za-z]{6,20}$/.test(id)) return bad(`課號「${id}」格式不對`, '只能用 6 到 20 個英文字母或數字，不能是科學記號');
+    // 教務系統一個上課時段一列：課號相同的併成一門課
+    let slot = null;
+    if (split) {
+      const d = s(16), ps = s(17).split(/[,，、\s]+/).filter(Boolean).map(Number);
+      if (d || ps.length) { if (!/^[1-7]$/.test(d) || !ps.length || ps.some(p => !Number.isInteger(p) || p < 1 || p > 14)) return bad(`上課時間看不懂「星期 ${d}、節次 ${s(17)}」`, '星期寫 1 到 7，節次寫 1 到 14、用逗號分開'); slot = [+d, ps, s(18)]; }
+      const old = parts.get(id);
+      if (old) { if (slot && !old.some(x => String(x) === String(slot))) old.push(slot); return; }
+    }
     if (seen.has(id)) return bad(`課號 ${id} 和${seen.get(id)}重複`, '刪掉其中一列'); if (!s(3)) return bad('課名空白', '補上課名');
-    const type = s(7).normalize('NFKC'); if (!TYPES.includes(type)) return bad(`課別「${type}」看不懂`, `改成${TYPES.join('、')}其中一個`);
+    const type = s(7).normalize('NFKC').replace(/\(.*\)$/, ''); if (!TYPES.includes(type)) return bad(`課別「${type}」看不懂`, `改成${TYPES.join('、')}其中一個`);
     const dept = s(5); if (!/^[0-9A-Za-z]{2,8}$/.test(dept)) return bad(`系所代碼「${dept}」看不懂`, '用學校的系所代碼，例如 11140');
     for (const i of [6, 8, 9]) if (!Number.isFinite(num(i)) || num(i) < 0) return bad(`${NAMES[i]}「${s(i)}」不是數字`, '改成數字');
-    let mt; try { mt = parseTime(g(13)); } catch (e) { return bad(e.message, '寫成「週二 1-2 @F906；週四 3-4 @G302」，週一到週日、第 1 到 14 節'); }
+    let mt = slot ? [slot] : []; if (split) parts.set(id, mt); else try { mt = parseTime(g(13)); } catch (e) { return bad(e.message, '寫成「週二 1-2 @F906；週四 3-4 @G302」，週一到週日、第 1 到 14 節'); }
+    // 匯出檔沒有班級名稱，用系所代碼、年級和班別組出來；顯示時再換成系所名稱（見 catalog.js）
+    const cls = s(2) || (s(20) ? `系所 ${dept} ${num(6) || 1} 年級 ${s(20)} 班` : '');
+    if (s(21)) sems.add(s(21));
     seen.set(id, where);
-    rows.push([id, s(1), s(2), s(3), s(4), dept, num(6) || 1, type, num(8), num(9), s(10) || '全18週', s(11) ? num(11).toFixed(2) : '', s(12).replace(/[,，]/g, '、'), mt, s(14), s(15)]);
+    rows.push([id, s(1), cls, s(3), s(4), dept, num(6) || 1, type, num(8), num(9), s(10) || '全18週', s(11) ? num(11).toFixed(2) : '', (s(12) || s(19)).replace(/[,，]/g, '、'), mt, s(14), s(15)]);
   });
-  return { rows, has: new Set(at.keys()), errs, keep };
+  for (const mt of parts.values()) mt.sort((a, b) => a[0] - b[0] || a[1][0] - b[1][0]);
+  const has = new Set([...at.keys()].filter(i => i < 16)); if (at.has(19)) has.add(12); if (at.has(20)) has.add(2);
+  return { rows, has, errs, keep, sems: [...sems] };
 }
 
 // ---------- 比對 ----------

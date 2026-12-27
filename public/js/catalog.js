@@ -8,10 +8,12 @@ export let CAT = [];
 export let BY = new Map();
 let loading = null, SC = null;
 
+// 匯入時組出來的班級「系所 11140 1 年級 10 班」換成「護理系四技 1 年級 10 班」
+const clsName = t => String(t || '').replace(/^系所 (\w{5}) /, (m, d) => (SC.depts[d.slice(0, 2)] ? `${SC.depts[d.slice(0, 2)]}${SC.systems[d[3]] || ''} ` : m));
 function build(r, i) {
-  const [id, group, cls, name, en, dept, grade, type, credits, people, weeks, hours, teacher, mt, note, abs] = r;
+  const [id, group, raw, name, en, dept, grade, type, credits, people, weeks, hours, teacher, mt, note, abs] = r;
   const seg = mt.flatMap(([d, ps, room]) => runs(ps).map(([a, b]) => ({ d, a, b, room: room || '' })));
-  const c = { i, id, group, cls, name, en, dept, grade, type, credits, people, weeks, hours, teacher: teacher || '', note, abs, seg,
+  const cls = clsName(raw), c = { i, id, group, cls, name, en, dept, grade, type, credits, people, weeks, hours, teacher: teacher || '', note, abs, seg,
     slots: new Set(seg.flatMap(s => Array.from({ length: s.b - s.a + 1 }, (_, k) => `${s.d}-${s.a + k}`))),
     time: seg.map(s => `週${DAY[s.d]} ${rng([s.a, s.b])} 節`).join('、') || '未排時間',
     deptName: SC.depts[dept.slice(0, 2)] || `系所 ${dept.slice(0, 2)}`, sys: SC.systems[dept[3]] || '' };
