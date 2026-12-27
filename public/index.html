@@ -91,7 +91,7 @@
     <template x-for="p in posts" :key="p.id"><now-post x-effect="$el.data={post:p,src:$store.s.src(p.author),me:$store.s.me,following:$store.s.follows.includes(p.author),why:p.why}"></now-post></template>
   </div>
   <div class="feed" x-show="tab==='forms'"><template x-for="f in forms" :key="f.id"><article class="of"><svg class="art sm" aria-hidden="true"><use :href="'#a-'+f.art"/></svg><div><h2 x-text="f.title"></h2><p x-show="f.desc" x-text="NOW.plain(f.desc)"></p><p class="s13" x-text="[$store.s.src(f.by).name,f.close?`${NOW.dt(f.close)} 截止，${NOW.left(f.close)}`:'沒有截止日',f.quota?`名額 ${f.quota}，已有 ${f.n} 人`:''].filter(Boolean).join('　')"></p></div><a class="btn dk" :href="'#form/'+encodeURIComponent(f.id)" :aria-label="'填寫'+f.title">填寫</a></article></template><p x-show="!forms.length" class="s13">目前沒有開放中的表單。</p></div>
-  <p class="end" role="status" x-ref="end" x-text="loading?'載入中…':next===null&&tab!=='forms'?(posts.length?'已經到底了':'這裡還沒有公告'):''"></p>
+  <p class="end" role="status" x-ref="end" x-text="loading?'載入中…':tab==='forms'?(forms.length?'':'目前沒有開放給你的表單。'):next===null?(posts.length?'已經到底了':{saved:'還沒有儲存的公告。',own:'還沒有發布公告，按「發布公告」開始。',follow:'追蹤單位後，公告會出現在這裡。'}[tab]||'這裡還沒有公告。'):''"></p>
 </section>
 
 <!-- 單則公告 -->

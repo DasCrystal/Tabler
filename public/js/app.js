@@ -223,7 +223,14 @@ document.addEventListener('alpine:init', () => {
       if (!this.$store.s.needLogin() || !this.cm.trim()) return;
       try { const c = await api.comment(this.p.id, this.cm); this.p.commentList.push(c); this.p.comments++; this.cm = ''; } catch (e) { this.$store.s.err(e); }
     },
-    async rm(c) { try { await api.deleteComment(c.id); this.p.commentList = this.p.commentList.filter(x => x !== c); this.p.comments--; } catch (e) { this.$store.s.err(e); } },
+    async rm(c) {
+      const st = this.$store.s, p = this.p;
+      try {
+        await api.deleteComment(c.id); p.commentList = p.commentList.filter(x => x.id !== c.id); p.comments--;
+        // 只有自己的留言能復原，別人的不能用自己的名義補回去
+        st.toast('已刪除留言', c.author !== st.me?.id ? null : async () => { try { p.commentList.push(await api.comment(p.id, c.body)); p.comments++; } catch (e) { st.err(e); } });
+      } catch (e) { st.err(e); }
+    },
   }));
 
   // ---------- 發布、編輯公告 ----------
