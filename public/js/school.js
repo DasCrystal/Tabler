@@ -2,6 +2,7 @@
 import { readODS } from './office.js';
 import { readPDF } from './pdf.js';
 import { readGrid, semOf } from './calfile.js';
+import { officialHTML, checkedText } from './official.js';
 import { api } from './api.js';
 import { esc, ic, ymd, dayName, today } from './util.js';
 import { $, toast, ask } from './dlg.js';
@@ -12,9 +13,10 @@ import { saveCSV } from './forms.js';
 const store = () => window.Alpine.store('s');
 let cal = null, redraw = () => { };
 export const onSchool = fn => { redraw = fn; };
+export const redrawSchool = () => redraw();
 
 // 存檔後整站重讀，週次、行程、課表一起換
-async function save(d, text, undo) {
+export async function save(d, text, undo) {
   try {
     await api.saveSchool(d); await store().load();
     toast(text, undo && (async () => { try { await api.saveSchool(undo); await store().load(); toast('已復原'); } catch (e) { toast(e.message); } }));
@@ -27,7 +29,7 @@ export function overviewHTML(versions) {
   const s = store().school, v = versions[0], src = s.calSource, need = [...new Set(CAT.map(c => c.dept.slice(0, 2)).filter(k => !s.depts[k]))];
   const step = (ok, name, text, tab, btn) => `<div class="sw"><div><span class="b">${ok ? '已完成' : '還沒做'}　${name}</span><span class="s13">${text}</span></div><a class="btn sm${ok ? '' : ' dk'}" href="${tab}">${btn}</a></div>`;
   const periods = s.periods.slice(1).filter(p => p[0]).length;
-  return `<div class="blk"><h2>開學前要準備的資料</h2><p class="s13">照順序做。系統沒有內建任何學期、行事曆或課程資料。</p>
+  return `<div class="blk"><h2>開學前要準備的資料</h2><p class="s13">照順序做。系統沒有內建任何學期、行事曆或課程資料。學期日期和行事曆可以在「學期設定」從學校的檔案一次帶入，節次時間第一次要自己填。</p>${store().official?.changed ? checkedText() : ''}
   ${step(s.term && s.termStart && s.termEnd && periods, '1. 學期與節次', s.termStart ? `${esc(s.term)}，${s.termStart} 到 ${s.termEnd}，共 ${store().weeks()} 週，今天是${store().termOff() ? '學期結束後' : store().week() ? `第 ${store().week()} 週` : '開學前'}。節次 ${periods} 節。` : '學期名稱、開學日、結束日、每一節的時間。週次照這裡算。', '#courseadmin/term', '學期設定')}
   ${step(s.calendar.length || Object.keys(s.holidays).length, '2. 行事曆', src ? `${s.calendar.length} 件事、${Object.keys(s.holidays).length} 天放假，來自 ${esc(src.file)}（${ymd(new Date(src.at))} ${esc(src.by)}匯入）` : '匯入學校行事曆（ods、pdf、xlsx、csv 或 ics）。', '#courseadmin/cal', '匯入行事曆')}
   ${step(CAT.length, '3. 全校課表', CAT.length ? `${CAT.length.toLocaleString()} 門課，${v ? esc(v.title) : ''}` : '匯入教務系統匯出的全校課程檔。找課和課表都用這份。', '#courseadmin/imp', '匯入課表')}
@@ -42,7 +44,7 @@ export function termHTML() {
   const s = store().school, need = [...new Set(CAT.map(c => c.dept.slice(0, 2)).filter(k => !s.depts[k]))].sort();
   const f = (k, l, v, type = 'text', more = '') => `<label class="fl"><span class="s13">${l}</span><input class="tin" name="${k}" type="${type}" value="${esc(v)}" ${more}></label>`;
   const area = (k, l, v, hint, rows = 6) => `<label class="fl"><span class="s13">${l}</span><textarea class="tin" name="${k}" rows="${rows}" placeholder="${esc(hint)}">${esc(v)}</textarea></label>`;
-  return `<form id="termF" class="blk stack"><h2>學期設定</h2>
+  return `${officialHTML()}<form id="termF" class="blk stack"><h2>學期設定</h2>
   <div class="f3">${f('term', '學期名稱，例如 115-2', s.term, 'text', 'maxlength="20"')}${f('termStart', '開學日（第 1 週）', s.termStart, 'date')}${f('termEnd', '學期結束日', s.termEnd, 'date')}</div>
   ${area('periods', '節次時間，一行一節，依序是第 1、2、3 節', s.periods.slice(1).filter(p => p[0]).map(p => p.join('-')).join('\n'), '08:10-09:00\n09:10-10:00')}
   ${area('depts', '系所，一行一個「代碼=名稱」（代碼是系所代碼前兩碼，沒填名稱的行會略過）', [...Object.entries(s.depts).map(([k, v]) => `${k}=${v}`), ...need.map(k => `${k}=`)].join('\n'), '11=護理系')}
@@ -125,8 +127,10 @@ export function calHTML() {
     ${table(cal.calendar.slice(0, 8).map(r => [...r, cal.holidays[r[0]]]))}<div class="df"><button class="btn" type="button" data-cal="drop">換一個檔案</button><button class="btn dk grow" type="button" data-cal="go" ${cal.calendar.length ? '' : 'disabled'}>匯入，取代目前的行事曆</button></div></div>` : '';
   return `<div class="blk stack"><h2>匯入行事曆</h2><p>可以直接用學校公告的行事曆（ods 或 pdf，紅字算放假），或行事曆軟體匯出的 ics。自己做的 xlsx、csv 要有「日期、名稱」兩欄，「時間」和「類別」可以不填。類別寫放假、開學或學期結束。</p>
     <div class="df"><label class="btn dk">${ic('folder')}選擇檔案<input class="vh" type="file" id="calF" accept=".ods,.pdf,.xlsx,.csv,.ics"></label><button class="btn" type="button" data-cal="tpl">${ic('dl')}下載範本</button></div></div>${preview}
-    <div class="blk stack"><h2>目前的行事曆</h2>${src ? `<p class="s13">來自 ${esc(src.file)}，${ymd(new Date(src.at))} 由${esc(src.by)}匯入。</p>` : ''}${s.calendar.length ? `${table(s.calendar.filter(r => r[0] >= today()).slice(0, 10).map(r => [...r, s.holidays[r[0]]]))}<p class="s13">共 ${s.calendar.length} 件，這裡列出接下來的 10 件。</p><div class="df"><button class="btn" type="button" data-cal="out">${ic('dl')}下載目前的行事曆</button></div>` : '<p>還沒有行事曆。</p>'}</div>`;
+    <div class="blk stack"><h2>目前的行事曆</h2>${src ? `<p class="s13">來自 ${esc(src.file)}，${ymd(new Date(src.at))} 由${esc(src.by)}匯入。</p>` : ''}${checkedText()}${s.calendar.length ? `${table(s.calendar.filter(r => r[0] >= today()).slice(0, 10).map(r => [...r, s.holidays[r[0]]]))}<p class="s13">共 ${s.calendar.length} 件，這裡列出接下來的 10 件。</p><div class="df"><button class="btn" type="button" data-cal="out">${ic('dl')}下載目前的行事曆</button></div>` : '<p>還沒有行事曆。</p>'}</div>`;
 }
+// 記下匯入的是哪一份，每天檢查時才比得出學校有沒有更新
+const fileHash = async f => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join('');
 // ods、pdf 是學校公告的月曆版面
 async function fromGrid(f) {
   const rows = /\.pdf$/i.test(f.name) ? await readPDF(await f.arrayBuffer()) : await readODS(await f.arrayBuffer());
@@ -137,11 +141,11 @@ async function pickCal(f) {
     if (f.size > 3e7) throw new Error('檔案超過 30 MB');
     let table = null;
     if (/\.(ods|pdf)$/i.test(f.name)) {
-      const { rows, grid } = await fromGrid(f);
+      const { rows, grid } = await fromGrid(f), ods = /\.ods$/i.test(f.name);
       if (grid) {
         // 一個檔案常有兩個學期，開學日和結束日用目前設定的那一個
         const t = grid.terms.find(x => x.sem === semOf(store().school.term)) || grid.terms.find(x => x.end >= today()) || grid.terms[grid.terms.length - 1];
-        cal = { name: f.name, ...grid, start: t.start, end: t.end, sem: t.sem }; return redraw();
+        cal = { name: f.name, hash: ods ? await fileHash(f) : '', ...grid, start: t.start, end: t.end, sem: t.sem }; return redraw();
       }
       if (/\.pdf$/i.test(f.name)) throw new Error('這個 pdf 看不出學校行事曆的版面，請改用 ods 檔');
       table = rows.map(r => r.map(c => c.t));
@@ -154,7 +158,7 @@ async function pickCal(f) {
 function importCal() {
   const c = cal, s = store().school, term = $('#calT')?.checked, was = { calendar: s.calendar, holidays: s.holidays, ...(term ? { termStart: s.termStart, termEnd: s.termEnd } : {}) };
   ask(`匯入 ${c.calendar.length} 件行事曆？`, [s.calendar.length ? `目前的 ${s.calendar.length} 件會換掉。` : '匯入後會出現在大家的行程裡。', `放假日 ${Object.keys(c.holidays).length} 天，這幾天課表不排課。`], '確認匯入', async () => {
-    const d = { calendar: c.calendar, holidays: c.holidays, source: c.name, ...(term && c.start ? { termStart: c.start } : {}), ...(term && c.end ? { termEnd: c.end } : {}) };
+    const d = { calendar: c.calendar, holidays: c.holidays, source: c.name, sourceHash: c.hash || '', ...(term && c.start ? { termStart: c.start } : {}), ...(term && c.end ? { termEnd: c.end } : {}) };
     if (await save(d, '行事曆已匯入', was)) { cal = null; redraw(); }
   });
 }

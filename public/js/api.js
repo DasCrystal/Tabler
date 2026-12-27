@@ -94,6 +94,7 @@ export const api = {
   courseEdits: () => call('GET', '/api/course-edits'),
   saveMaintenance: on => call('PUT', '/api/maintenance', { on }),
   saveSchool: d => call('PUT', '/api/school', d),
+  official: (term, url) => call('GET', '/api/official' + qs({ term, url })),
 
   courseVersions: () => call('GET', '/api/courses/versions'),
   addCourseVersion: v => call('POST', '/api/courses/versions', v),

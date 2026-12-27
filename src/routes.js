@@ -5,6 +5,7 @@ import {
   sessionCookie, SESSION_DAYS, publicAccount, PERMS, SCOPES, SOURCE_ROLES, COOKIE, readCookie, all, one, run, inList,
 } from './lib.js';
 import { readSchool, putSchool } from './school.js';
+import { getOfficial, officialStatus } from './official.js';
 import { maintenance, putMaintenance, isRoot, DOWN } from './maintenance.js';
 import { listThreads, openThread, listMessages, sendMessage, forwardThread, editUnit, actAs } from './messages.js';
 import { courseEdits, courseVersions, addVersion, dropVersion, editCourse, impact, notifyClass, listMaterials, countMaterials, createMaterial, updateMaterial, deleteMaterial, setTas } from './courses.js';
@@ -45,7 +46,7 @@ export async function bootstrap({ env, me }) {
   if (mt.on && !isRoot(me)) return { maintenance: { on: true }, me: null };
   const acts = (me?.real || me)?.acts || [];
   // 互不相依的查詢一起送，登入與開站才不用一個一個等
-  const [src, rl, un, sv, ac, fl, unread, school] = await Promise.all([
+  const [src, rl, un, sv, ac, fl, unread, school, official] = await Promise.all([
     all(db, `SELECT id,name,ini,color,role,kind,unit,meta FROM accounts WHERE role IN (${inList(SOURCE_ROLES.length)}) AND active = 1 AND role != 'root'`, ...SOURCE_ROLES),
     all(db, 'SELECT * FROM roles'),
     all(db, 'SELECT id, data FROM units'),
@@ -56,11 +57,13 @@ export async function bootstrap({ env, me }) {
     me ? one(db, `SELECT COUNT(*) n FROM threads t WHERE (t.a = ?1 OR t.b = ?1) AND EXISTS (
       SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.sender != ?1 AND m.at > COALESCE((SELECT last_read FROM reads WHERE thread_id = t.id AND account_id = ?1), ''))`, me.id) : null,
     readSchool(db),
+    can(me, 'course') ? officialStatus(db) : null,
   ]);
   // 單位自己改過的介紹；常用回覆只給自己看
   const units = {}, own = {}; for (const u of un) { const { tpl, ...d } = parse(u.data, {}); units[u.id] = d; own[u.id] = tpl; }
   const out = { units, me: null, sources: src.map(s => publicAccount(s)), roles: rl.map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) })), follows: fl.map(r => r.source), unread: unread?.n || 0, perms: Object.fromEntries(PERMS.map(p => [p, me ? scope(me, p) : ''])), now: now(), svForms: sv, school };
   if (isRoot(me)) out.maintenance = mt;
+  if (official) out.official = official;
   if (me) { out.me = { ...publicAccount(me, true), tpl: own[me.id] || null, real: me.real ? { id: me.real.id, name: me.real.name } : null }; out.acts = ac; }
   return out;
 }
@@ -402,6 +405,7 @@ export const routes = [
   ['POST', '/api/threads/:id/forward', forwardThread],
   ['PATCH', '/api/unit', editUnit],
   ['PUT', '/api/school', putSchool],
+  ['GET', '/api/official', getOfficial],
   ['PUT', '/api/maintenance', putMaintenance],
   ['POST', '/api/as', actAs],
   ['GET', '/api/timetables', listTimetables],

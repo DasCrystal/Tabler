@@ -3,6 +3,7 @@
 import { HttpError, json, readCookie, sha256, COOKIE, account } from './lib.js';
 import { routes } from './routes.js';
 import { ensureDb } from './setup.js';
+import { checkOfficial } from './official.js';
 import { maintenance, isRoot, DOWN } from './maintenance.js';
 
 // 維護中也要能呼叫：登入（只放行 root）、登出、開站資料（只回維護狀態）
@@ -62,7 +63,7 @@ export async function handle(req, env) {
 
 export default {
   fetch: (req, env) => handle(req, env),
-  // 每天清掉過期的登入狀態，和刪除超過七天的表單、回覆與教材
+  // 每天清掉過期的登入狀態，和刪除超過七天的表單、回覆與教材，再看學校的行事曆有沒有更新
   async scheduled(_e, env) {
     await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(new Date().toISOString()).run();
     const old = new Date(Date.now() - 7 * 864e5).toISOString();
@@ -71,5 +72,6 @@ export default {
       env.DB.prepare('DELETE FROM materials WHERE gone < ?').bind(old),
       env.DB.prepare("DELETE FROM forms WHERE status = 'gone' AND updated_at < ?").bind(old),
     ]);
+    await checkOfficial(env.DB);
   },
 };

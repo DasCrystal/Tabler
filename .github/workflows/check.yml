@@ -72,6 +72,9 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt -H 'content-type: application/json' -d '{"id":"reg"}' http://127.0.0.1:8788/api/as)" = 403
           # 學校設定只有管理課程資料的人能改
           test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -b c.txt -H 'content-type: application/json' -d '{"term":"115-2"}' http://127.0.0.1:8788/api/school)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt "$api/official?term=115-2")" = 403
+          # 只抓學校網域的 ods 檔
+          for q in 'term=x' 'term=115-2&url=https://example.com/a.ods' 'term=115-2&url=https://www.ntunhs.edu.tw/a.html'; do test "$(curl -s -o /dev/null -w '%{http_code}' -b a.txt "$api/official?$q")" = 400; done
           curl -sf -X PUT -b a.txt -H 'content-type: application/json' -d '{"term":"115-2","termStart":"2027-02-22","termEnd":"2027-06-25","calendar":[["2027-02-22","開學",""]],"source":"cal.ics"}' http://127.0.0.1:8788/api/school | grep -q '"termStart":"2027-02-22"'
           curl -sf -b a.txt http://127.0.0.1:8788/api/course-edits | grep -q '檢查用課程'
           # 手動開啟維護模式：已經登入的人也讀不到資料

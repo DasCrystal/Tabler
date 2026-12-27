@@ -23,7 +23,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
+    school: null, official: null, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -46,7 +46,7 @@ document.addEventListener('alpine:init', () => {
       document.getElementById('down').hidden = !down;
       if (down) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.title = '系統維護中｜北護 NOW'; this.me = null; this.ready = false; this.gen++; return; }
       document.title = '北護 NOW'; this.maint = b.maintenance || null;
-      this.raw = b.school || {};
+      this.raw = b.school || {}; this.official = b.official || null;
       Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, acts: b.acts || [] });
       this.org = this.org0.map(u => ({ ...u, ...b.units[u.id] })); // 單位自己改過的介紹蓋在校方資料上
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
