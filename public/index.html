@@ -67,7 +67,7 @@
   <a href="#func" :aria-current="['func','service','unit','admin','courseadmin'].includes($store.s.route.page)&&'page'"><svg width="22" height="22" aria-hidden="true"><use href="#i-all"/></svg><span>功能</span></a>
 </nav>
 <main class="w" id="main" tabindex="-1">
-<header class="top">
+<header class="top" x-show="pins.length">
   <div class="marq" role="region" aria-label="公告" x-show="pins.length" :class="still&&'still'"><div class="vp"><div class="track">
     <template x-for="h in [0,1]"><span><template x-for="p in pins" :key="p.id+h"><a :href="'#post/'+p.id" :tabindex="h?-1:0" :aria-hidden="h?'true':null"><b x-text="$store.s.src(p.author).name"></b><span x-text="p.pin"></span></a></template></span></template>
   </div></div><button class="ib" type="button" @click="still=!still" :aria-label="still?'繼續播放公告':'暫停公告'" x-html="NOW.ic(still?'play':'pause')"></button></div>
@@ -78,7 +78,7 @@
   <div class="x" :class="$store.s.role!=='student'&&'np'">
     <template x-for="i in 4" :key="i"><section class="q" :class="'q'+i" x-html="b[i-1]"></section></template>
     <section class="prog" aria-label="畢業進度" x-show="grad" x-html="grad"></section>
-    <now-wreath class="wreath" x-effect="$el.data={week:$store.s.week(),weeks:18,off:$store.s.termOff(),tall:$store.s.role==='student'}"></now-wreath>
+    <now-wreath class="wreath" x-effect="$el.data={week:$store.s.week(),weeks:$store.s.weeks(),off:$store.s.termOff(),unset:!$store.s.school?.termStart,tall:$store.s.role==='student'}"></now-wreath>
   </div>
 </section>
 
@@ -197,7 +197,7 @@
 </section>
 
 <!-- 課程資料管理，內容由 js/courseadmin.js 畫 -->
-<section class="apage" x-data x-show="$store.s.route.page==='courseadmin'" x-cloak><div class="phd"><h1>課程資料管理</h1></div><div id="cad" class="stack"></div></section>
+<section class="apage" x-data x-show="$store.s.route.page==='courseadmin'" x-cloak><div class="phd"><h1>學期與課程</h1><a class="btn" href="#admin" x-show="$store.s.can('root')">帳號與身分</a></div><div id="cad" class="stack"></div></section>
 
 <!-- 帳號與身分，內容由 js/root.js 畫 -->
 <section class="apage" x-data x-show="$store.s.route.page==='admin'" x-cloak id="acc"></section>

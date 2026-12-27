@@ -1,7 +1,7 @@
 // 北護 NOW 前端：Alpine.js 負責狀態與畫面綁定，Web Components 畫重複的區塊，api.js 是唯一的資料通道。
 // 推薦排序、查課、衝堂、行程合併這些計算都在瀏覽器做，後端只提供資料與驗證。
 import { api } from './api.js';
-import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY } from './util.js';
+import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY, monday, schoolOf } from './util.js';
 import { openPage, leavePage, askUnit, myCourses } from './course.js';
 import { toast, wireDialogs, ask } from './dlg.js';
 import { openUnits } from './units.js';
@@ -34,16 +34,17 @@ document.addEventListener('alpine:init', () => {
       return { id, name: id, ini: '?', color: '--d4', kindName: '' };
     },
     async load() {
-      const [b, school, org] = await Promise.all([api.bootstrap(), this.school ? null : api.staticData('school'), this.org0.length ? null : api.staticData('org')]);
-      if (school) this.school = school;
+      const [b, org] = await Promise.all([api.bootstrap(), this.org0.length ? null : api.staticData('org')]);
       if (org) this.org0 = org;
       this.use(b);
     },
     // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
     use(b) {
+      this.raw = b.school || {};
       Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, acts: b.acts || [] });
       this.org = this.org0.map(u => ({ ...u, ...b.units[u.id] })); // 單位自己改過的介紹蓋在校方資料上
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
+      this.school = schoolOf(b.school);
       this.applyPrefs();
       this.ready = true;
       this.gen++; // 換帳號前送出的請求，回來時看到號碼不同就不再使用
@@ -67,8 +68,11 @@ document.addEventListener('alpine:init', () => {
     err(e) { this.toast(e?.message || '發生錯誤，請再試一次'); },
     go(h) { location.hash = h; },
     needLogin() { if (this.me) return true; document.getElementById('dLogin').showModal(); return false; },
-    week() { const s = this.school; if (!s) return 1; return Math.max(1, Math.min(18, Math.floor((Date.now() - new Date(s.termStart + 'T00:00')) / 6048e5) + 1)); },
-    termOff() { return this.school && today() > this.school.termEnd; },
+    // 週次照行事曆的開學日與結束日算：開學那一週是第 1 週。還沒設定或還沒開學是 0
+    weeks() { const s = this.school; return s?.termStart && s.termEnd ? Math.min(30, Math.max(1, Math.ceil((new Date(s.termEnd + 'T00:00') - monday(s.termStart) + 864e5) / 6048e5))) : 18; },
+    week() { const s = this.school; if (!s?.termStart || today() < s.termStart) return 0; return Math.max(1, Math.min(this.weeks(), Math.floor((Date.now() - monday(s.termStart)) / 6048e5) + 1)); },
+    termOff() { return !!this.school?.termEnd && today() > this.school.termEnd; },
+    inTerm(d) { const s = this.school; return !(s.termStart && d < s.termStart) && !(s.termEnd && d > s.termEnd); },
   });
 
   // 網址的 # 決定顯示哪一頁：#feed、#post/p1、#messages/t1、#form/f1/edit……
@@ -107,7 +111,7 @@ document.addEventListener('alpine:init', () => {
       // 副標「今天有 N 門課」：學生和老師才有，算好放在全站狀態
       const note = async () => {
         const s = this.$store.s, g = s.gen; s.dayNote = ''; if (!['student', 'teacher', 'ta'].includes(s.role)) return;
-        try { const cs = await myCourses(), wd = new Date().getDay() || 7, n = today() > s.school.termEnd ? 0 : cs.filter(c => c.seg.some(x => x.d === wd)).length; if (g === s.gen) s.dayNote = n ? `今天有 ${n} 門課` : '今天沒有課'; } catch { }
+        try { const cs = await myCourses(), wd = new Date().getDay() || 7, n = !s.inTerm(today()) ? 0 : cs.filter(c => c.seg.some(x => x.d === wd)).length; if (g === s.gen) s.dayNote = n ? `今天有 ${n} 門課` : '今天沒有課'; } catch { }
       };
       window.addEventListener('now:reload', note);
       if (this.$store.s.ready) note();

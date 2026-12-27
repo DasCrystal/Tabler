@@ -9,6 +9,7 @@ const now = () => new Date(), pad = n => String(n).padStart(2, '0'), PG = 10;
 const is = k => { const r = store().role; return r === k || (k === 'teacher' && r === 'ta'); };
 const can = p => store().can(p);
 const login = () => store().needLogin();
+const room = cr => (CREDIT_CAP === Infinity ? '' : `還可以加 ${CREDIT_CAP - cr} 學分，`);
 let PERIODS = [], DEPTS = {}, SYSTEMS = {}, GRAD = [], CREDIT_CAP = 25;
 // 自己的系所、年級與學制，用來預先帶入條件和排候選順序
 const ME = () => { const m = store().me || {}; return { dept: m.dept || '', grade: m.grade ? String(m.grade) : '', sys: is('student') && !/研究生|進修/.test(m.track || '') ? '四技' : '' }; };
@@ -35,7 +36,7 @@ export const settled = () => chain;
 let loadedFor = null;
 async function load(force) {
   const s = store(), id = s.me?.id || '';
-  PERIODS = s.school.periods; DEPTS = s.school.depts; SYSTEMS = s.school.systems; GRAD = s.school.grad; CREDIT_CAP = s.school.creditCap;
+  PERIODS = s.school.periods; DEPTS = s.school.depts; SYSTEMS = s.school.systems; GRAD = s.school.grad; CREDIT_CAP = s.school.creditCap || Infinity;
   await catalog(s.school);
   if (loadedFor === id && !force) return;
   await chain;
@@ -46,7 +47,7 @@ async function load(force) {
   S.main = d.timetables.find(t => t.main)?.id || ''; S.cur = S.target = S.plans.some(p => p.k === keep) ? keep : S.main || S.plans[0]?.k || '';
   srv = { plans: new Map(S.plans.map((p, i) => [p.k, { id: p.k, key: keyP(p), token: d.timetables[i].token }])), main: S.main, fav: new Set(S.fav), shared: new Set(S.shared.map(x => x.k)) };
   ver++; hits.clear(); pages.clear();
-  if (loadedFor !== id) { const m = ME(); buildOpts(); Q = { ...Q, kw: '', dept: arr(m.dept), grade: arr(m.grade), type: [], sys: arr(m.sys), mode: 'any', slots: new Set(), fav: false }; page = 1; }
+  if (loadedFor !== id) { const m = ME(); buildOpts(); Q = { ...Q, kw: '', dept: arr(m.dept), grade: arr(m.grade), type: [], sys: arr(Object.values(SYSTEMS).includes(m.sys) ? m.sys : ""), mode: 'any', slots: new Set(), fav: false }; page = 1; }
   loadedFor = id;
 }
 /* 老師與助教的課表就是授課班級 */
@@ -56,8 +57,8 @@ export async function myCourses() { await load(); return (is('teacher') ? course
 export const gradNow = () => { const g = gradOf(stuMain()); return { g, left: creditLeft(g), bar }; };
 export const openCatalog = () => load();
 // 課程資料改過之後重新讀取，畫面上的課表和查詢結果一起更新
-export async function reloadCourses() { await reloadCatalog(); hits.clear(); pages.clear(); ver++; showDate(); results(); if ($('#board')) timetable(); }
-const showDate = () => { $('#cdate').textContent = updated ? ymd(new Date(updated)).replace(/-/g, '/') : store().school.courseDate; };
+export async function reloadCourses() { await reloadCatalog(store().school); await load(true); hits.clear(); pages.clear(); ver++; showDate(); results(); if ($('#board')) timetable(); }
+const showDate = () => { $('#cdate').textContent = updated ? ymd(new Date(updated)).replace(/-/g, '/') : '還沒匯入'; };
 export { coursesOf, altsOf, clashNames };
 // 對話裡的課表卡片：先預覽，不會加進自己的課表
 export const planCard = ids => miniBoard(ids.map(i => BY.get(i)).filter(Boolean));
@@ -164,7 +165,7 @@ const slotText=q=>q.mode==='any'?'不限':q.mode==='free'?'我的空堂':`指定
 function buildOpts(){
   const m=k=>`<div class="opt"><span class="s12">${OPTS[k][0]}</span><button type="button" data-mq="${k}" aria-haspopup="true" aria-expanded="false"></button>${ic('down')}</div>`;
   $('#opts').innerHTML=m('dept')+m('grade')+`<div class="opt"><span class="s12">上課時段</span><button type="button" id="slotBtn" aria-haspopup="dialog"></button>${ic('down')}</div>`+m('type')+m('sys')
-   +`<label class="opt"><span class="s12">學期</span><select id="term"><option>${esc(store().school.term)}</option></select>${ic('down')}</label>`;
+   +`<label class="opt"><span class="s12">學期</span><select id="term"><option>${esc(store().school.term || '未設定')}</option></select>${ic('down')}</label>`;
 }
 function syncOpts(){
   $$('[data-mq]').forEach(b=>{const k=b.dataset.mq,t=optName(k);b.textContent=t;b.setAttribute('aria-label',`${OPTS[k][0]}：${t}`)});
@@ -316,7 +317,7 @@ function timetable(){
   el.innerHTML=`${t?'':`<div class="fbar"><div class="seg" role="group" aria-label="我的課表" id="ttabs">${S.plans.map(x=>`<button type="button" data-k="${x.k}" aria-pressed="${x===p}">${esc(x.n)}</button>`).join('')}</div><button class="btn dk" type="button" data-t="new">${ic('plus')}新增課表</button></div>`}
   <div class="tt"><div class="stack"><section class="blk bwrap" aria-label="整週課表"><div class="bh"><div class="hd"><h2 id="ttname">${esc(p.n)}</h2></div><b id="ttsum">${cs.length} 門，${cr} 學分</b>${t?'':`<div class="tls"><button type="button" class="ib" data-t="undo0" hidden></button><button type="button" class="btn sm" data-t="share">${ic('share',16)}分享</button><button type="button" class="btn sm" data-t="codes" ${cs.length?'':'disabled'}>${ic('copy',16)}複製課號</button><button type="button" class="btn sm" data-t="more" aria-haspopup="dialog">${ic('more',16)}更多</button></div>`}</div>
    <div class="board" id="board"></div><div class="bin" id="bin" hidden>${ic('trash',24)}<span>放到這裡移除</span></div>
-   <p class="s13" id="ttwarn" role="status">${t?'點課程可以看教學計劃，或通知修課學生。':mn&&!bad.length&&cr<=CREDIT_CAP&&cs.length?`首頁與行程用的是這張。還可以加 ${CREDIT_CAP-cr} 學分，拖曳課程可以換班，點空堂可以找課。`:bad.length?`<span class="cl2 b">衝堂：${esc(bad.map(c=>c.name).join('、'))}。拖到其他時段就能換班。</span>`:cr>CREDIT_CAP?`<span class="cl2 b">超過 ${CREDIT_CAP} 學分上限</span>`:cs.length?`沒有衝堂，還可以加 ${CREDIT_CAP-cr} 學分。拖曳課程可以換班，點空堂可以找課。`:'點任何一格就能找那個時段的課，也可以從旁邊拖課進來。'}</p></section>
+   <p class="s13" id="ttwarn" role="status">${t?'點課程可以看教學計劃，或通知修課學生。':mn&&!bad.length&&cr<=CREDIT_CAP&&cs.length?`首頁與行程用的是這張。${room(cr)}拖曳課程可以換班，點空堂可以找課。`:bad.length?`<span class="cl2 b">衝堂：${esc(bad.map(c=>c.name).join('、'))}。拖到其他時段就能換班。</span>`:cr>CREDIT_CAP?`<span class="cl2 b">超過 ${CREDIT_CAP} 學分上限</span>`:cs.length?`沒有衝堂。${room(cr)}拖曳課程可以換班，點空堂可以找課。`:'點任何一格就能找那個時段的課，也可以從旁邊拖課進來。'}</p></section>
    ${t?'':'<section class="blk day" id="day" aria-label="單日課程"></section>'}${got}</div>
    <div class="stack">${t?'':`<section class="blk tray" id="tray" aria-label="待排的課"></section>`}${is('teacher')||GRAD.length?`<section class="blk" id="grad">${gradHTML()}</section>`:''}</div></div>`;
   drawBoard();if(!t){drawTray();drawDay()}

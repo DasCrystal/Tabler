@@ -77,6 +77,7 @@ export const api = {
 
   // 課程資料裡站上改過的部分
   courseEdits: () => call('GET', '/api/course-edits'),
+  saveSchool: d => call('PUT', '/api/school', d),
 
   courseVersions: () => call('GET', '/api/courses/versions'),
   addCourseVersion: v => call('POST', '/api/courses/versions', v),

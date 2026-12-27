@@ -14,9 +14,10 @@ export function nextClasses(cs, school) {
   const now = new Date(), hhmm = now.toTimeString().slice(0, 5);
   for (let i = 0; i < 14; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = ymd(d), wd = d.getDay() || 7;
-    if (k > school.termEnd) break;
+    if (school.termEnd && k > school.termEnd) break;
+    if (school.termStart && k < school.termStart) continue;
     if (school.holidays[k]) continue;
-    const l = cs.flatMap(c => c.seg.filter(s => s.d === wd && (i || school.periods[s.b]?.[1] > hhmm)).map(s => ({ c, s }))).sort((a, b) => a.s.a - b.s.a);
+    const l = cs.flatMap(c => c.seg.filter(s => s.d === wd && (i || (school.periods[s.b]?.[1] || '99') > hhmm)).map(s => ({ c, s }))).sort((a, b) => a.s.a - b.s.a);
     if (l.length) return { i, wd, l };
   }
   return null;

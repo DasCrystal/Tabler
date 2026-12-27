@@ -1,14 +1,16 @@
 // 課程資料的修改與版本、通知修課學生、教材與筆記。
-// 課程目錄本身是靜態檔 courses.json，這裡只存和它不一樣的部分；檔案的讀取與比對在瀏覽器做。
+// 課程目錄只來自管理者匯入的檔案，每次匯入存成一個版本；檔案的讀取與比對在瀏覽器做。
 import { fail, now, newId, parse, str, date, list, scope, need, needLogin, all, one, run, audit, tellAll, ownMedia, local } from './lib.js';
 
 const cid = v => { if (typeof v !== 'string' || !/^[0-9A-Za-z]{6,20}$/.test(v)) fail(400, '課號格式不對'); return v; };
 const FIELDS = ['cls', 'name', 'en', 'dept', 'grade', 'type', 'credits', 'people', 'weeks', 'hours', 'teacher', 'mt', 'note', 'abs', 'room'];
 
+// 版本資料可能有 1 MB，原樣接進回應，不在 Worker 裡拆開再組回去
 export async function courseEdits({ env }) {
-  const v = await one(env.DB, 'SELECT data, at FROM course_versions ORDER BY n DESC LIMIT 1'), d = parse(v?.data, {}), edits = {}; let at = v?.at || '';
+  const v = await one(env.DB, 'SELECT data, at FROM course_versions ORDER BY n DESC LIMIT 1'), edits = {}; let at = v?.at || '';
   for (const e of await all(env.DB, 'SELECT id, data, at FROM course_edits')) { edits[e.id] = parse(e.data, {}); if (e.at > at) at = e.at; }
-  return { add: d.add || [], del: d.del || [], set: d.set || {}, edits, at }; // edits 是單獨修改的課，蓋在匯入的版本上面
+  // d 是匯入的版本（add 新增的班、del 下架的課號、set 改過的欄位），edits 是單獨修改的課
+  return new Response(`{"d":${v?.data || '{}'},"edits":${JSON.stringify(edits)},"at":${JSON.stringify(at)}}`, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
 export async function courseVersions({ env, me }) {
   need(me, 'course');
@@ -18,17 +20,17 @@ export async function courseVersions({ env, me }) {
     logs: await all(env.DB, "SELECT l.at, COALESCE(a.name, l.actor) actor, l.action, l.detail FROM audit l LEFT JOIN accounts a ON a.id = l.actor WHERE action IN ('匯入課程', '修改課程', '回復版本', '取消版本') ORDER BY l.id DESC LIMIT 200"),
   };
 }
-// 匯入後的結果存成一個版本：add 是新增的班（和 courses.json 同樣 16 欄），del 是下架的課號，set 是改過的欄位
+// 匯入後的結果存成一個版本：add 是全部的課（每門 16 欄）
 export async function addVersion({ env, me, body: b }) {
   need(me, 'course'); const db = env.DB; let data, title, act = '匯入課程';
-  if (b.from !== undefined) { // 回復到舊版本；0 是學期初的原始資料
+  if (b.from !== undefined) { // 回復到舊版本；0 是還沒匯入任何課程
     const v = b.from === 0 ? { data: '{}' } : await one(db, 'SELECT data FROM course_versions WHERE n = ?', Number(b.from)); if (!v) fail(404, '找不到這個版本');
-    data = v.data; title = `回復到第 ${b.from + 1} 版的內容`; act = '回復版本';
+    data = v.data; title = `回復到第 ${b.from} 版的內容`; act = '回復版本';
   } else {
     const add = list(b.data?.add, '新增的課', 5000), del = list(b.data?.del, '下架的課', 5000).map(cid), set = b.data?.set || {};
     for (const r of add) { if (!Array.isArray(r) || r.length !== 16 || !Array.isArray(r[13])) fail(400, '新增的課格式不對'); cid(r[0]); }
     for (const [k, v] of Object.entries(set)) { cid(k); if (!v || typeof v !== 'object' || Object.keys(v).some(f => !FIELDS.includes(f))) fail(400, '修改的欄位不對'); }
-    data = JSON.stringify({ add, del, set }); if (data.length > 1800000) fail(413, '一次改動太多，請分開匯入'); title = str(b.title, '版本說明', { max: 120, min: 1 });
+    data = JSON.stringify({ add, del, set }); if (new TextEncoder().encode(data).length > 1900000) fail(413, '課程資料超過單一版本的上限（約 1.9 MB），請把課程大綱欄位縮短'); title = str(b.title, '版本說明', { max: 120, min: 1 });
   }
   await run(db, 'INSERT INTO course_versions(at,by,title,data) VALUES(?,?,?,?)', now(), me.id, title, data); await audit(db, me.id, act, title);
   // 下架的課，通知已經收藏或排進課表的人
@@ -84,7 +86,7 @@ export async function countMaterials({ env, me, url: u }) {
   const own = await all(env.DB, 'SELECT DISTINCT cls FROM materials WHERE owner = ? AND private = 1 AND gone IS NULL', me.id); // 寫過筆記的課，退選後還是找得到
   return { notes: own.map(r => r.cls), n: Object.fromEntries((await all(env.DB, `SELECT cls, COUNT(*) n FROM materials WHERE ${SEE} AND private = 0 AND cls IN (SELECT value FROM json_each(?4)) GROUP BY cls`, me.id, ['teacher', 'ta'].includes(me.role) ? 1 : 0, local().slice(0, 10), JSON.stringify(ids))).map(r => [r.cls, r.n])) };
 }
-const matInput = b => [str(b.title, '標題', { max: 80, min: 1 }), str(b.md, '內容', { max: 20000 }), Math.max(0, Math.min(18, Number(b.week) | 0)), date(b.openOn, '公開日期')];
+const matInput = b => [str(b.title, '標題', { max: 80, min: 1 }), str(b.md, '內容', { max: 20000 }), Math.max(0, Math.min(30, Number(b.week) | 0)), date(b.openOn, '公開日期')];
 export async function createMaterial({ env, me, body }) {
   needLogin(me); const cls = cid(body.cls), priv = !!body.private; if (!priv && !mine(me, 'mat', cls)) fail(403, '只有這班的老師或助教能放教材');
   const [title, md, week, on] = matInput(body), id = newId('mt'), att = await ownMedia(env.DB, me, body.att);

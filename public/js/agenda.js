@@ -22,7 +22,7 @@ export async function openAgenda() {
 function classes() {
   const S = store().school, P = S.periods, out = []; if (!all) return out;
   for (let i = 0; i < 22; i++) {
-    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i), k = ymd(d), wd = d.getDay() || 7; if (k > S.termEnd || S.holidays[k]) continue;
+    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i), k = ymd(d), wd = d.getDay() || 7; if (!store().inTerm(k) || S.holidays[k]) continue;
     for (const c of cs) for (const g of c.seg) if (g.d === wd) out.push({ kind: 'class', id: c.id, at: `${k}T${P[g.a][0]}`, e: P[g.b][1], t: c.name, sub: g.room.replace(/,/g, ', ') || '教室另行公布' });
   }
   return out;

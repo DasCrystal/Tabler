@@ -83,7 +83,7 @@ export function parseTime(v) {
 
 // ---------- 轉成課程列 ----------
 // 回傳 { rows, has（檔案裡有哪些欄）, errs: [[位置, 問題, 怎麼改]], keep }
-export function toRows(table, depts) {
+export function toRows(table) {
   const key = t => nf(t).replace(/[\s()（）*]/g, ''), alias = new Map(COLS.flatMap(([i, n, a]) => [[key(n), i], [key(FIELD[i]), i], ...a.split(' ').filter(Boolean).map(x => [key(x), i])]));
   const h = table.findIndex(r => r.filter(x => alias.has(key(x))).length >= 3); if (h < 0) throw new Error('找不到標題列。第一列要有課號、課名、學分這些欄位名稱');
   const at = new Map(); table[h].forEach((x, c) => { const i = alias.get(key(x)); if (i != null && !at.has(i)) at.set(i, c); });
@@ -92,10 +92,10 @@ export function toRows(table, depts) {
   table.slice(h + 1).forEach((r, n) => {
     if (!r.some(x => String(x ?? '').trim())) return; const where = `第 ${h + n + 2} 列`, g = i => (at.has(i) ? r[at.get(i)] ?? '' : ''), s = i => String(g(i)).trim().replace(/\r\n?/g, '\n').replace(/^'(?=[=+\-@])/, ''); // 匯出時加的單引號拿掉
     const bad = (p, fix) => { errs.push([where, p, fix]); if (s(0)) keep.add(s(0)); return null; }, num = i => Number(s(i) || 0);
-    const id = s(0); if (!id) return bad('課號空白', '補上課號'); if (!/^[0-9A-Za-z]{6,20}$/.test(id)) return bad(`課號「${id}」格式不對`, '只能用 6 到 20 個英文字母或數字，不能是科學記號');
+    const id = s(0); if (id.startsWith('範例')) return; if (!id) return bad('課號空白', '補上課號'); if (!/^[0-9A-Za-z]{6,20}$/.test(id)) return bad(`課號「${id}」格式不對`, '只能用 6 到 20 個英文字母或數字，不能是科學記號');
     if (seen.has(id)) return bad(`課號 ${id} 和${seen.get(id)}重複`, '刪掉其中一列'); if (!s(3)) return bad('課名空白', '補上課名');
     const type = s(7).normalize('NFKC'); if (!TYPES.includes(type)) return bad(`課別「${type}」看不懂`, `改成${TYPES.join('、')}其中一個`);
-    const dept = s(5); if (!depts[dept.slice(0, 2)]) return bad(`系所代碼「${dept}」不在清單裡`, '用學校的系所代碼，例如 11140');
+    const dept = s(5); if (!/^[0-9A-Za-z]{2,8}$/.test(dept)) return bad(`系所代碼「${dept}」看不懂`, '用學校的系所代碼，例如 11140');
     for (const i of [6, 8, 9]) if (!Number.isFinite(num(i)) || num(i) < 0) return bad(`${NAMES[i]}「${s(i)}」不是數字`, '改成數字');
     let mt; try { mt = parseTime(g(13)); } catch (e) { return bad(e.message, '寫成「週二 1-2 @F906；週四 3-4 @G302」，週一到週日、第 1 到 14 節'); }
     seen.set(id, where);

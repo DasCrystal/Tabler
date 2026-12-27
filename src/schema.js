@@ -69,4 +69,7 @@ export const MIGRATIONS = [
     'ALTER TABLE accounts ADD COLUMN locked TEXT', // 鎖到什麼時候
     'ALTER TABLE materials ADD COLUMN gone TEXT', // 刪除的時間，七天後清掉
   ]],
+  [5, [ // 學期、行事曆、系所代碼等學校設定，由管理者在網站上維護
+    'CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL)',
+  ]],
 ];

@@ -5,7 +5,7 @@ import { $, toast, showDlg, formDlg } from './dlg.js';
 import { myCourses, settled, openCatalog } from './course.js';
 import { BY, short } from './catalog.js';
 
-const store = () => window.Alpine.store('s'), teach = () => ['teacher', 'ta'].includes(store().role), WEEKS = 18;
+const store = () => window.Alpine.store('s'), teach = () => ['teacher', 'ta'].includes(store().role), WEEKS = () => store().weeks();
 let L = [], N = {}, cls = '', tab = 'mat', list = [], R = {}, ni = '', editing = false, ed = null, seq = 0, saveT = 0;
 
 export async function openMats(r) {
@@ -47,7 +47,7 @@ const removed = (m, t) => toast(t, () => change(() => api.updateMaterial(m.id, {
 
 function matDlg(m) {
   const wk = store().week(), v = m || { week: wk, title: '', md: '', openOn: '' }; ed = { id: m?.id, att: [...(m?.att || [])], up: 0 };
-  $('#dBigB').innerHTML = `<form id="mF"><div class="dh2"><h2 id="bigT">${m ? '修改教材' : '放教材'}</h2><button class="ib" type="button" data-close aria-label="關閉">${ic('x', 24)}</button></div><div class="dlgs stack"><div class="f2"><label class="fl"><span class="s13">標題</span><input class="tin" name="t" value="${esc(v.title)}" maxlength="80" autocomplete="off" required></label><label class="fl"><span class="s13">週次</span><span class="sel"><select name="w"><option value="0">整學期</option>${Array.from({ length: WEEKS }, (_, i) => `<option value="${i + 1}" ${i + 1 === v.week ? 'selected' : ''}>第 ${i + 1} 週${i + 1 === wk ? '（本週）' : ''}</option>`).join('')}</select>${ic('down', 16)}</span></label></div>
+  $('#dBigB').innerHTML = `<form id="mF"><div class="dh2"><h2 id="bigT">${m ? '修改教材' : '放教材'}</h2><button class="ib" type="button" data-close aria-label="關閉">${ic('x', 24)}</button></div><div class="dlgs stack"><div class="f2"><label class="fl"><span class="s13">標題</span><input class="tin" name="t" value="${esc(v.title)}" maxlength="80" autocomplete="off" required></label><label class="fl"><span class="s13">週次</span><span class="sel"><select name="w"><option value="0">整學期</option>${Array.from({ length: WEEKS() }, (_, i) => `<option value="${i + 1}" ${i + 1 === v.week ? 'selected' : ''}>第 ${i + 1} 週${i + 1 === wk ? '（本週）' : ''}</option>`).join('')}</select>${ic('down', 16)}</span></label></div>
   <div class="fl"><label class="s13" for="mTx">說明</label><now-tb for="mTx"></now-tb><textarea id="mTx" name="md">${esc(v.md)}</textarea></div>
   <div class="fl"><span class="s13">檔案</span><div class="mda" id="mAtt"><now-files edit></now-files><span class="s13" hidden>上傳中…</span></div><label class="btn" for="mFile">${ic('clip')}加入檔案</label><input class="vh" id="mFile" type="file" multiple></div>
   <div class="f2"><label class="fl"><span class="s13">公開日期（不填就是現在）</span><input class="tin" type="date" name="on" value="${esc(v.openOn)}"></label>${m || !store().can('notify') ? '' : '<label class="chk mab"><input type="checkbox" name="no" checked>傳訊息通知學生</label>'}</div></div><div class="df"><button class="btn" type="button" data-close>取消</button><button class="btn dk grow" type="submit">${m ? '儲存' : '放上去'}</button></div></form>`;

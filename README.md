@@ -15,6 +15,7 @@
 | --- | --- |
 | `src/worker.js` | Worker 進入點與路由 |
 | `src/routes.js` | 公告、課表、行程、表單等 API |
+| `src/school.js` | 學期、行事曆、系所代碼等學校設定 |
 | `src/messages.js` | 訊息、轉單位、自動回覆、代表單位 |
 | `src/courses.js` | 課程異動與版本、通知修課學生、助教、教材 |
 | `src/admin.js` | 帳號、身分組、申請核准、紀錄 |
@@ -27,7 +28,7 @@
 | `public/js/*.js` | 每個功能一個檔：表單、訊息、課程、教材、行程、單位、課程資料管理、帳號管理 |
 | `public/js/components.js` | Web Components：公告、課表、桂枝、Markdown、附件 |
 | `public/js/api.js` | 呼叫後端 |
-| `public/data/` | 課程目錄（115-1）、單位與服務、學校行事曆 |
+| `public/data/org.json` | 組織規程裡的單位名稱與隸屬 |
 | `dev/server.mjs` | 本機開發伺服器（用 Node 內建的 SQLite 模擬 D1） |
 
 ## 角色與授權
@@ -52,14 +53,12 @@ node dev/server.mjs
 2. **公告**：有發布權限的帳號按「發布公告」，可以套用活動、截止提醒、停課或異動、招募、服務時間調整等範本。
 3. **單位介紹與服務**：單位帳號登入後，在自己的單位頁填分機、地點、服務時間和負責的事。
 4. **表單**：建立表單時可以從範本開始。
-5. **行事曆和畢業門檻**：改 `public/data/school.json` 再部署。格式如下，畢業門檻空著就不顯示。
+5. **學期、行事曆、全校課表**：教學業務組（`curri`）或 root 在「管理 → 學期與課程」照「總覽」的順序做。
+   - 學期設定：學期名稱、開學日、結束日、節次時間、系所代碼、學分上限、畢業門檻。週次照開學日和結束日計算。
+   - 行事曆：匯入 xlsx、csv 或 ics，放假日那幾天課表不排課。
+   - 課表匯入：教務系統匯出的全校課程檔（xlsx、csv、json）。找課和課表只用匯入的資料。
 
-```json
-"calendar": [["2027-02-15", "第二學期開始", ""], ["2027-03-01", "加退選截止", "17:00"]],
-"grad": [["專業必修", 0, 64], ["專業選修", 0, 20], ["通識", 0, 28], ["體育", 0, 4, "門"]]
-```
-
-畢業門檻每一項是名稱、已修（系統沒有歷年成績，填 0）、應修，以及單位（學分不用填）。課程目錄是學校 115-1 的開課資料。
+系統沒有內建任何學期、行事曆或課程資料。
 
 ## 部署到 Cloudflare
 
@@ -104,6 +103,7 @@ DROP TABLE IF EXISTS media;
 DROP TABLE IF EXISTS units;
 DROP TABLE IF EXISTS course_edits;
 DROP TABLE IF EXISTS course_versions;
+DROP TABLE IF EXISTS settings;
 DROP TABLE IF EXISTS meta;
 DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS roles;

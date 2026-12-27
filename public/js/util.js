@@ -51,3 +51,13 @@ function md(src){
   }
   return out;
 }
+
+export const monday = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - ((x.getDay() || 7) - 1)); return x; };
+// 學校設定：伺服器給什麼就是什麼，沒設定的留空
+export function schoolOf(s = {}) {
+  const periods = [null, ...Array.from({ length: 14 }, (_, i) => s.periods?.[i] || ['', ''])];
+  return { term: '', termStart: '', termEnd: '', creditCap: 0, depts: {}, systems: {}, holidays: {}, calendar: [], grad: [], ...s, periods, perms: PERMS_UI, scopes: SCOPES_UI };
+}
+// 授權項目與範圍的中文名稱
+const PERMS_UI = [["post", "發布公告", ["", "unit", "all"]], ["pin", "放上公告跑馬燈", ["", "all"]], ["ext", "開放給校外人士", ["", "all"]], ["form", "建立表單", ["", "own", "cls", "unit", "all"]], ["res", "看回覆裡的個人資料", ["", "own", "unit", "all"]], ["notify", "通知修課學生", ["", "cls", "all"]], ["mat", "放教材", ["", "cls", "all"]], ["course", "管理課程資料", ["", "unit", "all"]], ["root", "管理帳號與授權", ["", "all"]]];
+const SCOPES_UI = {"": "不允許", "own": "自己的", "cls": "授課班級", "unit": "所屬單位", "all": "全校"};

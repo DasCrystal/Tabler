@@ -1,4 +1,4 @@
-// 課程目錄：靜態檔 courses.json 是學期初的開課資料，教學業務組在站上修改的部分由 API 補上。
+// 課程目錄：只來自教學業務組在站上匯入與修改的資料，沒匯入前是空的。
 import { api } from './api.js';
 import { nf, DAY } from './util.js';
 
@@ -14,19 +14,18 @@ function build(r, i) {
   const c = { i, id, group, cls, name, en, dept, grade, type, credits, people, weeks, hours, teacher: teacher || '', note, abs, seg,
     slots: new Set(seg.flatMap(s => Array.from({ length: s.b - s.a + 1 }, (_, k) => `${s.d}-${s.a + k}`))),
     time: seg.map(s => `週${DAY[s.d]} ${rng([s.a, s.b])} 節`).join('、') || '未排時間',
-    deptName: SC.depts[dept.slice(0, 2)] || '其他', sys: SC.systems[dept[3]] || '其他' };
+    deptName: SC.depts[dept.slice(0, 2)] || `系所 ${dept.slice(0, 2)}`, sys: SC.systems[dept[3]] || '' };
   c.room = [...new Set(seg.map(s => s.room).filter(Boolean))].join('、') || '另行公布';
   c.text = nf([name, en, teacher, cls, c.room, id].join(' '));
   return c;
 }
-let ROWS = null;
+const ROWS = [];
 // 第一次用到才下載；兩個頁面同時要也只抓一次
 export function catalog(school) {
   SC = school || SC;
   return loading ||= (async () => {
-    const [rows, ed] = await Promise.all([ROWS || api.staticData('courses'), api.courseEdits()]);
-    ROWS = rows;
-    apply(ed);
+    const r = await api.courseEdits();
+    apply({ ...r.d, edits: r.edits, at: r.at });
     return CAT;
   })().catch(e => { loading = null; throw e; });
 }
@@ -42,7 +41,7 @@ export function apply(ed) {
   BY = new Map(CAT.map(c => [c.id, c]));
 }
 export const baseRows = () => ROWS, verRows = () => VER; // 學期初的檔案、目前版本（還沒套用單獨修改）
-export const reloadCatalog = () => { loading = null; return catalog(); };
+export const reloadCatalog = school => { loading = null; return catalog(school); };
 export const courseOf = id => BY.get(id);
 export const clash = (a, b) => [...a.slots].some(k => b.slots.has(k));
 export const short = t => { const a = (t || '').split(/[、,，]/).filter(Boolean); return a.length > 2 ? `${a.slice(0, 2).join('、')} 等 ${a.length} 位` : a.join('、') || '教師未定'; };

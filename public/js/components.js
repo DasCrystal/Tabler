@@ -67,7 +67,7 @@ customElements.define('now-files', NowFiles);
 
 // 桂枝：依學期週數長出葉子（學期第幾週）
 class NowWreath extends HTMLElement {
-  set data({ week, weeks, off, tall }) {
+  set data({ week, weeks, off, unset, tall }) {
     const k0 = tall ? 1.42 : 1.14, leaf = 'M0 0C9-14 32-17 46 0 32 15 10 13 0 0z', left2 = weeks - week;
     const B = (P, t) => { const u = 1 - t, f = i => u * u * u * P[0][i] + 3 * u * u * t * P[1][i] + 3 * u * t * t * P[2][i] + t * t * t * P[3][i], g = i => 3 * u * u * (P[1][i] - P[0][i]) + 6 * u * t * (P[2][i] - P[1][i]) + 3 * t * t * (P[3][i] - P[2][i]); return [f(0), f(1), Math.atan2(g(1), g(0)) * 180 / Math.PI]; };
     const cls = i => i === week - 1 && !off ? 'nw' : i < week ? 'pa1' : 'fu';
@@ -78,7 +78,7 @@ class NowWreath extends HTMLElement {
     const P = [[4, 64], [110, 8], [240, 96], [356, 30]]; let hz = '';
     for (let i = 0; i < weeks; i++) { const [x, y, a] = B(P, .03 + i * .0545); hz += `<path class="${cls(i)}" d="${leaf}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a + (i % 2 ? 42 : -42)).toFixed(1)}) scale(.62)"/>`; }
     const c = P => `M${P[0]}C${P.slice(1).join(' ')}`;
-    this.innerHTML = `<svg class="wv" viewBox="-36 0 392 ${Math.round(590 * k0)}" aria-hidden="true"><path class="st" d="${c(P1)}"/>${v}</svg><p><b>${off ? '學期結束' : `第&nbsp;${week}&nbsp;週`}</b><span>${off ? '' : left2 > 0 ? `離學期結束 ${left2} 週` : '本學期最後一週'}</span></p><svg class="wh" viewBox="0 0 372 96" aria-hidden="true"><path class="st" d="${c(P)}"/>${hz}</svg>`;
+    this.innerHTML = `<svg class="wv" viewBox="-36 0 392 ${Math.round(590 * k0)}" aria-hidden="true"><path class="st" d="${c(P1)}"/>${v}</svg><p><b>${off ? '學期結束' : week ? `第&nbsp;${week}&nbsp;週` : unset ? '學期未設定' : '尚未開學'}</b><span>${off || !week ? '' : left2 > 0 ? `離學期結束 ${left2} 週` : '本學期最後一週'}</span></p><svg class="wh" viewBox="0 0 372 96" aria-hidden="true"><path class="st" d="${c(P)}"/>${hz}</svg>`;
   }
 }
 customElements.define('now-wreath', NowWreath);
