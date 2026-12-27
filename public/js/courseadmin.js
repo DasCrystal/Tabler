@@ -17,7 +17,7 @@ const H = { 異動: ['課程', '班級', '原本', '改成'], 新增: ['課程',
 export async function openAdmin(r) {
   if (!store().can('course')) { $('#cad').innerHTML = '<p>這一頁給教學業務組和系統管理者管理學期與課程資料。</p>'; return; }
   tab = ['ov', 'term', 'cal', 'imp', 'crs', 'ver', 'log'].includes(r.arg) ? r.arg : 'ov'; onSchool(draw);
-  try { [V] = await Promise.all([api.courseVersions(), openCatalog(), loadCodes()]); draw(); } catch (e) { toast(e.message); }
+  try { [V] = await Promise.all([api.courseVersions(), openCatalog(), loadCodes()]); draw(); } catch (e) { store().err(e); }
 }
 const reload = async () => { [V] = await Promise.all([api.courseVersions(), reloadCourses()]); draw(); };
 const row = (a, h) => `<tr>${a.map((x, i) => `<td data-h="${h[i]}">${esc(x)}</td>`).join('')}</tr>`;

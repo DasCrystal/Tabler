@@ -13,7 +13,7 @@ const key = x => (x.at.length === 10 ? x.at + (x.kind === 'dl' ? 'T23:59' : 'T00
 const hasClass = () => ['student', 'teacher', 'ta'].includes(store().role);
 
 export async function openAgenda() {
-  const s = store(), g = s.gen; if (!$('#agF').children.length) evNew(); $('#agSeg').hidden = !hasClass();
+  const s = store(), g = s.gen; if (!$('#agF').children.length || $('#agF .ldb')) evNew(); $('#agSeg').hidden = !hasClass();
   try {
     await settled(); const [a, c] = await Promise.all([agendaItems(s, 90), hasClass() ? myCourses() : []]); if (g !== s.gen) return; L = a; cs = c; draw();
   } catch (e) { s.err(e); }

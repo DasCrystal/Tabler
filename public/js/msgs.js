@@ -15,11 +15,11 @@ const onPage = (ctx, pages, fn) => {
 
 export function registerMsgs(A) {
   A.data('msgPage', () => ({
-    threads: [], cur: null, msgs: [], post: null, text: '', att: [], up: 0, q: '', styles: false, drafts: {}, seq: 0, over: 0,
+    threads: [], ld: true, ml: false, bad: '', cur: null, msgs: [], post: null, text: '', att: [], up: 0, q: '', styles: false, drafts: {}, seq: 0, over: 0,
     init() {
       onPage(this, ['messages'], () => this.load());
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.$store.s.me && this.$store.s.route.page === 'messages') this.load(); });
-      window.addEventListener('now:reload', () => { this.drafts = {}; this.reset(); });
+      window.addEventListener('now:reload', () => { this.drafts = {}; this.threads = []; this.reset(); });
     },
     get list() { const t = this.q.trim(); return this.threads.filter(x => !t || (x.with.name + x.last).includes(t)); },
     get unit() { return this.$store.s.org.find(u => u.id === this.cur?.with.id); },
@@ -30,17 +30,18 @@ export function registerMsgs(A) {
     reset() { this.cur = null; this.msgs = []; this.text = ''; this.att = []; document.querySelector('now-tb[for=msgIn]')?.view?.(false); },
     async load() {
       const s = this.$store.s, n = ++this.seq; if (!s.me) { this.threads = []; this.cur = null; return; }
+      this.bad = ''; this.ld = !this.threads.length;
       try {
         const threads = (await api.threads()).threads; if (n !== this.seq) return;
-        this.threads = threads;
+        this.threads = threads; this.ld = false;
         const id = s.route.arg || (matchMedia('(min-width: 760px)').matches ? threads[0]?.id : ''), t = threads.find(x => x.id === id) || null;
-        if (t?.id !== this.cur?.id) { if (this.cur) this.drafts[this.cur.id] = this.text; this.reset(); this.text = this.drafts[id] || ''; }
+        if (t?.id !== this.cur?.id) { if (this.cur) this.drafts[this.cur.id] = this.text; this.reset(); this.text = this.drafts[id] || ''; this.ml = !!t; }
         this.cur = t; if (!t) { s.unread = threads.filter(x => x.unread).length; return; }
         const r = await api.messages(t.id); if (n !== this.seq) return;
-        this.msgs = r.messages; this.post = r.post; t.unread = 0; s.unread = threads.filter(x => x.unread).length;
+        this.ml = false; this.msgs = r.messages; this.post = r.post; t.unread = 0; s.unread = threads.filter(x => x.unread).length;
         if (s.draft) { this.text = s.draft; s.draft = ''; this.$nextTick(() => this.$refs.ta?.focus()); }
         this.bottom();
-      } catch (e) { s.err(e); }
+      } catch (e) { if (n === this.seq) { this.ld = this.ml = false; this.bad = e.message; } s.err(e); }
     },
     bottom() { this.$nextTick(() => { const m = this.$refs.msgs; if (m) m.scrollTop = m.scrollHeight; }); },
     open(t) { location.hash = `#messages/${t.id}`; },

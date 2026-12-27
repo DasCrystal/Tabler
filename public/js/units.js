@@ -1,5 +1,6 @@
 // 全部功能、服務與單位、單位頁：依事情找、依組織找，單位可以修改自己的介紹與服務
 import { api } from './api.js';
+import { skel, failHTML } from './wait.js';
 import { esc, ic, nf, rel, plain, headline, unitIcon, left } from './util.js';
 import { $, toast, formDlg } from './dlg.js';
 import { applyId, formHref, fSt } from './forms.js';
@@ -7,7 +8,7 @@ import { askUnit } from './course.js';
 
 const store = () => window.Alpine.store('s'), WHO = { 生: '學生', 職: '教職員', 外: '校外人士' }, whoT = w => [...(w || '生')].map(x => WHO[x]).join('、');
 const U = id => store().org.find(u => u.id === id || u.k === id), kids = k => store().org.filter(u => u.up === k), SV = () => store().org.flatMap(u => (u.sv || []).map(s => ({ ...s, u: u.id })));
-let q = '', who = '', on = '', every = false, fq = '', forms = [], posts = [], seq = 0;
+let q = '', who = '', on = '', every = false, fq = '', forms = [], posts = [], seq = 0, wait = '', got = ''; // wait 是單位頁右欄還沒到時的佔位
 
 // 大家會用、但服務說明裡沒寫的說法
 const ALIAS = { 創業輔導與進駐: '開公司 startup company', '電腦教室、iClass 與教學軟體': '投影機 麥克風 projector classroom software', 學生團體保險理賠: '住院 車禍 開刀 insurance hospital', 進修部學生夜間服務: '晚上 下班後 evening night', 心理諮商: '想找人談談 聊聊 難過 失戀 睡不著 counseling talk stress depressed', '經費報支與預算': '差旅費 出差 reimbursement', '場地、車輛與採購': '借禮堂 借教室 禮堂 venue parking', 社團活動與場地借用: '借禮堂 借教室 禮堂 club', 財產與場館租借: '借禮堂 禮堂 rent', 在學證明與成績單: 'transcript certificate enrollment grades', 寒暑假與學期住宿: 'dorm dormitory housing room', 請假: 'absence sick leave', '看病、受傷與疫苗': 'doctor clinic vaccine nurse sick injury', '網路、信箱與單一登入': 'wifi internet password email account', '境外學生生活協助': 'visa arc work permit foreigner', '獎助學金與就學貸款': 'scholarship loan tuition', 校園報修: 'repair broken fix 燈不亮 冷氣不冷', 選課與加退選: 'course add drop register enroll', 交換與短期研修: 'exchange', '實習、履歷與徵才': 'internship job resume career', '繳費、退費與領款': 'pay tuition refund fee', 球場重訓室與器材借用: 'gym' };
@@ -42,7 +43,7 @@ function unitPage() {
   const up = u.up && U(u.up), ks = kids(u.k), mine = s.me?.id === u.id, fo = s.follows.includes(u.id), fs = forms.filter(f => f.by === u.id), sib = ks.length ? ks : up ? [up, ...kids(up.k).filter(x => x !== u)] : [];
   const ps = posts.filter(p => p.author === u.id || U(p.author)?.up === u.k).slice(0, 5);
   E.innerHTML = `<a class="bk" href="#service">${ic('back')}全部單位</a><div class="uh"><h1>${esc(u.name)}</h1><dl class="kv">${up ? `<dt>隸屬</dt><dd>${esc(up.name)}</dd>` : ''}${kvOf(u)}</dl><div class="df">${mine ? `<button class="btn" type="button" data-eu>${ic('edit')}修改單位資料</button>${s.can('post') ? `<button class="btn" type="button" data-act="compose">${ic('plus')}發布公告</button>` : ''}` : `<button class="btn" type="button" data-asku="${u.id}">${ic('send')}傳訊息</button>${s.me ? `<button class="btn" type="button" data-fu="${u.id}" aria-pressed="${fo}">${fo ? '追蹤中' : '追蹤公告'}</button>` : ''}`}</div></div>
-  <div class="ug"><section><h2>負責的事</h2><div class="svl">${(u.sv || []).map(x => svHTML({ ...x, u: u.id })).join('') || '<p>還沒有列出服務，可以傳訊息詢問。</p>'}</div>${mine ? `<button class="btn" type="button" data-es="">${ic('plus')}新增一項服務</button>` : ''}</section><section>${fs.length ? `<h2>可以填的表單</h2>${fs.map(f => `<a class="btn fbt" href="${formHref(f.id)}">${ic('form')}${esc(f.title)}</a>`).join('')}` : ''}<h2>最近公告</h2>${ps.map(p => li(rel(p.at), `<b>${esc(headline(p.md))}</b>${p.author !== u.id ? `<span class="s13">${esc(s.src(p.author).name)}</span>` : ''}`, '#post/' + encodeURIComponent(p.id))).join('') || '<p>最近沒有公告。</p>'}${sib.length ? `<h2>${ks.length ? '所屬各組' : '同處的單位'}</h2><div class="row">${sib.map(c => `<a class="btn" href="#unit/${c.id}">${esc(c.name)}</a>`).join('')}</div>` : ''}</section></div>`;
+  <div class="ug"><section><h2>負責的事</h2><div class="svl">${(u.sv || []).map(x => svHTML({ ...x, u: u.id })).join('') || '<p>還沒有列出服務，可以傳訊息詢問。</p>'}</div>${mine ? `<button class="btn" type="button" data-es="">${ic('plus')}新增一項服務</button>` : ''}</section><section>${wait ? `<h2>最近公告</h2>${wait}` : `${fs.length ? `<h2>可以填的表單</h2>${fs.map(f => `<a class="btn fbt" href="${formHref(f.id)}">${ic('form')}${esc(f.title)}</a>`).join('')}` : ''}<h2>最近公告</h2>${ps.map(p => li(rel(p.at), `<b>${esc(headline(p.md))}</b>${p.author !== u.id ? `<span class="s13">${esc(s.src(p.author).name)}</span>` : ''}`, '#post/' + encodeURIComponent(p.id))).join('') || '<p>最近沒有公告。</p>'}`}${sib.length ? `<h2>${ks.length ? '所屬各組' : '同處的單位'}</h2><div class="row">${sib.map(c => `<a class="btn" href="#unit/${c.id}">${esc(c.name)}</a>`).join('')}</div>` : ''}</section></div>`;
 }
 async function saveUnit(d, text) { const s = store(); await api.saveUnit(d); s.org0 = s.org0.map(u => (u.id === s.me.id ? { ...u, ...d } : u)); s.org = s.org.map(u => (u.id === s.me.id ? { ...u, ...d } : u)); draw(); toast(text); }
 function editService(t) {
@@ -74,14 +75,14 @@ function func() {
 
 const draw = () => { const p = store().route.page; if (p === 'service') service(); if (p === 'unit') unitPage(); if (p === 'func') func(); };
 export async function openUnits() {
-  const s = store(), n = ++seq, p = s.route.page; on = '';
+  const s = store(), n = ++seq, p = s.route.page; on = ''; if (p === 'unit' && got !== s.route.arg) wait = skel('aside');
   if (p === 'service' && s.find) { q = s.find; s.find = ''; } $('#svk').value = q; $('#fnk').value = fq; draw(); if (p === 'service') return;
   try {
     const u = p === 'unit' && U(s.route.arg), [f, ps] = await Promise.all([api.forms(), u ? api.posts({ source: [u.id, ...kids(u.k).map(x => x.id)].join(','), limit: 5 }) : { posts: [] }]);
-    if (n !== seq) return; forms = f.open.filter(x => fSt(x) === '開放中'); posts = ps.posts; draw();
-  } catch (e) { s.err(e); }
+    if (n !== seq) return; forms = f.open.filter(x => fSt(x) === '開放中'); posts = ps.posts; wait = ''; got = p === 'unit' ? s.route.arg : got; draw();
+  } catch (e) { if (n === seq && wait) { wait = failHTML(e.message); draw(); } s.err(e); }
 }
-window.addEventListener('now:reload', () => { q = fq = who = on = ''; every = false; });
+window.addEventListener('now:reload', () => { q = fq = who = on = got = ''; every = false; });
 
 document.addEventListener('input', e => { if (e.target.id === 'svk') { q = e.target.value; on = ''; service(); } if (e.target.id === 'fnk') { fq = e.target.value; on = ''; func(); } });
 document.addEventListener('click', async e => {

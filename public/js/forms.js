@@ -1,5 +1,6 @@
 // 表單：清單、建立與修改、填寫、收件（試算表、摘要、逐筆）。跳題、統計、篩選、匯出都在瀏覽器做，改動再存到後端。
 import { api } from './api.js';
+import { hold } from './wait.js';
 import { esc, ic, nf, today, ymd, dayName, left, rel, size } from './util.js';
 import { CAT, catalog, short } from './catalog.js';
 import { askUnit } from './course.js';
@@ -1716,14 +1717,14 @@ export async function openForms(r) {
     const t = SUB[r.sub];
     if (t) {
       if (fe?.id !== r.arg || base?.id !== r.arg) {
-        $('#fed').innerHTML = '';
+        hold($('#fed'), 'form', r.arg, '', true);
         await loadEdit(r.arg);
         if (!ok()) return;
       }
       startEdit(r.arg, t);
       return editPage();
     }
-    $('#fill').innerHTML = '';
+    hold($('#fill'), 'form', r.arg, '', true);
     const j = [loadFill(r.arg)];
     if (!CAT.length) j.push(catalog(s.school));
     await Promise.all(j);
@@ -1732,7 +1733,7 @@ export async function openForms(r) {
     fillPage();
   } catch (e) {
     const E = $(SUB[r.sub] ? '#fed' : '#fill');
-    if (ok() && r.page === 'form') E.innerHTML = `<div class="blk nada"><h1>${esc(e.message)}</h1><a class="btn" href="#forms">看所有表單</a></div>`;
+    if (ok() && r.page === 'form') E.innerHTML = `<div class="blk nada"><h1>${esc(e.message)}</h1><div class="df">${e.status === 404 || e.status === 403 ? '' : '<button class="btn dk" type="button" data-retry>再試一次</button>'}<a class="btn" href="#forms">看所有表單</a></div></div>`;
     else s.err(e);
   }
 }

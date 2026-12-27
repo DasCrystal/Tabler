@@ -9,7 +9,7 @@ const store = () => window.Alpine.store('s'), teach = () => ['teacher', 'ta'].in
 let L = [], N = {}, cls = '', tab = 'mat', list = [], R = {}, ni = '', editing = false, ed = null, seq = 0, saveT = 0;
 
 export async function openMats(r) {
-  const E = $('#mats'), s = store(), g = s.gen;
+  const E = $('#matB'), s = store(), g = s.gen;
   if (!s.me) { E.innerHTML = '<div class="blk nada"><h2>登入後可以看教材</h2><p>老師放的講義、影片和連結，還有只有自己看得到的筆記，都在這裡。</p><button class="btn dk" type="button" data-login>登入</button></div>'; return; }
   try {
     await settled(); await openCatalog(); const my = await myCourses(), c = await api.materialCounts(my.map(x => x.id)); if (g !== s.gen) return;
@@ -22,7 +22,7 @@ async function get() { const n = ++seq; if (cls) { R = await api.materials(cls);
 const pub = () => list.filter(m => !m.private).sort((a, b) => (b.week || 99) - (a.week || 99)), notes = () => list.filter(m => m.private);
 
 function draw() {
-  const E = $('#mats'), T = teach();
+  const E = $('#matB'), T = teach();
   if (!L.length) { E.innerHTML = `<div class="blk nada"><h2>${T ? '沒有負責的班級' : '還沒有課程'}</h2><p>${T ? '授課老師把你加為助教後，班級會出現在這裡。' : '把課加進課表後，教材會出現在這裡。'}</p>${T ? '' : '<a class="btn dk" href="#courses">去找課</a>'}</div>`; return; }
   const c = BY.get(cls), st = store().role === 'student', can = R.canPost, note = st && tab === 'note', g = new Map(), tas = (R.tas || []).filter(t => t.on);
   for (const m of pub()) { const k = m.week ? `第 ${m.week} 週` : '整學期'; g.has(k) || g.set(k, []); g.get(k).push(m); }
@@ -73,7 +73,7 @@ document.addEventListener('submit', async e => {
   } catch (x) { b.disabled = false; toast(x.message); }
 });
 document.addEventListener('click', async e => {
-  if (!e.target.closest?.('#mats')) return; const T = s => e.target.closest(s); let b;
+  if (!e.target.closest?.('#matB')) return; const T = s => e.target.closest(s); let b;
   if (b = T('[data-mc]')) { await saveNote(); cls = b.dataset.mc; ni = ''; editing = false; await get().catch(x => toast(x.message)); return $(`[data-mc="${cls}"]`)?.focus({ preventScroll: true }); }
   if (b = T('[data-mt]')) { await saveNote(); tab = b.dataset.mt; editing = false; draw(); return $(`[data-mt=${tab}]`).focus(); }
   if (b = T('[data-ni]')) { await saveNote(); ni = b.dataset.ni; editing = false; return draw(); }

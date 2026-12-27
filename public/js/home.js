@@ -3,6 +3,7 @@ import { pend, formHref } from './forms.js';
 import { api } from './api.js';
 import { esc, ic, plain, headline, rel, dayName, left, today, ymd, DAY } from './util.js';
 import { myCourses, gradNow, settled } from './course.js';
+import { quads, failHTML } from './wait.js';
 import { rank, agendaItems, toDo } from './app.js';
 
 const li = (l, m, h) => `<a class="li" href="${h}"><span class="s13 num">${l}</span><span>${m}</span></a>`;
@@ -78,12 +79,14 @@ async function root(s) {
 
 export function registerHome(A) {
   A.data('homePage', () => ({
-    b: ['', '', '', ''], grad: '',
+    b: quads(), grad: '',
     init() {
       this.$watch('$store.s.route.page', p => p === 'home' && this.load());
-      window.addEventListener('now:reload', () => { this.b = Array(4).fill('<div class="qb"><p>載入中…</p></div>'); this.grad = ''; this.load(); });
+      window.addEventListener('now:reload', () => { this.b = quads(); this.grad = this.$store.s.role === 'student' && this.$store.s.school.grad.length ? '<a><span><h2>畢業學分</h2><span class="s13">載入中…</span></span></a><div><i class="ldr"></i></div>' : ''; this.load(); });
+      this.$watch('$store.s.bad', m => (m ? this.lost(m) : this.$store.s.ready || (this.b = quads())));
       if (this.$store.s.ready) this.load();
     },
+    lost(m) { this.b = [failHTML(m), ...Array(3).fill('<div class="qb"><p>沒有載入成功</p></div>')]; this.grad = ''; },
     async load() {
       const s = this.$store.s, g = s.gen; if (!s.ready || s.route.page !== 'home') return;
       try {
@@ -94,7 +97,7 @@ export function registerHome(A) {
           const { g: l, left: t, bar } = gradNow();
           this.grad = `<a href="#timetable/grad"><span><h2>${t ? `畢業還差 <span class="num">${t}</span> 學分` : '畢業學分已經修滿'}</h2><span class="s13">含這學期修課中</span></span></a><div>${l.map(x => `<div class="gr"><span>${x.k}</span><span class="b num">${x.left ? `還差 ${x.left}${x.u ? ' ' + x.u : ''}` : '已滿'}</span>${bar(x)}</div>`).join('')}</div>`;
         } else this.grad = '';
-      } catch (e) { if (g === s.gen) s.err(e); }
+      } catch (e) { if (g !== s.gen) return; this.lost(e.message); s.err(e); }
     },
   }));
   document.addEventListener('click', e => { if (e.target.closest('[data-act=compose]')) window.dispatchEvent(new CustomEvent('now:compose')); });

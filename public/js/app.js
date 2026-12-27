@@ -11,6 +11,7 @@ import { openMats } from './mats.js';
 import { openApply } from './apply.js';
 import { openAdmin } from './courseadmin.js';
 import { openForms, leaveForms, fSt, dt } from './forms.js';
+import { hold, quads, failed } from './wait.js';
 import './components.js';
 import './rich.js';
 
@@ -24,7 +25,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, official: null, signup: false, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
+    school: null, official: null, signup: false, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', hint: JSON.parse(localStorage.getItem('now-hint') || '{}'), bad: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -34,6 +35,11 @@ document.addEventListener('alpine:init', () => {
       if (this.me?.id === id) return { ...this.me, kindName: KINDNAME[this.me.kind] || '' };
       return { id, name: id, ini: '?', color: '--d4', kindName: '' };
     },
+    // 開站：讀不到就把原因寫在畫面上，可以再試一次
+    start() { this.bad = ''; prep(this.route); return this.load().catch(e => { this.bad = e.message; this.err(e); }); },
+    // 還不知道是誰的時候，照上次的身分留位置
+    get guess() { return this.ready ? this.role : this.hint.role || 'visitor'; },
+    get loading() { return !this.ready && !this.bad; },
     async load() {
       const [b, org] = await Promise.all([api.bootstrap(), this.org0.length ? null : api.staticData('org')]);
       if (org) this.org0 = org;
@@ -43,7 +49,7 @@ document.addEventListener('alpine:init', () => {
     use(b) {
       // 維護中而且不是 root：整個網站只剩維護頁
       const down = !!b.maintenance?.on && b.me?.role !== 'root' && b.me?.real?.id !== 'root';
-      delete document.body.dataset.boot; document.body.toggleAttribute('data-down', down);
+      document.body.toggleAttribute('data-down', down);
       document.getElementById('down').hidden = !down;
       if (down) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.title = '系統維護中｜北護 NOW'; this.me = null; this.ready = false; this.gen++; return; }
       document.title = '北護 NOW'; this.maint = b.maintenance || null;
@@ -53,7 +59,8 @@ document.addEventListener('alpine:init', () => {
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
       this.school = schoolOf(b.school);
       this.applyPrefs();
-      this.ready = true;
+      this.hint = { role: this.role, adm: this.can('root') || this.can('course') }; localStorage.setItem('now-hint', JSON.stringify(this.hint));
+      this.bad = ''; this.ready = true;
       this.gen++; // 換帳號前送出的請求，回來時看到號碼不同就不再使用
       window.dispatchEvent(new Event('now:reload'));
     },
@@ -72,7 +79,7 @@ document.addEventListener('alpine:init', () => {
       try { await api.savePrefs(p); } catch (e) { if (this.me === me && me.prefs === cur) { me.prefs = was; this.applyPrefs(); } this.err(e); }
     },
     toast,
-    err(e) { this.toast(e?.message || '發生錯誤，請再試一次'); },
+    err(e) { const m = e?.message || '發生錯誤，請再試一次'; this.toast(m); failed(m); },
     go(h) { location.hash = h; },
     needLogin() { if (this.me) return true; document.getElementById('dLogin').showModal(); return false; },
     // 週次照行事曆的開學日與結束日算：開學那一週是第 1 週。還沒設定或還沒開學是 0
@@ -82,6 +89,16 @@ document.addEventListener('alpine:init', () => {
     inTerm(d) { const s = this.school; return !(s.termStart && d < s.termStart) && !(s.termEnd && d > s.termEnd); },
   });
 
+  // 進到一頁時先放佔位，資料到了再換成內容
+  const HOLD = {
+    forms: () => hold($id('fms'), 'two'), newform: () => hold($id('fms'), 'two'), mats: () => hold($id('matB'), 'mats'), apply: () => hold($id('apl'), 'side'),
+    form: r => (['edit', 'responses', 'set'].includes(r.sub) ? hold($id('fed'), 'form', r.arg) : hold($id('fill'), 'form', r.arg + '/' + r.sub)),
+    courses: () => hold($id('res'), 'list'), timetable: () => hold($id('tpg'), 'board'), shared: () => hold($id('tpg'), 'board'), agenda: () => hold($id('agL'), 'days'),
+    func: () => hold($id('fnR'), 'list'), service: () => { hold($id('svR'), 'list'); hold($id('org'), 'list'); }, unit: r => hold($id('unit'), 'unit', r.arg),
+    admin: () => hold($id('acc'), 'list', '', '<div class="phd"><h1>帳號與身分</h1></div>'), courseadmin: () => hold($id('cad'), 'list'),
+  };
+  const $id = x => document.getElementById(x), prep = r => Object.hasOwn(HOLD, r.page) && HOLD[r.page](r);
+
   // 網址的 # 決定顯示哪一頁：#feed、#post/p1、#messages/t1、#form/f1/edit……
   const route = () => {
     const [page = 'home', arg = '', sub = ''] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -90,17 +107,19 @@ document.addEventListener('alpine:init', () => {
     if (page === 'post' && was.page !== 'post') s.back = { h: s.hash || '#home', y, page: was.page, arg: was.arg };
     s.kept = was.page === 'post' && page !== 'post' && location.hash === s.back.h; s.hash = location.hash;
     s.route = { page: page || 'home', arg, sub };
+    prep(s.route);
     document.body.dataset.p = page || 'home'; // 樣式表依這個決定手機版哪一頁要顯示跑馬燈
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     window.scrollTo(0, 0); if (s.kept) { const to = s.back.y; setTimeout(() => window.scrollTo(0, to), 80); }
   };
   // 各頁是獨立的模組，進到那一頁才讀資料
   const course = () => {
-    const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); leaveForms(s.route);
+    const s = A.store('s'), p = s.route.page; prep(s.route); if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); leaveForms(s.route);
     const open = { mats: openMats, courseadmin: openAdmin, admin: openRoot, apply: openApply, agenda: openAgenda, func: openUnits, service: openUnits, unit: openUnits }[p]; if (s.ready && open) open(s.route);
     if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
   addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
-  A.store('s').load().catch(e => { delete document.body.dataset.boot; A.store('s').err(e); });
+  document.addEventListener('alpine:initialized', () => { delete document.body.dataset.boot; });
+  A.store('s').start();
   document.getElementById('downF').addEventListener('submit', async e => {
     e.preventDefault(); const F = e.target, m = F.querySelector('[role=alert]'); m.textContent = '';
     try { await api.login(F.id_.value.trim(), F.pw.value); location.hash = '#admin'; location.reload(); }
@@ -109,29 +128,29 @@ document.addEventListener('alpine:init', () => {
 
   // ---------- 標題列：招呼語、跑馬燈 ----------
   A.data('shell', () => ({
-    pins: [], still: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    get hello() { const s = this.$store.s; return s.me ? `${greet()}，${s.me.name}！` : '您尚未登入'; },
+    pins: [], pst: localStorage.getItem('now-pins') === '0' ? '' : '公告載入中…', still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    get hello() { const s = this.$store.s; return s.me ? `${greet()}，${s.me.name}！` : s.loading ? '載入中…' : s.bad ? '沒有載入成功' : '您尚未登入'; },
     get sub() {
-      const s = this.$store.s; if (!s.me) return '點此登入';
+      const s = this.$store.s; if (!s.me) return s.loading ? '正在確認登入狀態' : s.bad ? '點此再試一次' : '點此登入';
       if (s.maint?.on) return '維護模式中';
       const d = new Date(), h = s.school?.holidays?.[today()];
       return `${d.getMonth() + 1}/${d.getDate()}（${DAY[d.getDay() || 7]}）${h ? h + '放假' : s.dayNote}`;
     },
     async init() {
-      const load = async () => { const g = this.$store.s.gen; try { const r = await api.posts({ filter: 'pinned', limit: 12 }); if (g === this.$store.s.gen) this.pins = r.posts; } catch { } };
+      const load = async () => { const g = this.$store.s.gen; try { const r = await api.posts({ filter: 'pinned', limit: 12 }); if (g !== this.$store.s.gen) return; this.pins = r.posts; this.pst = ''; localStorage.setItem('now-pins', r.posts.length); } catch { if (g === this.$store.s.gen) this.pst = '公告沒有載入成功'; } };
       window.addEventListener('now:reload', load); window.addEventListener('now:posted', load);
       if (this.$store.s.ready) load();
       // 副標「今天有 N 門課」：學生和老師才有，算好放在全站狀態
       const note = async () => {
-        const s = this.$store.s, g = s.gen; s.dayNote = ''; if (!['student', 'teacher', 'ta'].includes(s.role)) return;
-        try { const cs = await myCourses(), wd = new Date().getDay() || 7, n = !s.inTerm(today()) ? 0 : cs.filter(c => c.seg.some(x => x.d === wd)).length; if (g === s.gen) s.dayNote = n ? `今天有 ${n} 門課` : '今天沒有課'; } catch { }
+        const s = this.$store.s, g = s.gen; s.dayNote = ''; if (!['student', 'teacher', 'ta'].includes(s.role)) return; s.dayNote = '課表載入中…';
+        try { const cs = await myCourses(), wd = new Date().getDay() || 7, n = !s.inTerm(today()) ? 0 : cs.filter(c => c.seg.some(x => x.d === wd)).length; if (g === s.gen) s.dayNote = n ? `今天有 ${n} 門課` : '今天沒有課'; } catch { if (g === s.gen) s.dayNote = '課表沒有載入成功'; }
       };
       window.addEventListener('now:reload', note);
       if (this.$store.s.ready) note();
     },
     // 選單開在招呼語正下方、靠右對齊
     meClick(btn) {
-      if (!this.$store.s.me) { document.getElementById('dLogin').showModal(); return; }
+      const s = this.$store.s; if (s.loading) return; if (!s.ready) return s.start(); if (!s.me) { document.getElementById('dLogin').showModal(); return; }
       const p = document.getElementById('meP'), r = btn.getBoundingClientRect();
       p.style.top = `${r.bottom + 8}px`; p.style.right = `${Math.max(12, document.documentElement.clientWidth - r.right)}px`; p.style.maxHeight = `calc(100dvh - ${Math.round(r.bottom + 20)}px)`;
       // 開和關交給按鈕的 popovertarget，這裡只決定位置
@@ -187,7 +206,7 @@ document.addEventListener('alpine:init', () => {
 
   // ---------- 校園動態 ----------
   const feedPage = () => ({
-    tab: 'all', posts: [], next: '', loading: false, forms: [], seq: 0,
+    tab: 'all', posts: [], next: '', loading: false, bad: '', forms: [], seq: 0,
     async init() {
       const go = () => { const r = this.$store.s.route; if (r.page !== 'feed') return; if (this.$store.s.kept && this.posts.length) return; if (r.arg === 'forms') this.tab = 'forms'; else if (this.tab === 'forms') this.tab = 'all'; this.reset(); };
       this.$watch('$store.s.route', go);
@@ -198,11 +217,24 @@ document.addEventListener('alpine:init', () => {
       io.observe(this.$refs.end);
     },
     setTab(t) { this.tab = t; history.replaceState(history.state, '', t === 'forms' ? '#feed/forms' : '#feed'); this.reset(); },
-    async reset() { this.seq++; this.loading = false; this.posts = []; this.next = ''; if (this.tab === 'forms') { try { this.forms = (await api.forms()).open.filter(f => fSt(f) === '開放中'); } catch (e) { this.$store.s.err(e); } return; } await this.more(); },
+    async reset() {
+      const q = ++this.seq; this.loading = false; this.bad = ''; this.posts = []; this.next = '';
+      if (this.tab !== 'forms') return this.more();
+      if (!this.$store.s.ready) return; this.forms = []; this.loading = true;
+      try { const l = (await api.forms()).open.filter(f => fSt(f) === '開放中'); if (q === this.seq) this.forms = l; } catch (e) { if (q === this.seq) this.bad = e.message; this.$store.s.err(e); }
+      if (q === this.seq) this.loading = false;
+    },
+    // 第一批還沒到：畫佔位；還沒確認身分時也算
+    first() { return !this.bad && (this.$store.s.loading || (this.loading && !(this.tab === 'forms' ? this.forms : this.posts).length)); },
+    endText() {
+      if (this.first() || this.$store.s.bad) return ''; if (this.loading) return '載入中…'; if (this.bad) return '';
+      if (this.tab === 'forms') return this.forms.length ? '' : '目前沒有開放給你的表單。';
+      return this.next !== null ? '' : this.posts.length ? '已經到底了' : { saved: '還沒有儲存的公告。', own: '還沒有發布公告，按「發布公告」開始。', follow: '追蹤單位後，公告會出現在這裡。' }[this.tab] || '這裡還沒有公告。';
+    },
     async more() {
       const s = this.$store.s;
       if (!s.ready || this.loading || this.next === null || this.tab === 'forms' || s.route.page !== 'feed') return;
-      this.loading = true; const q = this.seq;
+      this.loading = true; this.bad = ''; const q = this.seq;
       try {
         const o = { limit: 15, before: this.next || undefined };
         if (this.tab === 'saved') o.filter = 'saved';
@@ -212,7 +244,7 @@ document.addEventListener('alpine:init', () => {
         let l = r.posts;
         if (this.tab === 'all') l = rank(l, s);
         this.posts.push(...l); this.next = r.next;
-      } catch (e) { s.err(e); if (q === this.seq) this.loading = false; return; }
+      } catch (e) { s.err(e); if (q === this.seq) { this.loading = false; this.bad = e.message; } return; }
       this.loading = false;
       // 這一頁太短、頁尾還在畫面裡時，捲動不會再觸發，要自己接著載入
       this.$nextTick(() => q === this.seq && this.next !== null && this.$refs.end.getBoundingClientRect().top < innerHeight && this.more());
@@ -259,16 +291,16 @@ document.addEventListener('alpine:init', () => {
   // ---------- 單則公告與留言 ----------
   A.data('postPage', () => ({
     ...postActs(),
-    p: null, cm: '', gone: '', more: [], other: [],
+    p: null, cm: '', gone: '', side: false, more: [], other: [],
     get from() { const s = this.$store.s, b = s.back; return b.page === 'unit' ? s.org.find(u => u.id === b.arg)?.name || '單位' : { home: '首頁', feed: '動態', agenda: '行程', messages: '訊息', func: '功能', service: '服務與單位', form: '表單', forms: '表單' }[b.page] || '動態'; },
     head(x) { return x.pin || headline(x.md); },
     init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); window.addEventListener('now:reload', () => this.$store.s.route.page === 'post' && this.load(true)); if (this.$store.s.ready && this.$store.s.route.page === 'post') this.load(); },
-    async load(keep) { if (!keep) this.p = null; this.gone = ''; 
-      const id = this.$store.s.route.arg; try { this.p = await api.post(id); } catch (e) { this.gone = e.message; return; }
+    async load(keep) { if (!keep) this.p = null; this.gone = ''; this.more = this.other = []; this.side = true;
+      const id = this.$store.s.route.arg; try { this.p = await api.post(id); } catch (e) { if (id === this.$store.s.route.arg) this.gone = e.message; return; }
       try { // 旁邊列出同一個單位的其他公告，和跑馬燈上的公告
         const [a, b] = await Promise.all([api.posts({ source: this.p.author, limit: 5 }), api.posts({ filter: 'pinned', limit: 8 })]); if (id !== this.$store.s.route.arg) return;
-        this.more = a.posts.filter(x => x.id !== id).slice(0, 4); this.other = b.posts.filter(x => x.id !== id && x.author !== this.p.author).slice(0, 5);
-      } catch { }
+        this.side = false; this.more = a.posts.filter(x => x.id !== id).slice(0, 4); this.other = b.posts.filter(x => x.id !== id && x.author !== this.p.author).slice(0, 5);
+      } catch { if (id === this.$store.s.route.arg) this.side = false; }
     },
     async send() {
       if (!this.$store.s.needLogin() || !this.cm.trim()) return;

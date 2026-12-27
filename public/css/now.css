@@ -17,8 +17,8 @@
 .dm>.tbar,.dm>.nada{grid-column:1/-1}
 .dm>.tbar,.mpage>.tbar{margin-bottom:0}
 .mpage{display:flex;flex-direction:column;align-items:stretch;gap:24px}
-#mats{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px 36px;align-items:start}#mats>.nada{grid-column:1/-1}
-@media (max-width:1079px){#mats{grid-template-columns:minmax(0,1fr)}}
+#matB{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px 36px;align-items:start}#matB>.nada{grid-column:1/-1}
+@media (max-width:1079px){#matB{grid-template-columns:minmax(0,1fr)}}
 /* 附件 */
 .att.files{display:flex;flex-wrap:wrap;gap:8px}
 .att.files .pic{width:220px;max-width:100%}
@@ -70,7 +70,7 @@ html[data-busy=done]::before{animation:busyDone .35s ease-out forwards}
 .mast .hi2 .s13{white-space:nowrap}
 
 /* 維護頁：開站資料回來前先不畫，避免一般畫面閃過 */
-body[data-boot]>*{visibility:hidden}
+
 body[data-down]>:not(#down){display:none!important}
 #down:not([hidden]){display:grid;place-items:center;min-height:100dvh;padding:24px;box-sizing:border-box}
 #down>div{width:min(100%,360px);display:grid;gap:16px}
@@ -98,3 +98,29 @@ a.rw{text-decoration:none;color:inherit}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--pri);opacity:.09;-webkit-mask:url(/img/icon-sea.svg) 50% 0/612px 464px;mask:url(/img/icon-sea.svg) 50% 0/612px 464px}
 @media (max-width:899px){body::before{-webkit-mask-size:490px 371px;mask-size:490px 371px}}
 @media print,(forced-colors:active){body::before{display:none}}
+
+/* 頁尾貼在頁面底部：內容不夠高時由主要內容撐開 */
+body{display:flex;flex-direction:column;min-height:100dvh}
+body>main{flex:1 0 auto}
+body>:is(.mast,.sky,.ft){flex:none}
+/* 載入中的佔位：先占住差不多的大小並寫明載入中，內容到了直接換掉。讀完之前先不露出頁尾，內容到了才不會把它往下推 */
+body:not([data-boot])>main>#boot,body[data-boot]>main>#boot~section{display:none}
+#boot>.ldb{min-height:calc(100dvh - 260px)}
+.ld:not(.feed,.pg1){display:flex;flex-direction:column;gap:16px}
+[data-hold]>.ld,.fpage>.ld,.ppage>.ld{min-height:calc(100dvh - 200px)}
+[hidden]:is(.ld,.ldc){display:none!important}
+.ldb{background:var(--b1);padding:16px 20px;font-size:var(--t4);overflow:hidden}
+.ldb.in{background:var(--b2)}
+.ld-two .ldb,.ld-mats>div,.ld-unit section{align-content:start}
+#matB>.ld-mats{display:contents}.ld-mats>div{display:flex;flex-direction:column;gap:12px}
+#res .ldb,#cad .ldb.in{background:var(--b2)}
+.ldr{display:block;height:44px;background:color-mix(in srgb,currentColor 12%,transparent)}
+.ldc{display:grid;place-items:center}
+.ldf{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.x>.q .ldf .btn{color:var(--ink)}
+.mq0{margin:0;display:flex;align-items:center;font-size:var(--t4)}
+body:has(main>section:not([style*="display: none"]) :is(.ld:not([hidden],[hidden] *),.ldr))>:is(.sky,.ft),body[data-boot]>:is(.sky,.ft){visibility:hidden}
+@media (min-width:900px){.mast .hi2 .hin{min-width:150px}}
+@media (min-width:980px){.x>.q{min-height:291px}}
+@media (max-width:899px){.x .ldr{height:74px}}
+@media (max-width:899px){body[data-p=messages] .sky{margin-bottom:0}}

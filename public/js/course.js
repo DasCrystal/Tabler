@@ -562,7 +562,7 @@ export async function openPage(r) {
       if (is('student') && !S.shared.some(x => x.k === r.arg)) { const k = await api.keepShared(r.arg, true); if (!k.mine) { S.shared.push(guest); srv.shared.add(r.arg); } }
       timetable(); shared(r.arg);
     }
-  } catch (e) { toast(e.message); }
+  } catch (e) { store().err(e); }
 }
 export const leavePage = () => { eggOff(); if (PM.matches(':popover-open')) PM.hidePopover(); if (MQ.matches(':popover-open')) MQ.hidePopover(); };
 export { openCourse, openSwap };
