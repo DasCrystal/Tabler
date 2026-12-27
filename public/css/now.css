@@ -53,3 +53,4 @@ span.chip:not(:has(button)){padding-right:12px}
 /* 帳號管理的表格 */
 .apage .tw table,.sheet table{width:100%;border-spacing:0}
 .apage .tw :is(th,td){text-align:left;padding:4px 12px 4px 0;white-space:nowrap}
+.bub>div{display:contents}.pcard>.stack,.pcard .stack{gap:10px;align-items:flex-start}

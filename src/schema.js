@@ -64,4 +64,9 @@ export const MIGRATIONS = [
     'CREATE TABLE IF NOT EXISTS form_done (form_id TEXT, account_id TEXT, PRIMARY KEY(form_id, account_id))', // 不記名表單只記誰填過，和答案分開
     'CREATE INDEX IF NOT EXISTS responses_who ON responses(account_id)',
   ]],
+  [4, [ // 登入鎖定、教材可以復原
+    'ALTER TABLE accounts ADD COLUMN fails INTEGER NOT NULL DEFAULT 0', // 連續打錯密碼的次數
+    'ALTER TABLE accounts ADD COLUMN locked TEXT', // 鎖到什麼時候
+    'ALTER TABLE materials ADD COLUMN gone TEXT', // 刪除的時間，七天後清掉
+  ]],
 ];

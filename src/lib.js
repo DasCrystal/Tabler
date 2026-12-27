@@ -1,5 +1,7 @@
 // 共用的小工具：回應格式、登入狀態、授權判斷、輸入檢查。
 
+import org from '../public/data/org.json' with { type: 'json' };
+
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -20,17 +22,32 @@ export const all = async (db, sql, ...a) => (await db.prepare(sql).bind(...a).al
 export const one = (db, sql, ...a) => db.prepare(sql).bind(...a).first();
 export const run = (db, sql, ...a) => db.prepare(sql).bind(...a).run();
 export const inList = n => Array(n).fill('?').join(',');
+// 異動紀錄：誰在什麼時候改了什麼
+export const audit = (db, actor, action, detail = '') => run(db, 'INSERT INTO audit(at,actor,action,detail) VALUES(?,?,?,?)', now(), actor, action, detail);
 // 找出兩個帳號之間的對話，沒有就建立
 export async function threadWith(db, x, y, postId = null) {
   const [a, b] = [x, y].sort();
   await run(db, 'INSERT OR IGNORE INTO threads(id,a,b,post_id,last_at) VALUES(?,?,?,?,?)', newId('t'), a, b, postId, now());
   return one(db, 'SELECT * FROM threads WHERE a = ? AND b = ?', a, b);
 }
-// 由系統替某個帳號傳訊息給另一個帳號：表單通知、課程通知、自動回覆
-export async function tell(db, from, to, body, { kind = '', formId = null } = {}) {
-  if (from === to) return; const t = await threadWith(db, from, to), at = now();
-  await run(db, 'INSERT INTO messages(id,thread_id,sender,body,form_id,at,kind) VALUES(?,?,?,?,?,?,?)', newId('g'), t.id, from, body, formId, at, kind);
-  await run(db, 'UPDATE threads SET last_at = ? WHERE id = ?', at, t.id);
+// 同一則訊息傳給很多人，不管幾個人都只用三句 SQL
+export async function tellAll(db, from, ids, body, kind = '') {
+  const to = JSON.stringify([...new Set(ids)].filter(x => x && x !== from)), at = now(); if (to === '[]') return 0;
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO threads(id,a,b,last_at) SELECT 't' || lower(hex(randomblob(8))), min(?1, value), max(?1, value), ?2 FROM json_each(?3)").bind(from, at, to),
+    db.prepare("INSERT INTO messages(id,thread_id,sender,body,at,kind) SELECT 'g' || lower(hex(randomblob(8))), t.id, ?1, ?4, ?2, ?5 FROM json_each(?3) j JOIN threads t ON t.a = min(?1, j.value) AND t.b = max(?1, j.value)").bind(from, at, to, body, kind),
+    db.prepare('UPDATE threads SET last_at = ?2, moved_to = NULL WHERE id IN (SELECT t.id FROM json_each(?3) j JOIN threads t ON t.a = min(?1, j.value) AND t.b = max(?1, j.value))').bind(from, at, to),
+  ]);
+  return JSON.parse(to).length;
+}
+// 附件只能用自己上傳的
+export async function ownMedia(db, me, ids, { media = false } = {}) {
+  ids = list(ids, '附件', 10);
+  if (!ids.length) return [];
+  const rows = await all(db, `SELECT id,name,type,size FROM media WHERE owner = ? AND id IN (${inList(ids.length)})`, me.id, ...ids);
+  if (rows.length !== new Set(ids).size) fail(400, '附件不存在');
+  if (media && rows.some(r => !/^(image|video)\//.test(r.type))) fail(400, '公告的附件只收圖片和影片');
+  return ids.map(i => rows.find(r => r.id === i)).map(r => ({ id: r.id, name: r.name, type: r.type, size: r.size, url: '/media/' + r.id }));
 }
 
 // ---------- 輸入檢查 ----------
@@ -110,6 +127,17 @@ export function sees(me, aud, author) {
   return true;
 }
 
+// 讀出一個可以登入的帳號，連同身分組的授權；停用或過期的帳號讀不到
+export async function account(db, id) {
+  const a = await one(db, "SELECT a.*, r.perms AS role_perms FROM accounts a JOIN roles r ON r.k = a.role WHERE a.id = ? AND a.active = 1 AND COALESCE(NULLIF(a.until, ''), '9999') >= ?", id, local().slice(0, 10));
+  return a && { ...a, perms: parse(a.perms, {}), rolePerms: parse(a.role_perms, {}), classes: parse(a.classes, []), acts: parse(a.acts, []) };
+}
+// 單位的介紹與服務：校方資料加上單位自己改過的部分
+export async function unitInfo(db, id) {
+  const o = parse((await one(db, 'SELECT data FROM units WHERE id = ?', id))?.data, {}), u = org.find(x => x.id === id);
+  return u || o.at || o.h ? { ...u, ...o } : null;
+}
+
 // ---------- 密碼與登入 ----------
 const enc = new TextEncoder();
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -152,6 +180,6 @@ export function sessionCookie(token, req) {
 export function publicAccount(a, full = false) {
   if (!a) return null;
   const o = { id: a.id, name: a.name, ini: a.ini, color: a.color, role: a.role, kind: a.kind || null, unit: a.unit || null, meta: parse(a.meta, []) };
-  if (full) Object.assign(o, { dept: a.dept, grade: a.grade, track: a.track, perms: parse(a.perms, {}), classes: parse(a.classes, []), prefs: parse(a.prefs, {}), active: !!a.active });
+  if (full) Object.assign(o, { dept: a.dept, grade: a.grade, track: a.track, perms: parse(a.perms, {}), classes: parse(a.classes, []), prefs: parse(a.prefs, {}), active: !!a.active, until: a.until || '', acts: parse(a.acts, []), login: !!a.pw_hash, locked: !!a.locked && a.locked > now() });
   return o;
 }

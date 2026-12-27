@@ -1,25 +1,32 @@
 // 所有 API。每個處理函式只做：檢查登入與權限、檢查輸入、讀寫 D1、把資料原樣交回。
 import {
-  fail, json, now, newId, parse, str, date, time, url, list, audience,
-  scope, can, need, needLogin, sees, hashPassword, checkPassword, sha256,
+  fail, json, now, local, newId, parse, str, date, time, url, list, audience,
+  scope, can, need, needLogin, sees, account, audit, tellAll, ownMedia, hashPassword, checkPassword, sha256,
   sessionCookie, SESSION_DAYS, publicAccount, PERMS, SCOPES, SOURCE_ROLES, COOKIE, readCookie, all, one, run, inList,
 } from './lib.js';
+import { listThreads, openThread, listMessages, sendMessage, forwardThread, editUnit, actAs } from './messages.js';
+import { courseEdits, courseVersions, addVersion, dropVersion, editCourse, impact, notifyClass, listMaterials, countMaterials, createMaterial, updateMaterial, deleteMaterial, setTas } from './courses.js';
+import { adminAccounts, adminCreateAccount, adminUpdateAccount, adminCreateRole, adminUpdateRole, adminDeleteRole, adminRequests, adminDecide, adminAudit } from './admin.js';
 import { listForms, getForm, createForm, updateForm, deleteForm, respond, editResponse, listResponses, putResponses, visitorUpload } from './forms.js';
 
-const audit = (db, actor, action, detail = '') => run(db, 'INSERT INTO audit(at,actor,action,detail) VALUES(?,?,?,?)', now(), actor, action, detail);
 
 // ---------- 帳號與登入 ----------
 async function login({ env, req, body }) {
   const id = str(body.id, '帳號', { max: 64, min: 1 }).toLowerCase();
   const pw = str(body.password, '密碼', { max: 200, min: 1 });
   const a = await one(env.DB, 'SELECT * FROM accounts WHERE id = ? AND active = 1', id);
-  if (!(await checkPassword(pw, a))) fail(401, '帳號或密碼不對');
+  if (a?.locked && a.locked > now()) fail(429, '密碼錯太多次，這個帳號先鎖住 15 分鐘。急著用可以請系統管理解除');
+  if (!(await checkPassword(pw, a))) {
+    // 連續錯 10 次就鎖 15 分鐘
+    if (a) await run(env.DB, 'UPDATE accounts SET locked = CASE WHEN fails >= 9 THEN ? END, fails = CASE WHEN fails >= 9 THEN 0 ELSE fails + 1 END WHERE id = ?', new Date(Date.now() + 9e5).toISOString(), a.id);
+    fail(401, '帳號或密碼不對');
+  }
+  const me = await account(env.DB, a.id); if (!me) fail(403, '這個帳號已經過了有效期限，請聯絡系統管理');
+  if (a.fails) await run(env.DB, 'UPDATE accounts SET fails = 0, locked = NULL WHERE id = ?', a.id);
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const exp = new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString();
   await run(env.DB, 'INSERT INTO sessions(token_hash, account_id, expires_at) VALUES(?,?,?)', await sha256(token), a.id, exp);
   // 登入後直接把這個帳號要用的資料一起交回去，畫面不用再等第二個請求
-  const role = await one(env.DB, 'SELECT perms FROM roles WHERE k = ?', a.role);
-  const me = { ...a, perms: parse(a.perms, {}), rolePerms: parse(role?.perms, {}), classes: parse(a.classes, []) };
   return json(await bootstrap({ env, me }), 200, { 'set-cookie': sessionCookie(token, req) });
 }
 
@@ -29,15 +36,18 @@ async function logout({ env, req }) {
   return json(await bootstrap({ env, me: null }), 200, { 'set-cookie': sessionCookie(null, req) });
 }
 
-async function bootstrap({ env, me }) {
+export async function bootstrap({ env, me }) {
   const db = env.DB;
   const sources = await all(db, `SELECT id,name,ini,color,role,kind,unit,meta FROM accounts WHERE role IN (${inList(SOURCE_ROLES.length)}) AND active = 1 AND role != 'root'`, ...SOURCE_ROLES);
   const roles = (await all(db, 'SELECT * FROM roles')).map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) }));
-  const out = { me: null, sources: sources.map(s => publicAccount(s)), roles, follows: [], unread: 0, perms: {}, now: now() };
+  // 單位自己改過的介紹；常用回覆只給自己看
+  const units = {}, own = {}; for (const u of await all(db, 'SELECT id, data FROM units')) { const { tpl, ...d } = parse(u.data, {}); units[u.id] = d; own[u.id] = tpl; }
+  const out = { units, me: null, sources: sources.map(s => publicAccount(s)), roles, follows: [], unread: 0, perms: {}, now: now() };
   // 單位把哪份表單接到哪項服務
   out.svForms = await all(db, "SELECT id, owner AS by, json_extract(spec, '$.sv') AS sv FROM forms WHERE status = 'open' AND json_extract(spec, '$.sv') != '' AND json_extract(spec, '$.lazy') IS NULL");
   if (me) {
-    out.me = publicAccount(me, true);
+    out.me = { ...publicAccount(me, true), tpl: own[me.id] || null, real: me.real ? { id: me.real.id, name: me.real.name } : null };
+    const acts = (me.real || me).acts || []; out.acts = acts.length ? await all(db, 'SELECT id, name FROM accounts WHERE active = 1 AND id IN (SELECT value FROM json_each(?))', JSON.stringify(acts)) : [];
     out.perms = Object.fromEntries(PERMS.map(p => [p, scope(me, p)]));
     out.follows = (await all(db, 'SELECT source FROM follows WHERE account_id = ?', me.id)).map(r => r.source);
     out.unread = (await one(db, `SELECT COUNT(*) n FROM threads t WHERE (t.a = ?1 OR t.b = ?1) AND EXISTS (
@@ -60,7 +70,7 @@ async function patchMe({ env, me, body }) {
 }
 
 async function changePassword({ env, me, body, req }) {
-  needLogin(me);
+  needLogin(me); if (me.real) fail(400, '請先換回自己的帳號，再變更密碼');
   const old = str(body.old, '目前的密碼', { max: 200, min: 1 });
   const pw = str(body.password, '新密碼', { max: 200, min: 10 });
   if (!(await checkPassword(old, me))) fail(400, '目前的密碼不對');
@@ -102,28 +112,18 @@ async function getMedia({ env, params }) {
     'content-disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(m.name)}`,
   } });
 }
-// 附件只能用自己上傳的
-async function ownMedia(db, me, ids, { media = false } = {}) {
-  ids = list(ids, '附件', 10);
-  if (!ids.length) return [];
-  const rows = await all(db, `SELECT id,name,type,size FROM media WHERE owner = ? AND id IN (${inList(ids.length)})`, me.id, ...ids);
-  if (rows.length !== new Set(ids).size) fail(400, '附件不存在');
-  if (media && rows.some(r => !/^(image|video)\//.test(r.type))) fail(400, '公告的附件只收圖片和影片');
-  return ids.map(i => rows.find(r => r.id === i)).map(r => ({ id: r.id, name: r.name, type: r.type, size: r.size, url: '/media/' + r.id }));
-}
-
 // ---------- 公告 ----------
 function postOut(p, me, extra = {}) {
   return {
     id: p.id, author: p.author, at: p.at, md: p.md, aud: parse(p.aud, null), ev: parse(p.ev, null), dl: p.dl,
     pin: p.pin, pinEnd: p.pin_end, link: p.link, formId: p.form_id, formTitle: p.form_title || '', att: parse(p.att, []), fixedAt: p.fixed_at,
     likes: p.likes0 + (p.n_like || 0), comments: p.n_cm || 0,
-    liked: !!p.my_like, saved: !!p.my_save, marked: !!p.my_mark, mine: !!me && me.id === p.author, ...extra,
+    liked: !!p.my_like, saved: !!p.my_save, marked: !!p.my_mark, mine: !!me && me.id === p.author, ...(me && me.id === p.author ? { joins: p.n_mark || 0 } : {}), ...extra,
   };
 }
 const POST_COLS = `p.*, (SELECT title FROM forms WHERE id = p.form_id AND status NOT IN ('draft', 'gone')) form_title, (SELECT COUNT(*) FROM likes WHERE post_id = p.id) n_like, (SELECT COUNT(*) FROM comments WHERE post_id = p.id) n_cm,
   EXISTS(SELECT 1 FROM likes WHERE post_id = p.id AND account_id = ?1) my_like, EXISTS(SELECT 1 FROM saves WHERE post_id = p.id AND account_id = ?1) my_save,
-  EXISTS(SELECT 1 FROM marks WHERE post_id = p.id AND account_id = ?1) my_mark`;
+  EXISTS(SELECT 1 FROM marks WHERE post_id = p.id AND account_id = ?1) my_mark, (SELECT COUNT(*) FROM marks WHERE post_id = p.id) n_mark`;
 
 async function listPosts({ env, me, url: u }) {
   const db = env.DB, mid = me?.id || '';
@@ -137,7 +137,7 @@ async function listPosts({ env, me, url: u }) {
   if (filter === 'saved') where.push('my_save');
   if (filter === 'marked') where.push('my_mark');
   if (filter === 'mine') where.push('p.author = ?1');
-  if (filter === 'pinned') where.push(`p.pin IS NOT NULL AND COALESCE(p.pin_end, substr(json_extract(p.ev,'$.at'),1,10), '9999') >= '${new Date().toISOString().slice(0, 10)}'`);
+  if (filter === 'pinned') where.push(`p.pin IS NOT NULL AND COALESCE(p.pin_end, substr(json_extract(p.ev,'$.at'),1,10), '9999') >= '${local().slice(0, 10)}'`);
   const out = []; let cursor = before, more = true;
   while (out.length < limit && more) {
     const rows = await all(db, `SELECT * FROM (SELECT ${POST_COLS} FROM posts p) p WHERE ${where.join(' AND ')} ORDER BY p.at DESC LIMIT 60`, ...args.map((a, i) => i === 1 ? cursor : a));
@@ -211,16 +211,19 @@ async function editablePost(env, me, id) {
   if (p.author !== me.id && scope(me, 'root') !== 'all') fail(403, '只能修改自己發的公告');
   return p;
 }
+// 把這則公告加進行程的人：更正或撤下時要通知
+const joined = async (db, id) => (await all(db, 'SELECT account_id FROM marks WHERE post_id = ?', id)).map(r => r.account_id);
 async function updatePost({ env, me, params, body }) {
   const p = await editablePost(env, me, params.id);
   if (typeof body.pulled === 'boolean') { // 撤下或重新上架
     await run(env.DB, 'UPDATE posts SET pulled = ? WHERE id = ?', body.pulled ? 1 : 0, p.id);
-    return { ok: true };
+    return { ok: true, told: body.tell ? await tellAll(env.DB, p.author, await joined(env.DB, p.id), str(body.tell, '通知', { max: 300 })) : 0 };
   }
   const v = await postInput(env, me, body, p);
   await run(env.DB, `UPDATE posts SET md=?,aud=?,ev=?,dl=?,pin=?,pin_end=?,link=?,form_id=?,att=?,fixed_at=? WHERE id=?`,
     v.md, v.aud && JSON.stringify(v.aud), v.ev && JSON.stringify(v.ev), v.dl, v.pin, v.pinEnd, v.link, v.formId, JSON.stringify(v.att), now(), p.id);
-  return getPost({ env, me, params });
+  const told = body.tell ? await tellAll(env.DB, p.author, await joined(env.DB, p.id), str(body.tell, '通知', { max: 300 })) : 0;
+  return { ...await getPost({ env, me, params }), told };
 }
 
 // 讚、儲存、加入行程：PUT 加上、DELETE 拿掉
@@ -259,64 +262,6 @@ async function follow({ env, me, params, req }) {
   if (req.method === 'PUT') await run(env.DB, 'INSERT OR IGNORE INTO follows(account_id, source) VALUES(?,?)', me.id, s.id);
   else await run(env.DB, 'DELETE FROM follows WHERE account_id = ? AND source = ?', me.id, s.id);
   return { ok: true };
-}
-
-// ---------- 訊息 ----------
-async function threadOf(env, me, id) {
-  needLogin(me);
-  const t = await one(env.DB, 'SELECT * FROM threads WHERE id = ?', id);
-  if (!t || (t.a !== me.id && t.b !== me.id)) fail(404, '找不到這段對話');
-  return t;
-}
-async function listThreads({ env, me }) {
-  needLogin(me);
-  const rows = await all(env.DB, `SELECT t.*, a.id oid, a.name, a.ini, a.color, a.role, a.kind,
-      (SELECT body FROM messages WHERE thread_id = t.id ORDER BY at DESC LIMIT 1) last_body,
-      (SELECT att FROM messages WHERE thread_id = t.id ORDER BY at DESC LIMIT 1) last_att,
-      (SELECT sender FROM messages WHERE thread_id = t.id AND kind = '' ORDER BY at DESC LIMIT 1) last_sender,
-      (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id AND m.sender != ?1 AND m.at > COALESCE((SELECT last_read FROM reads WHERE thread_id = t.id AND account_id = ?1), '')) unread
-    FROM threads t JOIN accounts a ON a.id = CASE WHEN t.a = ?1 THEN t.b ELSE t.a END
-    WHERE t.a = ?1 OR t.b = ?1 ORDER BY t.last_at DESC`, me.id);
-  return { threads: rows.map(r => ({ id: r.id, lastAt: r.last_at, postId: r.post_id, unread: r.unread, movedTo: r.moved_to, lastMine: r.last_sender ? r.last_sender === me.id : null,
-    last: r.last_body || (parse(r.last_att, []).length ? '傳送了附件' : ''),
-    with: { id: r.oid, name: r.name, ini: r.ini, color: r.color, role: r.role, kind: r.kind } })) };
-}
-async function openThread({ env, me, body }) {
-  needLogin(me);
-  const to = str(body.to, '對象', { max: 64, min: 1 });
-  if (to === me.id) fail(400, '不能傳訊息給自己');
-  const o = await one(env.DB, 'SELECT id FROM accounts WHERE id = ? AND active = 1', to);
-  if (!o) fail(404, '找不到這個帳號');
-  const [a, b] = [me.id, to].sort();
-  let t = await one(env.DB, 'SELECT * FROM threads WHERE a = ? AND b = ?', a, b);
-  if (!t) {
-    t = { id: newId('t'), a, b, post_id: body.postId || null, last_at: now() };
-    await run(env.DB, 'INSERT INTO threads(id,a,b,post_id,last_at) VALUES(?,?,?,?,?)', t.id, a, b, t.post_id, t.last_at);
-  }
-  return { id: t.id };
-}
-async function listMessages({ env, me, params }) {
-  const t = await threadOf(env, me, params.id);
-  const msgs = await all(env.DB, 'SELECT id, sender, body, att, form_id, at FROM messages WHERE thread_id = ? ORDER BY at', t.id);
-  await run(env.DB, 'INSERT INTO reads(thread_id, account_id, last_read) VALUES(?,?,?) ON CONFLICT(thread_id, account_id) DO UPDATE SET last_read = excluded.last_read', t.id, me.id, now());
-  return { messages: msgs.map(m => ({ id: m.id, sender: m.sender, body: m.body, att: parse(m.att, []), formId: m.form_id, at: m.at })) };
-}
-async function sendMessage({ env, me, params, body }) {
-  const t = await threadOf(env, me, params.id);
-  const text = str(body.body, '訊息', { max: 5000 });
-  const att = await ownMedia(env.DB, me, body.att);
-  let formId = null;
-  if (body.formId) {
-    const f = await one(env.DB, 'SELECT owner FROM forms WHERE id = ?', body.formId);
-    if (!f || f.owner !== me.id) fail(400, '只能傳自己建立的表單');
-    formId = body.formId;
-  }
-  if (!text && !att.length && !formId) fail(400, '訊息不能空白');
-  const m = { id: newId('g'), at: now() };
-  await run(env.DB, 'INSERT INTO messages(id,thread_id,sender,body,att,form_id,at) VALUES(?,?,?,?,?,?,?)', m.id, t.id, me.id, text, JSON.stringify(att), formId, m.at);
-  await run(env.DB, 'UPDATE threads SET last_at = ? WHERE id = ?', m.at, t.id);
-  await run(env.DB, 'INSERT INTO reads(thread_id, account_id, last_read) VALUES(?,?,?) ON CONFLICT(thread_id, account_id) DO UPDATE SET last_read = excluded.last_read', t.id, me.id, m.at);
-  return { id: m.id, sender: me.id, body: text, att, formId, at: m.at };
 }
 
 // ---------- 課表 ----------
@@ -395,14 +340,6 @@ async function sharedTimetable({ env, params }) {
   return { name: t.name, ids: parse(t.ids, []), owner: t.owner_name };
 }
 
-// ---------- 課程資料：站上改過的部分 ----------
-async function courseEdits({ env }) {
-  const v = await one(env.DB, 'SELECT data FROM course_versions ORDER BY n DESC LIMIT 1'), d = parse(v?.data, {});
-  const set = { ...(d.set || {}) };
-  for (const e of await all(env.DB, 'SELECT id, data FROM course_edits')) set[e.id] = { ...set[e.id], ...parse(e.data, {}) };
-  return { add: d.add || [], del: d.del || [], set };
-}
-
 // ---------- 行程 ----------
 async function eventInput(b) {
   const d = date(b.date, '日期', false), s = time(b.start, '開始時間'), e = time(b.end, '結束時間');
@@ -433,144 +370,6 @@ async function deleteEvent({ env, me, params }) {
   return { ok: true };
 }
 
-// ---------- 教材與我的筆記 ----------
-const clsOk = (me, cls) => { const s = scope(me, 'mat'); return s === 'all' || (s === 'cls' && me.classes.includes(cls)); };
-const matOut = m => ({ id: m.id, cls: m.cls, owner: m.owner, ownerName: m.name, private: !!m.private, title: m.title, md: m.md, att: parse(m.att, []), at: m.at });
-async function listMaterials({ env, me, url: u }) {
-  needLogin(me);
-  const cls = str(u.searchParams.get('cls'), '課號', { max: 20, min: 1 });
-  const rows = await all(env.DB, 'SELECT m.*, a.name FROM materials m LEFT JOIN accounts a ON a.id = m.owner WHERE cls = ? AND (private = 0 OR owner = ?) ORDER BY at DESC', cls, me.id);
-  return { materials: rows.map(matOut), canPost: clsOk(me, cls) };
-}
-async function createMaterial({ env, me, body }) {
-  needLogin(me);
-  const cls = str(body.cls, '課號', { max: 20, min: 1 });
-  const priv = !!body.private;
-  if (!priv && !clsOk(me, cls)) fail(403, '只有這班的老師或助教能放教材');
-  const m = { id: newId('mt'), title: str(body.title, '標題', { max: 80, min: 1 }), md: str(body.md, '內容', { max: 20000 }) || '', att: await ownMedia(env.DB, me, body.att) };
-  await run(env.DB, 'INSERT INTO materials(id,cls,owner,private,title,md,att,at) VALUES(?,?,?,?,?,?,?,?)', m.id, cls, me.id, priv ? 1 : 0, m.title, m.md, JSON.stringify(m.att), now());
-  return matOut({ ...m, cls, owner: me.id, name: me.name, private: priv, att: JSON.stringify(m.att), at: now() });
-}
-async function updateMaterial({ env, me, params, body }) {
-  needLogin(me);
-  const m = await one(env.DB, 'SELECT * FROM materials WHERE id = ?', params.id);
-  if (!m || (m.owner !== me.id && !(m.private === 0 && clsOk(me, m.cls)))) fail(404, '找不到這份教材');
-  const keep = parse(m.att, []).filter(a => (body.keep || []).includes(a.id) || !a.id);
-  const att = [...keep, ...await ownMedia(env.DB, me, body.att)];
-  await run(env.DB, 'UPDATE materials SET title = ?, md = ?, att = ?, at = ? WHERE id = ?', str(body.title, '標題', { max: 80, min: 1 }), str(body.md, '內容', { max: 20000 }) || '', JSON.stringify(att), now(), m.id);
-  return { ok: true };
-}
-async function deleteMaterial({ env, me, params }) {
-  needLogin(me);
-  const m = await one(env.DB, 'SELECT * FROM materials WHERE id = ?', params.id);
-  if (!m || (m.owner !== me.id && !(m.private === 0 && clsOk(me, m.cls)))) fail(404, '找不到這份教材');
-  await run(env.DB, 'DELETE FROM materials WHERE id = ?', m.id);
-  return { ok: true };
-}
-
-// ---------- root：帳號、身分組、申請、紀錄 ----------
-const needRoot = me => { if (need(me, 'root') !== 'all') fail(403, '需要 root 權限'); };
-async function adminAccounts({ env, me }) {
-  needRoot(me);
-  return { accounts: (await all(env.DB, 'SELECT * FROM accounts ORDER BY role, id')).map(a => publicAccount(a, true)) };
-}
-function permsInput(p) {
-  if (p == null) return {};
-  if (typeof p !== 'object') fail(400, '授權格式不對');
-  const out = {};
-  for (const [k, v] of Object.entries(p)) {
-    if (!PERMS.includes(k)) fail(400, '沒有這種授權');
-    if (v === null) continue;
-    if (!SCOPES.includes(v)) fail(400, '授權範圍不對');
-    out[k] = v;
-  }
-  return out;
-}
-async function accountInput(env, b, old) {
-  const role = b.role ?? old?.role;
-  if (!(await one(env.DB, 'SELECT k FROM roles WHERE k = ?', role))) fail(400, '沒有這個身分組');
-  const name = b.name != null ? str(b.name, '名稱', { max: 40, min: 1 }) : old.name;
-  const unit = b.unit !== undefined ? (b.unit ? str(b.unit, '所屬單位', { max: 64 }) : null) : old?.unit ?? null;
-  if (unit && !(await one(env.DB, 'SELECT id FROM accounts WHERE id = ?', unit))) fail(400, '所屬單位不存在');
-  const kind = SOURCE_ROLES.includes(role) ? ({ unit: '校內', club: '社團', coop: '合作單位', root: null })[role] : null;
-  return {
-    name, role, unit, kind,
-    ini: b.ini != null ? str(b.ini, '頭像字', { max: 2, min: 1 }) : old?.ini || name[0],
-    perms: b.perms !== undefined ? permsInput(b.perms) : parse(old?.perms, {}),
-    classes: b.classes !== undefined ? courseIds(b.classes) : parse(old?.classes, []),
-    active: b.active !== undefined ? (b.active ? 1 : 0) : old?.active ?? 1,
-    meta: b.meta !== undefined ? list(b.meta, '名片欄位', 8).map(x => [str(x[0], '欄位名稱', { max: 10 }), str(x[1], '欄位內容', { max: 40 })]) : parse(old?.meta, []),
-    dept: b.dept !== undefined ? b.dept || null : old?.dept ?? null,
-    grade: b.grade !== undefined ? (b.grade ? Number(b.grade) : null) : old?.grade ?? null,
-  };
-}
-async function adminCreateAccount({ env, me, body }) {
-  needRoot(me);
-  const id = str(body.id, '帳號', { max: 40, min: 2 }).toLowerCase();
-  if (!/^[a-z0-9._-]+$/.test(id)) fail(400, '帳號只能用英文小寫、數字和 . _ -');
-  if (await one(env.DB, 'SELECT id FROM accounts WHERE id = ?', id)) fail(409, '這個帳號已經有人用了');
-  const v = await accountInput(env, body);
-  const pw = await hashPassword(str(body.password, '初始密碼', { max: 200, min: 10 }));
-  await run(env.DB, 'INSERT INTO accounts(id,name,ini,color,role,unit,kind,dept,grade,meta,perms,classes,active,pw_hash,pw_salt,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, v.name, v.ini, body.color || '--cT', v.role, v.unit, v.kind, v.dept, v.grade, JSON.stringify(v.meta), JSON.stringify(v.perms), JSON.stringify(v.classes), v.active, pw.hash, pw.salt, now());
-  await audit(env.DB, me.id, '新增帳號', `${id}（${v.role}）`);
-  return publicAccount(await one(env.DB, 'SELECT * FROM accounts WHERE id = ?', id), true);
-}
-async function adminUpdateAccount({ env, me, params, body }) {
-  needRoot(me);
-  const old = await one(env.DB, 'SELECT * FROM accounts WHERE id = ?', params.id);
-  if (!old) fail(404, '找不到這個帳號');
-  const v = await accountInput(env, body, old);
-  if (old.id === me.id && (v.role !== 'root' || !v.active)) fail(400, '不能拿掉自己的 root 身分或停用自己');
-  await run(env.DB, 'UPDATE accounts SET name=?,ini=?,role=?,unit=?,kind=?,dept=?,grade=?,meta=?,perms=?,classes=?,active=? WHERE id=?',
-    v.name, v.ini, v.role, v.unit, v.kind, v.dept, v.grade, JSON.stringify(v.meta), JSON.stringify(v.perms), JSON.stringify(v.classes), v.active, old.id);
-  if (body.password) {
-    const pw = await hashPassword(str(body.password, '新密碼', { max: 200, min: 10 }));
-    await run(env.DB, 'UPDATE accounts SET pw_hash = ?, pw_salt = ? WHERE id = ?', pw.hash, pw.salt, old.id);
-    await run(env.DB, 'DELETE FROM sessions WHERE account_id = ?', old.id);
-  }
-  if (!v.active) await run(env.DB, 'DELETE FROM sessions WHERE account_id = ?', old.id);
-  const ch = [];
-  if (old.role !== v.role) ch.push(`身分組 ${old.role} → ${v.role}`);
-  if ((old.unit || '') !== (v.unit || '')) ch.push(`單位 ${old.unit || '無'} → ${v.unit || '無'}`);
-  if (old.perms !== JSON.stringify(v.perms)) ch.push('授權範圍');
-  if (old.active !== v.active) ch.push(v.active ? '啟用' : '停用');
-  if (body.password) ch.push('重設密碼');
-  await audit(env.DB, me.id, '修改帳號', `${old.id}：${ch.join('、') || '資料'}`);
-  return publicAccount(await one(env.DB, 'SELECT * FROM accounts WHERE id = ?', old.id), true);
-}
-async function adminUpdateRole({ env, me, params, body }) {
-  needRoot(me);
-  const r = await one(env.DB, 'SELECT * FROM roles WHERE k = ?', params.k);
-  if (!r) fail(404, '找不到這個身分組');
-  if (r.k === 'root') fail(400, 'root 的授權不能修改');
-  const perms = { ...parse(r.perms, {}), ...permsInput(body.perms) };
-  await run(env.DB, 'UPDATE roles SET perms = ?, descr = ? WHERE k = ?', JSON.stringify(perms), body.descr != null ? str(body.descr, '說明', { max: 200 }) : r.descr, r.k);
-  await audit(env.DB, me.id, '修改身分組', `${r.name}`);
-  return { k: r.k, perms };
-}
-async function adminRequests({ env, me }) {
-  needRoot(me);
-  return { requests: (await all(env.DB, 'SELECT * FROM requests ORDER BY status = \'pending\' DESC, at DESC')).map(r => ({ ...r, data: parse(r.data, {}) })) };
-}
-async function adminDecide({ env, me, params, body }) {
-  needRoot(me);
-  const r = await one(env.DB, 'SELECT * FROM requests WHERE id = ?', params.id);
-  if (!r || r.status !== 'pending') fail(404, '找不到待處理的申請');
-  const ok = !!body.approve;
-  if (ok && r.kind === 'account') {
-    const d = parse(r.data, {});
-    await adminCreateAccount({ env, me, body: { ...d, password: body.password || d.password } });
-  }
-  await run(env.DB, 'UPDATE requests SET status = ? WHERE id = ?', ok ? 'approved' : 'rejected', r.id);
-  await audit(env.DB, me.id, ok ? '核准申請' : '退回申請', r.title);
-  return { ok: true };
-}
-async function adminAudit({ env, me }) {
-  needRoot(me);
-  return { audit: await all(env.DB, 'SELECT * FROM audit ORDER BY id DESC LIMIT 200') };
-}
-
 export const routes = [
   ['POST', '/api/login', login],
   ['POST', '/api/logout', logout],
@@ -593,6 +392,9 @@ export const routes = [
   ['POST', '/api/threads', openThread],
   ['GET', '/api/threads/:id/messages', listMessages],
   ['POST', '/api/threads/:id/messages', sendMessage],
+  ['POST', '/api/threads/:id/forward', forwardThread],
+  ['PATCH', '/api/unit', editUnit],
+  ['POST', '/api/as', actAs],
   ['GET', '/api/timetables', listTimetables],
   ['POST', '/api/timetables', createTimetable],
   ['PATCH', '/api/timetables/:id', updateTimetable],
@@ -603,11 +405,19 @@ export const routes = [
   ['PUT', '/api/favs/:id', fav],
   ['DELETE', '/api/favs/:id', fav],
   ['GET', '/api/course-edits', courseEdits],
+  ['GET', '/api/courses/versions', courseVersions],
+  ['POST', '/api/courses/versions', addVersion],
+  ['DELETE', '/api/courses/versions/:n', dropVersion],
+  ['POST', '/api/courses/impact', impact],
+  ['PUT', '/api/courses/:id', editCourse],
+  ['POST', '/api/classes/:id/notify', notifyClass],
+  ['PUT', '/api/classes/:id/tas', setTas],
   ['GET', '/api/events', listEvents],
   ['POST', '/api/events', createEvent],
   ['PATCH', '/api/events/:id', updateEvent],
   ['DELETE', '/api/events/:id', deleteEvent],
   ['GET', '/api/materials', listMaterials],
+  ['GET', '/api/materials/counts', countMaterials],
   ['POST', '/api/materials', createMaterial],
   ['PATCH', '/api/materials/:id', updateMaterial],
   ['DELETE', '/api/materials/:id', deleteMaterial],
@@ -623,7 +433,9 @@ export const routes = [
   ['GET', '/api/admin/accounts', adminAccounts],
   ['POST', '/api/admin/accounts', adminCreateAccount],
   ['PATCH', '/api/admin/accounts/:id', adminUpdateAccount],
+  ['POST', '/api/admin/roles', adminCreateRole],
   ['PATCH', '/api/admin/roles/:k', adminUpdateRole],
+  ['DELETE', '/api/admin/roles/:k', adminDeleteRole],
   ['GET', '/api/admin/requests', adminRequests],
   ['POST', '/api/admin/requests/:id', adminDecide],
   ['GET', '/api/admin/audit', adminAudit],

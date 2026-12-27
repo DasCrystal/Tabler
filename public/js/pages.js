@@ -1,54 +1,18 @@
-// 訊息、表單、課程（找課、課表、教材）、行程、root 管理
+// 教材、行程、root 管理
 import { api } from './api.js';
-import { plain, nf, today, ymd, dayName, DAY } from './util.js';
+import { registerMsgs } from './msgs.js';
+import { nf, today, ymd, dayName, DAY } from './util.js';
 import { myCourses, settled } from './course.js';
 import { agendaItems } from './app.js';
 
-const onPage = (ctx, pages, fn) => {
+// 進到這幾頁、或資料重新載入時執行
+export const onPage = (ctx, pages, fn) => {
   const go = () => { const s = ctx.$store.s; if (s.ready && pages.includes(s.route.page)) fn(); };
   ctx.$watch('$store.s.route', go); window.addEventListener('now:reload', go); go();
 };
 
 export function registerMore(A) {
-  // ---------- 訊息 ----------
-  A.data('msgPage', () => ({
-    threads: [], cur: null, msgs: [], text: '', att: [], up: 0, q: '', styles: false, tab: 'msg',
-    init() { onPage(this, ['messages'], () => this.load()); },
-    get list() { const t = this.q.trim(); return this.threads.filter(x => !t || (x.with.name + x.last).includes(t)); },
-    async load() {
-      const s = this.$store.s; if (!s.me) { this.threads = []; this.cur = null; return; }
-      try {
-        this.threads = (await api.threads()).threads;
-        const id = s.route.arg || (matchMedia('(min-width: 760px)').matches ? this.threads[0]?.id : '');
-        this.cur = this.threads.find(t => t.id === id) || null;
-        if (this.cur) { this.msgs = (await api.messages(this.cur.id)).messages; this.cur.unread = 0; s.unread = this.threads.filter(t => t.unread).length; this.$nextTick(() => { const m = this.$refs.msgs; if (m) m.scrollTop = m.scrollHeight; }); }
-      } catch (e) { s.err(e); }
-    },
-    open(t) { location.hash = `#messages/${t.id}`; },
-    async files(e) { for (const f of e.target.files) { this.up++; try { this.att.push(await api.upload(f)); } catch (err) { this.$store.s.err(err); } this.up--; } e.target.value = ''; },
-    // 文字樣式：在游標位置包上記號（粗體、斜體、刪除線、程式碼、連結、清單、待辦、引言）
-    wrap(k) {
-      const ta = this.$refs.ta, a = ta.selectionStart, z = ta.selectionEnd, v = this.text, sel = v.slice(a, z) || '文字';
-      const W = { b: ['**', '**'], i: ['*', '*'], s: ['~~', '~~'], c: ['`', '`'], l: ['[', '](https://)'] }[k];
-      if (W) this.text = v.slice(0, a) + W[0] + sel + W[1] + v.slice(z);
-      else { const P = { ul: '- ', ol: '1. ', task: '- [ ] ', quote: '> ', h: '### ' }[k], s = v.lastIndexOf('\n', a - 1) + 1; this.text = v.slice(0, s) + P + v.slice(s); }
-      this.$nextTick(() => ta.focus());
-    },
-    key(e) {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-        // 清單換行時接著寫，空的那行再按一次就結束
-        const ta = e.target, a = ta.selectionStart, line = this.text.slice(this.text.lastIndexOf('\n', a - 1) + 1, a), m = line.match(/^(\s*(?:[-*] \[[ x]\] |[-*] |\d+\. |> ))/i);
-        if (m) { e.preventDefault(); if (line.trim() === m[1].trim()) { this.text = this.text.slice(0, a - line.length) + this.text.slice(a); } else { const n = m[1].replace(/\d+/, d => +d + 1).replace(/\[x\]/i, '[ ]'); this.text = this.text.slice(0, a) + '\n' + n + this.text.slice(a); this.$nextTick(() => { ta.selectionStart = ta.selectionEnd = a + 1 + n.length; }); } return; }
-        if (matchMedia('(pointer: fine)').matches) { e.preventDefault(); this.send(); }
-      }
-    },
-    async send() {
-      if (!this.cur || (!this.text.trim() && !this.att.length)) return;
-      try { const m = await api.send(this.cur.id, { body: this.text, att: this.att.map(a => a.id) }); this.msgs.push(m); this.text = ''; this.att = []; this.cur.last = plain(m.body) || '傳送了附件'; this.$nextTick(() => { const el = this.$refs.msgs; el.scrollTop = el.scrollHeight; }); }
-      catch (e) { this.$store.s.err(e); }
-    },
-  }));
-
+  registerMsgs(A);
   // ---------- 教材與我的筆記 ----------
   A.data('matsPage', () => ({
     classes: [], cls: '', list: [], canPost: false, ed: null, att: [], up: 0,

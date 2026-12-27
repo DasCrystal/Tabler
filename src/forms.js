@@ -1,6 +1,5 @@
 // 表單的 API：建立、填寫、收件。跳題、統計、篩選與畫面都在前端算；這裡只檢查權限、名額與資料格式。
-import { fail, now, newId, parse, str, list, audience, scope, can, need, needLogin, sees, all, one, run, inList, tell, local } from './lib.js';
-import org from '../public/data/org.json' with { type: 'json' };
+import { fail, now, newId, parse, str, list, audience, scope, can, need, needLogin, sees, all, one, run, tellAll, unitInfo, local } from './lib.js';
 
 export const QKINDS = ['short', 'para', 'radio', 'check', 'select', 'scale', 'date', 'time', 'slot', 'course', 'place', 'file', 'agree', 'sec'];
 const CHOICE = ['radio', 'check', 'select', 'slot'], IDN = ['name', 'sid', 'dept', 'tel'];
@@ -48,7 +47,7 @@ const isOpen = f => f.status === 'open' && (!f.open_from || f.open_from <= local
 // 沒有另外建立表單的服務，和訪客問單位的問題，用同一份範本收件。真的有人送出時才存進資料庫
 async function template(env, id) {
   const base = (u, title, sp, aud, once = 0) => ({ id, owner: u, title, status: 'open', aud: aud && JSON.stringify(aud), open_from: null, open_to: null, limit_one: once, spec: JSON.stringify({ ...BLANK, lazy: 1, ...sp }) });
-  const unit = async k => { const a = await one(env.DB, "SELECT id, name FROM accounts WHERE id = ? AND role = 'unit' AND active = 1", k); return a && { ...org.find(u => u.id === k), ...parse((await one(env.DB, 'SELECT data FROM units WHERE id = ?', k))?.data, {}), name: a.name }; };
+  const unit = async k => { const a = await one(env.DB, "SELECT id, name FROM accounts WHERE id = ? AND role = 'unit' AND active = 1", k); return a && { ...await unitInfo(env.DB, k), name: a.name }; };
   let m = id.match(/^ask-([\w.-]+)$/);
   if (m) {
     const u = await unit(m[1]); if (!u) return null;
@@ -140,7 +139,7 @@ export async function updateForm({ env, me, params, body: b }) {
       S.push(env.DB.prepare('UPDATE responses SET data = ? WHERE id = ?').bind(JSON.stringify(d), x.id));
       if (q.k === 'slot' && x.st !== CANCEL) { if (day) S.push(env.DB.prepare('UPDATE events SET date = ?, start = ? WHERE id = ?').bind(day.slice(0, 10), day.slice(11), 'r' + x.id)); if (x.account_id) who.push(x.account_id); }
     }
-    for (const a of new Set(who)) await tell(env.DB, me.id, a, `「${f.title}」的時間從 **${r.from}** 改成 **${r.to}**。`);
+    await tellAll(env.DB, me.id, who, `「${f.title}」的時間從 **${r.from}** 改成 **${r.to}**。`);
   }
   await env.DB.batch(S);
   return { ok: true };
@@ -260,8 +259,9 @@ export async function listResponses({ env, me, params }) {
 export async function putResponses({ env, me, params, body }) {
   const f = await resForm(env, me, params.id), db = env.DB, S = [], t = now(), s = { ...BLANK, ...parse(f.spec, {}) }, qs = new Set(s.q.map(q => q.id));
   const val = v => (Array.isArray(v) ? v.slice(0, 100).map(x => str(String(x), '內容', { max: 200 })) : v && typeof v === 'object' ? v : str(String(v ?? ''), '內容', { max: 5000 }));
-  for (const r of list(body.put, '回覆', 200)) {
-    const id = id0(r.id), old = await one(db, 'SELECT form_id, data FROM responses WHERE id = ?', id); if (old && old.form_id !== f.id) fail(400, '回覆和表單對不起來');
+  const put = list(body.put, '回覆', 200), was = new Map((await all(db, 'SELECT id, form_id, data FROM responses WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(put.map(r => id0(r.id))))).map(r => [r.id, r]));
+  for (const r of put) {
+    const id = r.id, old = was.get(id); if (old && old.form_id !== f.id) fail(400, '回覆和表單對不起來');
     const had = parse(old?.data, {}), a = {};
     for (const [k, v] of Object.entries(r.a || {})) if (qs.has(k) || k in had) { const x = val(v); if (typeof x === 'object' && !Array.isArray(x)) { if (had[k]?.id === x.id) a[k] = had[k]; } else if (x !== '' && !(Array.isArray(x) && !x.length)) a[k] = x; }
     const who = JSON.stringify(s.anon ? {} : Object.fromEntries(IDN.map(k => [k, str(r[k], '個人資料', { max: 80 })]))), x = JSON.stringify(Object.fromEntries(Object.entries(r.x || {}).slice(0, 30).map(([k, v]) => [id0(k), str(String(v ?? ''), '內容', { max: 500 })])));
@@ -269,14 +269,15 @@ export async function putResponses({ env, me, params, body }) {
     S.push(old ? db.prepare('UPDATE responses SET data=?,who=?,st=?,own=?,note=?,reply=?,x=?,updated_at=?,gone=0 WHERE id=?').bind(...v, id)
       : db.prepare('INSERT INTO responses(data,who,st,own,note,reply,x,updated_at,id,form_id,account_id,at,no) VALUES(?,?,?,?,?,?,?,?,?,?,\'\',?,(SELECT COALESCE(MAX(no),0)+1 FROM responses WHERE form_id = ?))').bind(...v, id, f.id, t, f.id));
   }
-  for (const id of list(body.del, '回覆', 2000)) S.push(db.prepare('UPDATE responses SET gone = 1, updated_at = ? WHERE id = ? AND form_id = ?').bind(t, id0(id), f.id));
+  const del = list(body.del, '回覆', 2000).map(id0);
+  if (del.length) S.push(db.prepare('UPDATE responses SET gone = 1, updated_at = ? WHERE form_id = ? AND id IN (SELECT value FROM json_each(?))').bind(t, f.id, JSON.stringify(del)));
   if (S.length) await db.batch(S);
   let sent = 0;
   if (body.tell) {
-    const text = str(body.tell.text, '通知內容', { max: 2000, min: 1 }), ids = list(body.tell.ids, '對象', 200).map(id0); if (!ids.length) fail(400, '沒有選到人');
-    const who = await all(db, `SELECT DISTINCT account_id FROM responses WHERE form_id = ? AND account_id != '' AND id IN (${inList(ids.length)})`, f.id, ...ids);
-    for (const w of who) { await tell(db, f.owner, w.account_id, text); sent++; }
-    await run(db, `UPDATE responses SET reply = ? WHERE form_id = ? AND id IN (${inList(ids.length)})`, text, f.id, ...ids);
+    const text = str(body.tell.text, '通知內容', { max: 2000, min: 1 }), ids = list(body.tell.ids, '對象', 2000).map(id0); if (!ids.length) fail(400, '沒有選到人');
+    const who = await all(db, `SELECT DISTINCT account_id FROM responses WHERE form_id = ? AND account_id != '' AND id IN (SELECT value FROM json_each(?))`, f.id, JSON.stringify(ids));
+    sent = await tellAll(db, f.owner, who.map(w => w.account_id), text);
+    await run(db, `UPDATE responses SET reply = ? WHERE form_id = ? AND id IN (SELECT value FROM json_each(?))`, text, f.id, JSON.stringify(ids));
   }
   return { ok: true, sent };
 }

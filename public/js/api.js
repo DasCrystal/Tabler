@@ -50,6 +50,12 @@ export const api = {
   messages: id => call('GET', `/api/threads/${encodeURIComponent(id)}/messages`),
   send: (id, m) => call('POST', `/api/threads/${encodeURIComponent(id)}/messages`, m),
 
+  forward: (id, b) => call('POST', `/api/threads/${encodeURIComponent(id)}/forward`, b),
+
+  // 代表單位、單位資料
+  as: id => call('POST', '/api/as', { id }),
+  saveUnit: d => call('PATCH', '/api/unit', d),
+
   // 課表
   timetables: () => call('GET', '/api/timetables'),
   createTimetable: t => call('POST', '/api/timetables', t),

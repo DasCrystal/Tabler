@@ -1,5 +1,6 @@
 // Web Components：會在很多頁重複出現、畫法比較複雜的區塊。
 // 資料用屬性（property）傳進來，使用者的操作用 'act' 事件往外送，由 Alpine 的頁面元件處理。
+import { toast } from './dlg.js';
 import { esc, ic, md, rel, dayName, hm, left, size, DAY } from './util.js';
 
 const fire = (el, a, extra = {}) => el.dispatchEvent(new CustomEvent('act', { bubbles: true, detail: { a, ...extra } }));
@@ -42,49 +43,27 @@ class NowMd extends HTMLElement {
 }
 customElements.define('now-md', NowMd);
 
-// 附件清單（訊息、教材）
+// 附件清單（訊息、教材、表單）。加上 edit 屬性時每個附件可以移除，送出 act 事件帶附件的 id
+const FI = a => /^audio/.test(a.type) ? 'horn1' : /sheet|csv|excel/.test(a.type) || /\.(xlsx?|csv)$/i.test(a.name) ? 'table' : /\.(pptx?|key)$/i.test(a.name) ? 'scr' : /\.(pdf|docx?)$/i.test(a.name) ? 'doc' : 'file';
 class NowFiles extends HTMLElement {
-  set files(l) {
-    l = l || [];
-    this.innerHTML = l.length ? `<div class="att files">${l.map(a => a.url && /^image\//.test(a.type)
-      ? `<a class="pic" href="${esc(a.url)}" target="_blank" rel="noopener"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"></a>`
-      : a.url && /^video\//.test(a.type) ? `<div class="pic"><video src="${esc(a.url)}" controls preload="metadata"></video></div>`
-      : `<${a.url ? `a href="${esc(a.url)}" download` : 'span'} class="fic file">${ic('file')}<span><b>${esc(a.name)}</b><span class="s12">${a.size ? size(a.size) : ''}${a.url ? '' : '　示範檔案，不能下載'}</span></span></${a.url ? 'a' : 'span'}>`).join('')}</div>` : '';
-  }
-}
-customElements.define('now-files', NowFiles);
-
-// 課表：週一到週五（有週末課就到週日），點課程會送出 act=course
-class NowBoard extends HTMLElement {
-  set data(v) { this._d = v; this.render(); }
   connectedCallback() {
     if (this._on) return; this._on = true;
     this.addEventListener('click', e => {
-      const c = e.target.closest('[data-course]'); if (c) { fire(this, 'course', { id: c.dataset.course }); return; }
-      const s = e.target.closest('[data-slot]'); if (s) fire(this, 'slot', { slot: s.dataset.slot });
+      const b = e.target.closest('button'), a = b && this._l[+b.dataset.i]; if (!a) return;
+      if (b.classList.contains('arm')) return fire(this, 'rm', { id: a.id });
+      if (b.dataset.v) { document.getElementById('shB').innerHTML = `<div class="dh2"><h2 id="shT">${esc(a.name)}</h2><button class="ib" type="button" data-close aria-label="關閉">${ic('x', 24)}</button></div><img class="big1" src="${esc(a.url)}" alt="${esc(a.name)}">`; return document.getElementById('dShare').showModal(); }
+      if (!a.url) return toast('這是示範檔案，沒有實際內容可以下載');
+      const x = document.createElement('a'); x.href = a.url; x.download = a.name; x.click();
     });
   }
-  render() {
-    const { courses = [], periods = [], mini = false } = this._d || {};
-    const D = courses.some(c => c.seg.some(s => s.d > 5)) ? 7 : 5;
-    const P = Math.max(8, ...courses.flatMap(c => c.seg.map(s => s.b)));
-    const used = new Set(courses.flatMap(c => [...c.slots]));
-    const wd = new Date().getDay() || 7;
-    let h = '<span></span>';
-    for (let d = 1; d <= D; d++) h += `<span class="dh ${d === wd ? 'td' : ''}" style="grid-column:${d + 1};grid-row:1">${DAY[d]}</span>`;
-    for (let i = 1; i <= P; i++) h += `<span class="pr num" style="grid-column:1;grid-row:${i + 1}"><b>${i}</b>${mini ? '' : `<span>${periods[i]?.[0] || ''}</span>`}</span>`;
-    if (!mini) for (let i = 1; i <= P; i++) for (let d = 1; d <= D; d++) if (!used.has(`${d}-${i}`)) h += `<button type="button" class="slot" data-slot="${d}-${i}" tabindex="-1" style="grid-column:${d + 1};grid-row:${i + 1}" aria-label="週${DAY[d]}第 ${i} 節，空堂，找課">${ic('plus', 16)}</button>`;
-    const clash = new Map();
-    courses.forEach(c => c.slots.forEach(k => clash.set(k, (clash.get(k) || 0) + 1)));
-    const names = [...new Set(courses.map(c => c.name))].sort(); // 同名的課同一個顏色
-    courses.forEach(c => c.seg.forEach(s => {
-      const bad = [...c.slots].some(k => clash.get(k) > 1);
-      h += `<button type="button" class="c c${names.indexOf(c.name) % 9} ${bad ? 'x' : ''}" data-course="${esc(c.id)}" style="grid-column:${s.d + 1};grid-row:${s.a + 1}/${s.b + 2}" aria-label="${esc(c.name)}，週${DAY[s.d]} ${s.a} 到 ${s.b} 節${bad ? '，衝堂' : ''}"><b>${esc(c.name)}</b>${mini ? '' : `<span class="s12">${esc((s.room || '').split(',')[0])}</span>`}</button>`;
-    }));
-    this.innerHTML = `<div class="board ${mini ? 'mini' : ''}" style="--dn:${D};--pn:${P}">${h}</div>`;
+  set files(l) {
+    this._l = l = l || []; const ed = this.hasAttribute('edit'), rm = (a, i) => ed ? `<button type="button" class="ib arm" data-i="${i}" aria-label="移除${esc(a.name)}">${ic('x', 18)}</button>` : '';
+    const L = l.map((a, i) => [a, i]), m = L.filter(([a]) => a.url && /^(image|video)\//.test(a.type)), o = L.filter(x => !m.includes(x));
+    this.innerHTML = (m.length ? `<div class="aims">${m.map(([a, i]) => `<div class="aim">${/^video/.test(a.type) ? `<video src="${esc(a.url)}" controls preload="metadata"></video>` : `<button type="button" data-v="1" data-i="${i}" aria-label="放大${esc(a.name)}"><img src="${esc(a.url)}" alt="${esc(a.name)}" loading="lazy"></button>`}${rm(a, i)}</div>`).join('')}</div>` : '')
+      + (o.length ? `<div class="afs">${o.map(([a, i]) => `<div class="af"><button type="button" data-i="${i}" aria-label="下載${esc(a.name)}">${ic(FI(a), 24)}<span><b>${esc(a.name)}</b><span class="s13">${a.size ? size(a.size) : '示範檔案'}</span></span>${ed ? '' : ic('dl', 20)}</button>${rm(a, i)}</div>`).join('')}</div>` : '');
   }
 }
-customElements.define('now-board', NowBoard);
+customElements.define('now-files', NowFiles);
 
 // 桂枝：依學期週數長出葉子（學期第幾週）
 class NowWreath extends HTMLElement {

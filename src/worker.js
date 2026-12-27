@@ -1,6 +1,6 @@
 // 北護 NOW 的 Cloudflare Worker。/api/ 與 /media/ 進到這裡，其他路徑由靜態資源（public/）回應。
 // 後端只做兩件事：提供資料、驗證（登入、權限、輸入）。
-import { HttpError, json, readCookie, sha256, COOKIE, parse } from './lib.js';
+import { HttpError, json, readCookie, sha256, COOKIE, account } from './lib.js';
 import { routes } from './routes.js';
 import { ensureDb } from './setup.js';
 
@@ -13,12 +13,12 @@ const compiled = routes.map(([method, path, fn]) => {
 async function loadMe(env, req) {
   const token = readCookie(req, COOKIE);
   if (!token) return null;
-  const row = await env.DB.prepare(
-    `SELECT a.*, r.perms AS role_perms FROM sessions s JOIN accounts a ON a.id = s.account_id JOIN roles r ON r.k = a.role
-     WHERE s.token_hash = ? AND s.expires_at > ? AND a.active = 1`
-  ).bind(await sha256(token), new Date().toISOString()).first();
-  if (!row) return null;
-  return { ...row, perms: parse(row.perms, {}), rolePerms: parse(row.role_perms, {}), classes: parse(row.classes, []) };
+  const s = await env.DB.prepare('SELECT account_id, as_id FROM sessions WHERE token_hash = ? AND expires_at > ?').bind(await sha256(token), new Date().toISOString()).first();
+  const real = s && await account(env.DB, s.account_id);
+  if (!real || !s.as_id || !real.acts.includes(s.as_id)) return real;
+  // 個人帳號正在代表單位或社團：身分與授權用單位的，real 留著是誰在操作
+  const a = await account(env.DB, s.as_id);
+  return a ? { ...a, real: { id: real.id, name: real.name, acts: real.acts } } : real;
 }
 
 export async function handle(req, env) {
@@ -40,7 +40,7 @@ export async function handle(req, env) {
       const ct = req.headers.get('content-type') || '';
       if (ct.includes('application/json')) {
         const text = await req.text();
-        if (text.length > 200000) return json({ error: '內容太長' }, 413);
+        if (text.length > 1900000) return json({ error: '內容太長' }, 413);
         try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
       }
       const out = await r.fn({ req, env, url: u, params, me, body: body || {} });
@@ -57,12 +57,13 @@ export async function handle(req, env) {
 
 export default {
   fetch: (req, env) => handle(req, env),
-  // 每天清掉過期的登入狀態，和刪除超過七天的表單與回覆
+  // 每天清掉過期的登入狀態，和刪除超過七天的表單、回覆與教材
   async scheduled(_e, env) {
     await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(new Date().toISOString()).run();
     const old = new Date(Date.now() - 7 * 864e5).toISOString();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM responses WHERE (gone = 1 AND updated_at < ?1) OR form_id IN (SELECT id FROM forms WHERE status = 'gone' AND updated_at < ?1)").bind(old),
+      env.DB.prepare('DELETE FROM materials WHERE gone < ?').bind(old),
       env.DB.prepare("DELETE FROM forms WHERE status = 'gone' AND updated_at < ?").bind(old),
     ]);
   },

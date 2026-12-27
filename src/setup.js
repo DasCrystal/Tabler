@@ -4,6 +4,7 @@
 import { SCHEMA, MIGRATIONS } from './schema.js';
 import { hashPassword, HttpError } from './lib.js';
 import { upgradeForms } from './forms.js';
+import org from '../public/data/org.json' with { type: 'json' };
 import demo from '../seed/demo.json' with { type: 'json' };
 import demoForms from '../seed/forms.json' with { type: 'json' };
 
@@ -33,7 +34,8 @@ async function migrate(db) {
       try { await db.prepare(s).run(); } catch (e) { if (!/duplicate column/i.test(String(e?.message || e))) throw e; }
     }
     if (n === 2) await fillDemo(db);
-    if (n === 3) await upgradeForms(db, demoForms, AT0);
+    if (n === 3) await upgradeForms(db, demoForms.slice(0, 11), AT0);
+    if (n === 4) await fillPeople(db);
     await db.prepare("INSERT INTO meta(k, v) VALUES('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(n)).run();
   }
 }
@@ -85,4 +87,29 @@ async function fillDemo(db) {
   for (const [cls, title, week, on] of [[A, '心血管疾病', 16], [A, '練習題與解答', 16, '2027-01-04'], [A, '腫瘤', 15], [A, '發炎與修復', 13], [B, '心血管疾病', 16], ['111400050012A0', '抗高血壓藥', 14]])
     S.push(q('UPDATE materials SET week = ?, open_on = ? WHERE cls = ? AND title = ?', week, on || null, cls, title));
   await db.batch(S);
+}
+
+// 可以代表單位的人、每個單位收到的詢問，還有林小安自己建立的表單
+async function fillPeople(db) {
+  const S = [], q = (sql, ...a) => S.push(db.prepare(sql).bind(...a)), J = JSON.stringify, at = (d, t) => new Date(`2026-12-${d}T${t}:00+08:00`).toISOString();
+  q("UPDATE accounts SET acts = ? WHERE id = 'an.lin' AND acts = '[]'", J(['ntunhs.dance']));
+  q("UPDATE accounts SET until = '2027-07-31' WHERE role = 'club' AND until IS NULL"); q("UPDATE accounts SET until = '2027-12-31' WHERE role = 'coop' AND until IS NULL"); q("UPDATE accounts SET until = '2027-07-31' WHERE id = 'wu.t' AND until IS NULL");
+  for (const [id, name, unit, un] of [['lin.staff', '林雅雯', 'reg', '教務處註冊組'], ['hsu.staff', '許志明', 'affairsv', '總務處事務組']])
+    q("INSERT OR IGNORE INTO accounts(id,name,ini,color,role,unit,meta,acts,active,pw_hash,pw_salt,created_at) SELECT ?,?,?,'--d4','staff',?,?,?,1,pw_hash,pw_salt,? FROM accounts WHERE id = 'an.lin'", id, name, name[0], unit, J([['單位', un]]), J([unit]), AT0);
+  q("UPDATE requests SET data = json_set(data, '$.unit', 'ntunhs.dance', '$.from', 'an.lin', '$.to', 'demo.3') WHERE id = 'r2'"); q("UPDATE requests SET data = json_set(data, '$.id', 'ntunhs.guitar') WHERE id = 'r3'"); q("UPDATE requests SET data = json_set(data, '$.lead', 'demo.4', '$.until', '2027-07-31') WHERE id = 'r1'");
+  q("INSERT INTO messages(id,thread_id,sender,body,at,kind) SELECT 'gplan1', id, 'demo.1', 'demoshare115peiqing', ?, 'plan' FROM threads WHERE a = 'an.lin' AND b = 'demo.1' AND NOT EXISTS (SELECT 1 FROM messages WHERE id = 'gplan1')", at(23, '20:10'));
+  for (const [d, t, who, a, x] of [[20, '09:14', 'root', '修改帳號', '10932008：停用，已畢業'], [23, '10:20', 'root', '修改帳號', 'curri：授權範圍'], [24, '16:35', 'curri', '修改課程', '精神科護理學：教室 F601 改為 F603']]) q('INSERT INTO audit(at,actor,action,detail) VALUES(?,?,?,?)', at(d, t), who, a, x);
+  const ask = ['demo.6', 'demo.5', 'demo.4', 'demo.2'], has = new Set((await db.prepare('SELECT a, b FROM threads').all()).results.flatMap(t => [t.a, t.b].some(x => x.startsWith('demo.')) ? [t.a, t.b] : []));
+  org.forEach((u, i) => { if (has.has(u.id)) return; u.sv.slice(0, 2).forEach((s, j) => {
+    const who = s.who.includes('生') ? ask[(i + j) % 4] : 'demo.28', [a, b] = [who, u.id].sort(), id = `td-${u.id}-${j}`, m = j ? [[who, `請問${s.t}要準備什麼？`, at(23, '11:20')], [u.id, `要準備${s.need}，${s.how}。`, at(23, '13:40')], [who, '了解，謝謝！', at(23, '13:52')]] : [[who, `您好，想問${s.t}，我可以今天過去嗎？`, at(25, '09:30')]];
+    q('INSERT OR IGNORE INTO threads(id,a,b,last_at) VALUES(?,?,?,?)', id, a, b, m.at(-1)[2]);
+    m.forEach((x, k) => q('INSERT INTO messages(id,thread_id,sender,body,at) SELECT ?,id,?,?,? FROM threads WHERE id = ?', `gd-${u.id}-${j}${k}`, x[0], x[1], x[2], id));
+    if (j) q('INSERT OR IGNORE INTO reads(thread_id,account_id,last_read) VALUES(?,?,?)', id, u.id, at(24, '09:00'));
+  }); });
+  // 自己回過的對話，回覆之前的訊息都算看過了
+  q('INSERT INTO reads(thread_id,account_id,last_read) SELECT thread_id, sender, MAX(at) FROM messages WHERE 1 GROUP BY thread_id, sender ON CONFLICT(thread_id,account_id) DO UPDATE SET last_read = MAX(last_read, excluded.last_read)');
+  for (let i = 0; i < S.length; i += 80) await db.batch(S.slice(i, i + 80));
+  await upgradeForms(db, demoForms.slice(11), AT0);
+  const f = demoForms.find(x => x.id === 'f-repair'), k = Object.fromEntries(f.spec.q.map(x => [x.k, x.id]));
+  await db.prepare("INSERT OR IGNORE INTO responses(id,form_id,account_id,data,at,updated_at,st,who,no,own,x) SELECT 'f-repair-an','f-repair','an.lin',?,?,?,'處理中',?,15,'營繕組','{\"c1\":\"12/29\"}' FROM forms WHERE id = 'f-repair'").bind(J({ [k.place]: '校本部 第二宿舍 3 樓 302 室', [k.check]: ['燈不亮'], [k.para]: '書桌上方的燈管閃爍，開關重開也一樣。', [k.select]: '平日下午' }), at(24, '21:05'), at(24, '21:05'), J({ name: '林小安', sid: '11432001', dept: '護理系四技', tel: '' })).run();
 }

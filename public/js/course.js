@@ -60,7 +60,16 @@ export const planCard = ids => miniBoard(ids.map(i => BY.get(i)).filter(Boolean)
 const hooks = {};
 export const onCourse = o => Object.assign(hooks, o);
 const notifyClass = id => hooks.notify?.(id), editCourse = id => hooks.edit?.(id);
-export async function askUnit(k, tx) { if (!login()) return; try { const t = await api.openThread(k); store().draft = tx; location.hash = `#messages/${t.id}`; } catch (e) { toast(e.message); } }
+// 問單位：訪客改填詢問表單，單位之間不走這裡
+export async function askUnit(k, tx) {
+  const s = store(), u = s.org.find(x => x.id === k || x.k === k);
+  if (!s.me) { location.hash = '#form/ask-' + (u?.id || k); return; }
+  if (s.isSource && u) return toast(`單位之間請打分機 ${u.ext}，或走公文`);
+  try {
+    const t = await api.openThread(u?.id || k), h = `#messages/${t.id}`; s.draft = tx;
+    if (location.hash === h) window.dispatchEvent(new Event('hashchange')); else location.hash = h;
+  } catch (e) { toast(e.message); }
+}
 
 /* 找課的條件選單：點左邊方格可以選好幾個，點文字就只選這一個 */
 const MQ=document.createElement('div');MQ.id='mq';MQ.className='mq';MQ.setAttribute('popover','');document.body.append(MQ);
@@ -354,7 +363,9 @@ function ghost(c){$$('#board .pv').forEach(x=>x.remove());if(!c)return;const p=c
   $('#board').insertAdjacentHTML('beforeend',c.seg.filter(s=>s.d<=D&&s.b<=P).map(s=>`<span class="pv ${bad?'no':''}" style="grid-column:${s.d+1};grid-row:${s.a+1}/span ${s.b-s.a+1}"><b>${esc(c.name)}</b><span class="s12">${esc(c.cls)}</span></span>`).join(''))}
 /* 浮出的小選單 */
 const PM=$('#pm');let pmFrom=null;
-function openPM(anchor,html,label){
+// 給訊息裡的課表卡片用：一張小課表
+export const miniOf = async ids => { await load(); return miniBoard(ids.map(i => BY.get(i)).filter(Boolean)); };
+export function openPM(anchor,html,label){
   if(PM.matches(':popover-open'))PM.hidePopover();PM.setAttribute('aria-label',label);PM.innerHTML=html;pmFrom=anchor;PM.style.left=PM.style.top='0px';PM.showPopover();
   const r=anchor.getBoundingClientRect?anchor.getBoundingClientRect():anchor,w=PM.offsetWidth,h=PM.offsetHeight;
   if(innerWidth<900){PM.style.left='0px';PM.style.top=innerHeight-h+'px'}else{let x=r.right+8;if(x+w>innerWidth-12)x=r.left-w-8;PM.style.left=Math.max(12,x)+'px';PM.style.top=Math.max(12,Math.min(r.top,innerHeight-h-12))+'px'}
@@ -502,7 +513,7 @@ document.addEventListener('click',e=>{
   const s=e.target.closest('[data-shs]');if(s){D.close();const o=S.shared.find(z=>z.k===s.dataset.shs),n=o.by+'的版本';edit(()=>newPlan(n,[...o.ids]),`已存成「${n}」，可以自己改了`,location.hash==='#timetable'?null:['看課表','#timetable']);return}
   const o=e.target.closest('[data-ov]');if(o){shared(D._k,!!o.dataset.ov);return $(`#shB [data-ov="${o.dataset.ov}"]`).focus()}
   if(e.target.closest('[data-sl]'))return copy(D._p[2],'已複製分享連結');
-  const t=e.target.closest('[data-st]');if(t){const [p,pp,u]=D._p,th=pp[+t.dataset.st];D.close();api.send(th.id,{body:`分享了課表「${p.n}」\n${u}`}).then(()=>toast(`已傳給${th.with.name}`,null,['看對話',`#messages/${th.id}`])).catch(x=>toast(x.message))}
+  const t=e.target.closest('[data-st]');if(t){const [p,pp,u]=D._p,th=pp[+t.dataset.st];D.close();api.send(th.id,{plan:u.split('/').pop()}).then(()=>toast(`已傳給${th.with.name}`,null,['看對話',`#messages/${th.id}`])).catch(x=>toast(x.message))}
 });
 /* 彩蛋：點一下課表的圖示，課會從上面掉下來 */
 let EG=null;const BEST=()=>+(localStorage.getItem('now-egg')||0);

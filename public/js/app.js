@@ -6,6 +6,7 @@ import { openPage, leavePage, askUnit, myCourses } from './course.js';
 import { toast, wireDialogs } from './dlg.js';
 import { openForms, leaveForms, fSt, dt } from './forms.js';
 import './components.js';
+import './rich.js';
 
 const KINDNAME = { 校內: '校內單位', 社團: '社團', 合作單位: '合作單位' };
 const ROLENAME = { student: '學生', teacher: '老師', ta: '助教', staff: '職員', unit: '業務單位', club: '社團', coop: '合作單位', root: 'root' };
@@ -17,7 +18,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, svForms: [], gen: 0,
+    school: null, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -28,14 +29,15 @@ document.addEventListener('alpine:init', () => {
       return { id, name: id, ini: '?', color: '--d4', kindName: '' };
     },
     async load() {
-      const [b, school, org] = await Promise.all([api.bootstrap(), this.school ? null : api.staticData('school'), this.org.length ? null : api.staticData('org')]);
+      const [b, school, org] = await Promise.all([api.bootstrap(), this.school ? null : api.staticData('school'), this.org0.length ? null : api.staticData('org')]);
       if (school) this.school = school;
-      if (org) this.org = org;
+      if (org) this.org0 = org;
       this.use(b);
     },
     // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
     use(b) {
-      Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms });
+      Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, acts: b.acts || [] });
+      this.org = this.org0.map(u => ({ ...u, ...b.units[u.id] })); // 單位自己改過的介紹蓋在校方資料上
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
       this.applyPrefs();
       this.ready = true;
@@ -122,6 +124,9 @@ document.addEventListener('alpine:init', () => {
   A.data('meMenu', () => ({
     pwOpen: false, old: '', pw: '', pw2: '', msg: '',
     async logout() { try { const b = await api.logout(); document.getElementById('meP').hidePopover(); location.hash = '#home'; this.$store.s.use(b); this.$store.s.toast('已登出'); } catch (e) { this.$store.s.err(e); } },
+    hide() { document.getElementById('meP').hidePopover(); },
+    get unitOf() { return this.$store.s.org.some(u => u.id === this.$store.s.me?.id); },
+    async as(id) { try { const b = await api.as(id); this.hide(); this.pwOpen = false; location.hash = '#home'; this.$store.s.use(b); this.$store.s.toast(`現在是${b.me.name}`); } catch (e) { this.$store.s.err(e); } },
     async changePw() {
       this.msg = '';
       if (this.pw !== this.pw2) { this.msg = '兩次輸入的新密碼不一樣'; return; }
@@ -264,7 +269,7 @@ document.addEventListener('alpine:init', () => {
       return all.filter(v => (v.who || '生').includes(this.who) && (!t || nf([v.t, v.how, v.kw, v.need, v.unit.name].join(' ')).includes(t))).slice(0, 30);
     },
     get unit() { return this.$store.s.org.find(u => u.id === this.$store.s.route.arg || u.k === this.$store.s.route.arg); },
-    async ask(u) { if (!this.$store.s.needLogin()) return; try { const t = await api.openThread(u.id); location.hash = `#messages/${t.id}`; } catch (e) { this.$store.s.err(e); } },
+    ask(u, t) { askUnit(u.id, t ? `想請問「${t}」：` : ''); },
   }));
 
   registerMore(A);
