@@ -68,7 +68,7 @@ const notifyClass = id => hooks.notify?.(id), editCourse = id => hooks.edit?.(id
 export async function askUnit(k, tx) {
   const s = store(), u = s.org.find(x => x.id === k || x.k === k);
   if (!s.me) { location.hash = '#form/ask-' + (u?.id || k); return; }
-  if (s.isSource && u) return toast(`單位之間請打分機 ${u.ext}，或走公文`);
+  if (s.isSource && u) return toast(`單位之間請${u.ext?`打分機 ${u.ext}`:'打電話'}，或走公文`);
   try {
     const t = await api.openThread(u?.id || k), h = `#messages/${t.id}`; s.draft = tx;
     if (location.hash === h) window.dispatchEvent(new Event('hashchange')); else location.hash = h;
@@ -292,8 +292,9 @@ const creditLeft=g=>g.filter(x=>!x.u).reduce((n,x)=>n+x.left,0);
 const bar=g=>`<span class="gb" role="img" aria-label="${g.k}已修 ${g.h}，這張課表 ${g.a}，還差 ${g.left}，應修 ${g.n}"><i style="width:${g.h/g.n*100}%"></i><i class="a" style="width:${g.a/g.n*100}%"></i></span>`;
 function gradHTML(){
   if(is('teacher'))return `<h2>授課班級</h2>${coursesOf(tPlan()).map(c=>`<div class="sw"><div><span class="b">${esc(c.name)}　${esc(c.cls)}</span><span class="s13">${esc(c.time)}　${esc(c.room)}　${c.people} 人</span></div><button class="btn sm" type="button" data-noti="${c.id}">${ic('bell',16)}通知學生</button></div>`).join('')}<p class="s13">停課或調課要另外送調課單給教學業務組，核准後學生的課表才會改。</p><button class="btn" type="button" data-ask="curri">傳訊息給教學業務組</button>`;
+  if(!GRAD.length)return'';
   const g=gradOf(curP()),t=creditLeft(g);
-  return `<div class="bh"><h2>畢業門檻</h2><p class="b">${t?`還差 ${t} 學分`:'學分已修滿'}</p></div><p class="s13 lg"><i></i>已修過<i class="a"></i>這張課表</p>${g.map(x=>`<div class="gr"><span class="b">${x.k}</span><span class="b num">${x.left?`還差 ${x.left}${x.u?' '+x.u:''}`:'已滿'}</span>${bar(x)}<span class="s13 num wd">已修 ${x.h}${x.a?`，這張課表 ${x.a}`:''}，應修 ${x.n}${x.u?' '+x.u:''}</span></div>`).join('')}<p class="s13 mu">已修過的學分是示範資料，實際以註冊組審查為準。</p>`;
+  return `<div class="bh"><h2>畢業門檻</h2><p class="b">${t?`還差 ${t} 學分`:'學分已修滿'}</p></div><p class="s13 lg"><i></i>已修過<i class="a"></i>這張課表</p>${g.map(x=>`<div class="gr"><span class="b">${x.k}</span><span class="b num">${x.left?`還差 ${x.left}${x.u?' '+x.u:''}`:'已滿'}</span>${bar(x)}<span class="s13 num wd">已修 ${x.h}${x.a?`，這張課表 ${x.a}`:''}，應修 ${x.n}${x.u?' '+x.u:''}</span></div>`).join('')}<p class="s13 mu">這裡只計算課表裡的課，實際以註冊組審查為準。</p>`;
 }
 document.addEventListener('click',e=>{const n=e.target.closest('[data-noti]');if(n?.dataset.noti)notifyClass(n.dataset.noti);const k=e.target.closest('[data-ask]');if(k&&!k.closest('.spage,.upage'))askUnit(k.dataset.ask,k.dataset.tx||'');const c=e.target.closest('[data-course]');if(c&&!c.closest('.tk'))load().then(()=>BY.get(c.dataset.course)&&openCourse(c.dataset.course));if(e.target.closest('[data-login]')){$$('dialog[open]').forEach(d=>d.close());setTimeout(login,30)}});
 // 只能看的小課表，用在訊息與預覽
@@ -317,7 +318,7 @@ function timetable(){
    <div class="board" id="board"></div><div class="bin" id="bin" hidden>${ic('trash',24)}<span>放到這裡移除</span></div>
    <p class="s13" id="ttwarn" role="status">${t?'點課程可以看教學計劃，或通知修課學生。':mn&&!bad.length&&cr<=CREDIT_CAP&&cs.length?`首頁與行程用的是這張。還可以加 ${CREDIT_CAP-cr} 學分，拖曳課程可以換班，點空堂可以找課。`:bad.length?`<span class="cl2 b">衝堂：${esc(bad.map(c=>c.name).join('、'))}。拖到其他時段就能換班。</span>`:cr>CREDIT_CAP?`<span class="cl2 b">超過 ${CREDIT_CAP} 學分上限</span>`:cs.length?`沒有衝堂，還可以加 ${CREDIT_CAP-cr} 學分。拖曳課程可以換班，點空堂可以找課。`:'點任何一格就能找那個時段的課，也可以從旁邊拖課進來。'}</p></section>
    ${t?'':'<section class="blk day" id="day" aria-label="單日課程"></section>'}${got}</div>
-   <div class="stack">${t?'':`<section class="blk tray" id="tray" aria-label="待排的課"></section>`}<section class="blk" id="grad">${gradHTML()}</section></div></div>`;
+   <div class="stack">${t?'':`<section class="blk tray" id="tray" aria-label="待排的課"></section>`}${is('teacher')||GRAD.length?`<section class="blk" id="grad">${gradHTML()}</section>`:''}</div></div>`;
   drawBoard();if(!t){drawTray();drawDay()}
 }
 function dims(){const p=curP(),cs=coursesOf(p);return [Math.max(5,...cs.flatMap(c=>c.seg.map(s=>s.d)),...(p.blk||[]).map(b=>b.d),wideD?7:0),Math.max(10,...cs.flatMap(c=>c.seg.map(s=>s.b)),...(p.blk||[]).map(b=>b.b),wideD?14:0)]}

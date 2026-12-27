@@ -41,7 +41,7 @@ const services = s => qh('可以辦的事', '#service', '服務與單位') + qb(
 async function visitor(s) {
   const { posts } = await api.posts({ limit: 50 }), out = posts.filter(p => p.aud?.g.includes('外'));
   const find = re => out.find(p => re.test(p.md));
-  const row = (l, t, re) => { const p = find(re); return li(l, `<b>${t}</b>`, p ? '#post/' + esc(p.id) : '#feed'); };
+  const row = (l, t, re) => { const p = find(re); return p ? li(l, `<b>${t}</b>`, '#post/' + esc(p.id)) : ''; };
   const soon = out.filter(p => p.ev && p.ev.at.slice(0, 10) >= today()).sort((a, b) => a.ev.at.localeCompare(b.ev.at)).slice(0, 4);
   return [
     qh('認識北護', '#service', '服務與單位') + `<div class="qb">${row('考生', '招生與參觀日', /招生|參觀日/)}${li('課程', '<b>看各系開了哪些課</b>', '#courses')}${row('進修', '學分班報名', /學分班/)}${row('校友', '校友回娘家', /校友/)}</div>`,
@@ -89,7 +89,7 @@ export function registerHome(A) {
         const b = await (!s.me ? visitor(s) : s.role === 'root' ? root(s) : s.isSource ? source(s) : member(s));
         if (g !== s.gen) return;
         this.b = b;
-        if (s.role === 'student') {
+        if (s.role === 'student' && s.school.grad.length) {
           const { g: l, left: t, bar } = gradNow();
           this.grad = `<a href="#timetable/grad"><span><h2>${t ? `畢業還差 <span class="num">${t}</span> 學分` : '畢業學分已經修滿'}</h2><span class="s13">含這學期修課中</span></span></a><div>${l.map(x => `<div class="gr"><span>${x.k}</span><span class="b num">${x.left ? `還差 ${x.left}${x.u ? ' ' + x.u : ''}` : '已滿'}</span>${bar(x)}</div>`).join('')}</div>`;
         } else this.grad = '';

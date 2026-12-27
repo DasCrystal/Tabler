@@ -120,8 +120,7 @@ document.addEventListener('alpine:init', () => {
 
   // ---------- 登入 ----------
   A.data('loginDlg', () => ({
-    id: '', pw: '', msg: '', demo: [['an.lin', '林小安', '學生，護理系二年級'], ['fang', '方老師', '老師，教病理學'], ['wu.t', '吳助教', '助教，協助病理學'], ['ntunhs.dance', '熱舞社', '社團，可以發公告'], ['reg', '註冊組', '業務單位'], ['root', 'root', '管理帳號、身分與授權']],
-    pick(i) { this.id = i; this.$nextTick(() => this.$refs.pw.focus()); },
+    id: '', pw: '', msg: '',
     busy: false,
     async submit() {
       if (this.busy) return;
@@ -235,11 +234,28 @@ document.addEventListener('alpine:init', () => {
     },
   }));
 
+  // ---------- 公告範本 ----------
+  const TPLS = [
+    ['活動', '（活動名稱）', '- 時間：\n- 地點：\n- 對象：\n- 費用：\n- 報名方式：'],
+    ['截止提醒', '（事項）○/○ 截止', '**○/○（○）○○:○○** 截止。\n\n- 要準備什麼：\n- 交到哪裡：\n- 逾期怎麼辦：'],
+    ['停課或異動', '（課程或服務）異動通知', '- 原本：\n- 改成：\n- 影響對象：\n- 聯絡方式：'],
+    ['招募', '招募（職務或角色）', '- 工作內容：\n- 時間：\n- 條件：\n- 名額：\n- 怎麼報名：'],
+    ['服務時間調整', '（單位）服務時間調整', '○/○ 到 ○/○ 的服務時間改為 ○○:○○ 到 ○○:○○。\n\n急事請聯絡：'],
+  ];
+
   // ---------- 發布、編輯公告 ----------
   // 沒發布就關掉的草稿留在這個瀏覽器，登出時清掉
   const DK = () => 'now-draft-' + A.store('s').me?.id;
   A.data('composeDlg', () => ({
     edit: null, f: {}, att: [], up: 0, msg: '', forms: [], was: '', sent: false,
+    tpls: TPLS.map(t => t[0]),
+    // 套用範本：已經寫好的字留著，範本接在後面
+    useTpl(i) {
+      const t = TPLS[i]; if (!t) return; const old = { h: this.f.h, b: this.f.b };
+      if (!this.f.h.trim()) this.f.h = t[1];
+      this.f.b = this.f.b.trim() ? `${this.f.b.trim()}\n\n${t[2]}` : t[2];
+      this.$store.s.toast(`已套用「${t[0]}」範本`, () => Object.assign(this.f, old));
+    },
     blank() { const s = this.$store.s, w = s.org.find(u => u.id === s.me?.id)?.sv?.map(x => x.who).join('') || '生'; return { h: '', b: '', g: [...'生職外'].filter(x => w.includes(x) && (x !== '外' || s.can('ext'))), dept: '', grade: '', tr: '', date: '', start: '', end: '', t: '', dl: '', pin: false, pinText: '', pinEnd: '', link: '', formId: '' }; },
     init() { window.addEventListener('now:compose', e => this.open(e.detail)); this.f = this.blank(); },
     async open(p) {

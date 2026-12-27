@@ -288,7 +288,7 @@ export async function visitorUpload(env, id) {
   return 'form:' + f.id;
 }
 
-// ---------- 改版：把舊格式的表單改成新的，並補上示範表單 ----------
+// ---------- 改版：把舊格式的表單改成新的 ----------
 export function fromOld(o) {
   const q = [], secs = o.secs || [], sid = i => (i === 'end' ? 'end' : 's' + i);
   secs.forEach((s, i) => {
@@ -302,24 +302,15 @@ export function fromOld(o) {
   });
   return { ...BLANK, desc: o.desc || '', q };
 }
-export async function upgradeForms(db, demo, first) {
+export async function upgradeForms(db) {
   const S = [], q = (sql, ...a) => S.push(db.prepare(sql).bind(...a)), J = JSON.stringify;
-  const has = Object.fromEntries((await all(db, 'SELECT f.id, f.owner, f.updated_at, f.spec, f.open_from, f.open_to, (SELECT COUNT(*) FROM responses WHERE form_id = f.id) n FROM forms f')).map(f => [f.id, f]));
-  const seeds = demo.filter(f => !has[f.id] || (has[f.id].owner === f.by && has[f.id].updated_at === first && !has[f.id].n)), skip = new Set(seeds.map(f => f.id));
-  for (const f of Object.values(has)) {
-    const sp = parse(f.spec, {}); if (skip.has(f.id) || !sp.secs) continue;
+  for (const f of await all(db, 'SELECT id, spec, open_from, open_to FROM forms')) {
+    const sp = parse(f.spec, {}); if (!sp.secs) continue;
     q('UPDATE forms SET spec = ?, open_from = ?, open_to = ? WHERE id = ?', J(fromOld(sp)), f.open_from && f.open_from.length === 10 ? f.open_from + 'T00:00' : f.open_from, f.open_to && f.open_to.length === 10 ? f.open_to + 'T23:59' : f.open_to, f.id);
     let no = 0; for (const r of await all(db, 'SELECT r.id, r.data, a.name, a.meta, a.id aid FROM responses r LEFT JOIN accounts a ON a.id = r.account_id WHERE form_id = ? ORDER BY at', f.id)) {
       const m = Object.fromEntries(parse(r.meta, [])), d = Object.fromEntries(Object.entries(parse(r.data, {})).map(([k, v]) => [k, typeof v === 'number' ? String(v) : v]));
       q("UPDATE responses SET data = ?, st = '待處理', no = ?, who = ? WHERE id = ?", J(d), ++no, J({ name: r.name || '', sid: r.aid || '', dept: m['系所'] || '', tel: '' }), r.id);
     }
   }
-  for (const f of seeds) {
-    q('INSERT OR REPLACE INTO forms(id,owner,title,spec,aud,open_to,status,limit_one,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', f.id, f.by, f.title, J({ ...BLANK, ...f.spec }), f.aud && J(f.aud), f.close || null, 'open', f.once ? 1 : 0, first, first);
-    f.res.forEach(([at, acc, name, sid, dept, tel, st, a], i) => q('INSERT OR IGNORE INTO responses(id,form_id,account_id,data,at,updated_at,st,who,no) VALUES(?,?,?,?,?,?,?,?,?)', `${f.id}-${i + 1}`, f.id, f.spec.anon ? '' : acc, J(a), at, at, st, f.spec.anon ? '{}' : J({ name, sid, dept, tel }), i + 1));
-  }
-  // 表單會自動帶入學號，示範學生的名片上補一欄
-  const no = new Map([['an.lin', '11432001']]); for (const f of demo) for (const r of f.res) if (r[1].startsWith('demo.')) no.set(r[1], r[3]);
-  for (const [id, sid] of no) q("UPDATE accounts SET meta = json_insert(meta, '$[#]', json(?)) WHERE id = ? AND meta NOT LIKE '%學號%'", J(['學號', sid]), id);
   for (let i = 0; i < S.length; i += 60) await db.batch(S.slice(i, i + 60));
 }

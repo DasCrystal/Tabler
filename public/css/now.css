@@ -54,3 +54,5 @@
 .apage .tw :is(th,td){text-align:left;padding:4px 12px 4px 0;white-space:nowrap}
 .bub>div{display:contents}.pcard>.stack,.pcard .stack{gap:10px;align-items:flex-start}
 .pg1 aside a.li,.ug a.li{text-decoration:none}
+/* 桌面版首頁的桂冠只有一條桂枝，週次寫在上面 */
+@media (min-width:980px){.x>.wreath p{align-self:start}.x>.wreath .wv{top:72px;height:calc(100% - 72px)}}

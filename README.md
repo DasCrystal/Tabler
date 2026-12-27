@@ -20,8 +20,8 @@
 | `src/admin.js` | 帳號、身分組、申請核准、紀錄 |
 | `src/lib.js` | 登入、授權、輸入檢查 |
 | `src/schema.js` | 資料表與升級步驟 |
-| `src/setup.js` | 第一次收到請求時建立資料表與示範資料 |
-| `seed/` | 示範資料與示範表單 |
+| `src/setup.js` | 第一次收到請求時建立資料表、單位與 root |
+| `seed/base.json` | 第一次建立時需要的身分組與單位 |
 | `public/index.html` | 所有頁面（Alpine 模板） |
 | `public/js/app.js` | 登入、導覽、動態、發公告與共用操作 |
 | `public/js/*.js` | 每個功能一個檔：表單、訊息、課程、教材、行程、單位、課程資料管理、帳號管理 |
@@ -42,7 +42,24 @@
 node dev/server.mjs
 ```
 
-打開 http://127.0.0.1:8788/ 。示範帳號：`an.lin`（學生）、`fang`（老師）、`wu.t`（助教）、`ntunhs.dance`（熱舞社）、`reg`（註冊組）、`curri`（教學業務組，管理課程資料）、`hsu.staff`（職員）、`root`，本機的密碼都是 `DemoPass2026`。刪掉 `dev/.data/` 會重新建立示範資料。
+打開 http://127.0.0.1:8788/ ，用 `root` 登入，本機的密碼是 `DevRootPass2026`。刪掉 `dev/.data/` 會回到空白網站。
+
+## 從空白開始建立內容
+
+網站一開始只有身分組、組織規程裡的單位（還不能登入）和 root，沒有任何貼文、訊息、表單或人員。
+
+1. **帳號**：root 在「管理」按「批次新增」，下載範本。範本裡已經列出所有單位，填上密碼就能啟用；學生、老師和社團另外加列。少量帳號可以直接按「新增帳號」。
+2. **公告**：有發布權限的帳號按「發布公告」，可以套用活動、截止提醒、停課或異動、招募、服務時間調整等範本。
+3. **單位介紹與服務**：單位帳號登入後，在自己的單位頁填分機、地點、服務時間和負責的事。
+4. **表單**：建立表單時可以從範本開始。
+5. **行事曆和畢業門檻**：改 `public/data/school.json` 再部署。格式如下，畢業門檻空著就不顯示。
+
+```json
+"calendar": [["2027-02-15", "第二學期開始", ""], ["2027-03-01", "加退選截止", "17:00"]],
+"grad": [["專業必修", 0, 64], ["專業選修", 0, 20], ["通識", 0, 28], ["體育", 0, 4, "門"]]
+```
+
+畢業門檻每一項是名稱、已修（系統沒有歷年成績，填 0）、應修，以及單位（學分不用填）。課程目錄是學校 115-1 的開課資料。
 
 ## 部署到 Cloudflare
 
@@ -50,12 +67,47 @@ node dev/server.mjs
 
 1. 在 Workers 的建置設定裡，根目錄留在最外層，Build command 留空或填 `npm run build`，Deploy command 用 `npx wrangler deploy`（要 Wrangler 4.45 以上）。也可以在自己電腦執行 `npx wrangler@4 deploy`。
 2. 第一次部署時，Wrangler 會自動在你的帳號建立名叫 `now` 的 D1 資料庫並連上 Worker。
-3. 到這個 Worker 的 Settings → Variables and Secrets，新增兩個 **Secret**：`DEMO_PASSWORD`（所有示範帳號的密碼）、`ROOT_PASSWORD`（root 的密碼，至少 10 個字）。
-4. 打開網站，第一次請求會自動建立資料表並放入示範資料。還沒設定這兩個 Secret 時，網站會顯示要先設定。
+3. 到這個 Worker 的 Settings → Variables and Secrets，新增一個 **Secret**：`ROOT_PASSWORD`（root 的密碼，至少 10 個字）。
+4. 打開網站，第一次請求會自動建立資料表、單位和 root。還沒設定這個 Secret 時，網站會顯示要先設定。
 
 密碼只存在 Secrets 和資料庫裡的雜湊值，不會出現在 GitHub。資料庫 ID 不是機密，沒有你的 Cloudflare 帳號拿到也沒用，所以不需要藏。網址是 `now.<你的子網域>.workers.dev`；想沿用舊網址，把 `wrangler.jsonc` 的 `name` 改成 `tabler`，部署時會蓋掉現在的網站。
 
-示範資料只會建立一次。要重來，在 D1 的 Console 刪掉所有資料表後重新整理網站。
+### 清掉舊版留下的示範資料
+
+更新程式不會動到已經在資料庫裡的內容。舊版建立過示範資料的網站，要在 D1 的 Console 執行下面這段，再重新部署一次。**裡面所有資料都會刪掉，包括之後自己建立的帳號和貼文，不能復原。**
+
+```sql
+PRAGMA defer_foreign_keys = true;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS comments;
+DROP TABLE IF EXISTS likes;
+DROP TABLE IF EXISTS saves;
+DROP TABLE IF EXISTS marks;
+DROP TABLE IF EXISTS views;
+DROP TABLE IF EXISTS follows;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS reads;
+DROP TABLE IF EXISTS threads;
+DROP TABLE IF EXISTS responses;
+DROP TABLE IF EXISTS form_done;
+DROP TABLE IF EXISTS forms;
+DROP TABLE IF EXISTS posts;
+DROP TABLE IF EXISTS timetables;
+DROP TABLE IF EXISTS favs;
+DROP TABLE IF EXISTS shared_in;
+DROP TABLE IF EXISTS events;
+DROP TABLE IF EXISTS materials;
+DROP TABLE IF EXISTS requests;
+DROP TABLE IF EXISTS audit;
+DROP TABLE IF EXISTS media_chunks;
+DROP TABLE IF EXISTS media;
+DROP TABLE IF EXISTS units;
+DROP TABLE IF EXISTS course_edits;
+DROP TABLE IF EXISTS course_versions;
+DROP TABLE IF EXISTS meta;
+DROP TABLE IF EXISTS accounts;
+DROP TABLE IF EXISTS roles;
+```
 
 ## 還沒做的
 

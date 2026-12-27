@@ -52,7 +52,7 @@ class NowFiles extends HTMLElement {
       const b = e.target.closest('button'), a = b && this._l[+b.dataset.i]; if (!a) return;
       if (b.classList.contains('arm')) return fire(this, 'rm', { id: a.id });
       if (b.dataset.v) { document.getElementById('shB').innerHTML = `<div class="dh2"><h2 id="shT">${esc(a.name)}</h2><button class="ib" type="button" data-close aria-label="關閉">${ic('x', 24)}</button></div><img class="big1" src="${esc(a.url)}" alt="${esc(a.name)}">`; return document.getElementById('dShare').showModal(); }
-      if (!a.url) return toast('這是示範檔案，沒有實際內容可以下載');
+      if (!a.url) return toast('這個檔案沒有內容可以下載');
       const x = document.createElement('a'); x.href = a.url; x.download = a.name; x.click();
     });
   }
@@ -71,13 +71,14 @@ class NowWreath extends HTMLElement {
     const k0 = tall ? 1.42 : 1.14, leaf = 'M0 0C9-14 32-17 46 0 32 15 10 13 0 0z', left2 = weeks - week;
     const B = (P, t) => { const u = 1 - t, f = i => u * u * u * P[0][i] + 3 * u * u * t * P[1][i] + 3 * u * t * t * P[2][i] + t * t * t * P[3][i], g = i => 3 * u * u * (P[1][i] - P[0][i]) + 6 * u * t * (P[2][i] - P[1][i]) + 3 * t * t * (P[3][i] - P[2][i]); return [f(0), f(1), Math.atan2(g(1), g(0)) * 180 / Math.PI]; };
     const cls = i => i === week - 1 && !off ? 'nw' : i < week ? 'pa1' : 'fu';
-    const L = [[164, 562], [6, 516], [-40, 236], [104, 66]].map(([x, y]) => [x, y * k0]), R = L.map(([x, y]) => [320 - x, y]);
+    const P1 = [[150, 586], [268, 420], [48, 250], [178, 34]].map(([x, y]) => [x, y * k0]);
     let v = '';
-    for (let i = 0; i < weeks; i++) { const r = i % 2, k = Math.floor(i / 2), [x, y, a] = B(r ? R : L, .1 + k * .111), o = (k % 2 ? 1 : -1) * (r ? -1 : 1); v += `<path class="${cls(i)}" d="${leaf}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a + o * 34).toFixed(1)}) scale(${1.02 * k0 + .12})"/>`; }
+    // 由下往上，一週一片，左右交錯；最後一片長在枝頭
+    for (let i = 0; i < weeks; i++) { const [x, y, a] = B(P1, .05 + i * (.95 / (weeks - 1))), o = i === weeks - 1 ? 0 : i % 2 ? 46 : -46; v += `<path class="${cls(i)}" d="${leaf}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a + o).toFixed(1)}) scale(${(1.7 - i * .025).toFixed(2)})"/>`; }
     const P = [[4, 64], [110, 8], [240, 96], [356, 30]]; let hz = '';
     for (let i = 0; i < weeks; i++) { const [x, y, a] = B(P, .03 + i * .0545); hz += `<path class="${cls(i)}" d="${leaf}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(a + (i % 2 ? 42 : -42)).toFixed(1)}) scale(.62)"/>`; }
     const c = P => `M${P[0]}C${P.slice(1).join(' ')}`;
-    this.innerHTML = `<svg class="wv" viewBox="-36 0 392 ${Math.round(590 * k0)}" aria-hidden="true"><path class="st" d="${c(L)}"/><path class="st" d="${c(R)}"/>${v}</svg><p><b>${off ? '學期結束' : `第&nbsp;${week}&nbsp;週`}</b><span>${off ? '' : left2 > 0 ? `離學期結束 ${left2} 週` : '本學期最後一週'}</span></p><svg class="wh" viewBox="0 0 372 96" aria-hidden="true"><path class="st" d="${c(P)}"/>${hz}</svg>`;
+    this.innerHTML = `<svg class="wv" viewBox="-36 0 392 ${Math.round(590 * k0)}" aria-hidden="true"><path class="st" d="${c(P1)}"/>${v}</svg><p><b>${off ? '學期結束' : `第&nbsp;${week}&nbsp;週`}</b><span>${off ? '' : left2 > 0 ? `離學期結束 ${left2} 週` : '本學期最後一週'}</span></p><svg class="wh" viewBox="0 0 372 96" aria-hidden="true"><path class="st" d="${c(P)}"/>${hz}</svg>`;
   }
 }
 customElements.define('now-wreath', NowWreath);

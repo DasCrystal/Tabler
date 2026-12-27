@@ -1,5 +1,7 @@
 // 帳號與身分（root）：帳號、身分組、可以代表的單位、申請與紀錄。每個改動都能復原，並留下紀錄
 import { api } from './api.js';
+import { saveCSV } from './forms.js';
+import { readFile } from './import.js';
 import { esc, ic, nf, clock } from './util.js';
 import { $, toast, showDlg, formDlg, ask } from './dlg.js';
 
@@ -23,7 +25,7 @@ const accRow = a => { const n = Object.keys(a.perms || {}).length, s = st(a); re
 function draw() {
   const cnt = k => accs.filter(a => a.role === k).length;
   $('#acc').innerHTML = `<div class="phd"><h1>帳號與身分</h1><div class="seg" role="group" aria-label="管理項目">${[['acc', '帳號'], ['role', '身分組'], ['log', '紀錄']].map(([k, t]) => `<button type="button" data-at="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div></div>` + (tab === 'acc' ? `${reqs.length ? `<section class="blk"><h2>等你核准的申請</h2>${reqs.map(r => `<div class="acr"><div><b>${esc(r.title)}</b><span class="s13">${esc(r.data.note || '')}</span></div><span class="s13">${esc(nm(r.by))}　${clock(r.at)}</span><button type="button" class="btn" data-rno="${r.id}">退回</button><button type="button" class="btn dk" data-rok="${r.id}">核准</button></div>`).join('')}</section>` : ''}
-   <div class="fbar"><label class="field grow">${ic('search')}<span class="vh">搜尋帳號</span><input id="aQ" type="search" placeholder="姓名、帳號、單位或狀態" value="${esc(q)}" autocomplete="off"></label><span class="sel"><select id="aR" aria-label="身分組"><option value="">全部身分組（${accs.length}）</option>${roles.map(r => `<option value="${r.k}" ${r.k === rf ? 'selected' : ''}>${esc(r.name)}（${cnt(r.k)}）</option>`).join('')}</select>${ic('down', 16)}</span><button type="button" class="btn dk" data-anew>${ic('plus')}新增帳號</button></div><div id="aL"></div>`
+   <div class="fbar"><label class="field grow">${ic('search')}<span class="vh">搜尋帳號</span><input id="aQ" type="search" placeholder="姓名、帳號、單位或狀態" value="${esc(q)}" autocomplete="off"></label><span class="sel"><select id="aR" aria-label="身分組"><option value="">全部身分組（${accs.length}）</option>${roles.map(r => `<option value="${r.k}" ${r.k === rf ? 'selected' : ''}>${esc(r.name)}（${cnt(r.k)}）</option>`).join('')}</select>${ic('down', 16)}</span><button type="button" class="btn" data-aimp>${ic('folder')}批次新增</button><button type="button" class="btn dk" data-anew>${ic('plus')}新增帳號</button></div><div id="aL"></div>`
     : tab === 'role' ? roleHTML() : `<div class="tw"><table class="adt"><thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>內容</th></tr></thead><tbody>${logs.map(l => `<tr><td data-h="時間">${clock(l.at)}</td><td data-h="操作者">${esc(nm(l.actor))}</td><td data-h="動作">${esc(l.action)}</td><td data-h="內容">${esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>`);
   if (tab === 'acc') list();
 }
@@ -67,6 +69,63 @@ function accDlg(a) {
   };
   showDlg($('#dBig'));
 }
+// ---------- 批次新增帳號 ----------
+const HEAD = ['帳號', '名稱', '身分組', '密碼', '所屬單位', '系所代碼', '年級', '授課班級'], KEYS = ['id', 'name', 'role', 'password', 'unit', 'dept', 'grade', 'classes'];
+// 範本：標題列、還不能登入的帳號（填上密碼就能啟用），和一列範例
+function template() {
+  const wait = accs.filter(a => !a.login && a.role !== 'root').map(a => [a.id, a.name, R(a.role).name, '', a.unit || '', a.dept || '', a.grade || '', a.classes.join(' ')]);
+  saveCSV('北護NOW_帳號範本.csv', [HEAD, ['範例-這一列不會匯入', '王小明', '學生', '至少十個字的密碼', '', '11', '2', ''], ...wait]);
+}
+function readRows(table) {
+  const head = (table[0] || []).map(x => String(x ?? '').trim()), at = HEAD.map(h => head.indexOf(h));
+  if (at[0] < 0) throw new Error('第一列要有「帳號」這個欄位，請照範本填');
+  const out = [], errs = [], seen = new Set(), made = new Set(table.slice(1).map(r => String(r[at[0]] ?? '').trim().toLowerCase()));
+  table.slice(1).forEach((r, n) => {
+    const v = Object.fromEntries(KEYS.map((k, i) => [k, at[i] < 0 ? '' : String(r[at[i]] ?? '').trim()])), line = `第 ${n + 2} 列`;
+    v.id = v.id.toLowerCase(); if (!v.id || v.id.startsWith('範例')) return;
+    const old = A(v.id), role = v.role && roles.find(x => x.k !== 'root' && (x.name === v.role || x.k === v.role)), bad = m => errs.push(`${line} ${v.id}：${m}`);
+    if (!/^[a-z0-9._-]{2,40}$/.test(v.id)) return bad('帳號只能用英文小寫、數字和 . _ -，至少 2 個字');
+    if (seen.has(v.id)) return bad('帳號重複'); seen.add(v.id);
+    if (old?.role === 'root') return; if (v.role && !role) return bad(`沒有「${v.role}」這個身分組`);
+    if (v.password && v.password.length < 10) return bad('密碼至少 10 個字');
+    if (!old && !(v.name && role && v.password)) return bad('新帳號要填名稱、身分組和密碼');
+    if (v.unit && !A(v.unit) && !made.has(v.unit)) return bad(`找不到所屬單位 ${v.unit}`);
+    const d = {}, cls = v.classes.split(/[\s,，、]+/).filter(Boolean);
+    if (v.password) d.password = v.password;
+    if (v.name && v.name !== old?.name) d.name = v.name; if (role && role.k !== old?.role) d.role = role.k;
+    if (v.unit && v.unit !== old?.unit) d.unit = v.unit; if (v.dept && v.dept !== old?.dept) d.dept = v.dept;
+    if (v.grade && Number(v.grade) !== old?.grade) d.grade = Number(v.grade); if (cls.length && cls.join(' ') !== old?.classes.join(' ')) d.classes = cls;
+    if (Object.keys(d).length) out.push({ id: v.id, nw: !old, d });
+  });
+  return { out, errs };
+}
+function impDlg() {
+  let plan = null;
+  $('#dBigB').innerHTML = `<div class="dh2"><h2 id="bigT">批次新增帳號</h2><button class="ib" type="button" data-close aria-label="關閉">${ic('x', 24)}</button></div><div class="dlgs stack">
+  <p>下載範本，一列填一個帳號，存檔後選那個檔案。可以用 xlsx 或 csv。</p>
+  <p class="s13">欄位是${HEAD.join('、')}。身分組填${esc(roles.filter(r => r.k !== 'root').map(r => r.name).join('、'))}。範本裡已經列出還不能登入的單位，填上密碼就能啟用；密碼留空的列不會動。已經有的帳號只改有填的欄位，有填密碼就會重設密碼。</p>
+  <div class="df"><button type="button" class="btn" id="iT">${ic('down')}下載範本</button><label class="btn dk">${ic('folder')}選擇檔案<input class="vh" type="file" id="iF" accept=".xlsx,.csv"></label></div>
+  <div id="iR" class="stack" role="status"></div></div>`;
+  $('#iT').onclick = template;
+  $('#iF').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { plan = readRows(await readFile(f)); } catch (x) { return toast(x.message); }
+    const n = plan.out.filter(x => x.nw).length, m = plan.out.length - n;
+    $('#iR').innerHTML = `<p class="b">新增 ${n} 個、修改 ${m} 個${plan.errs.length ? `，${plan.errs.length} 列有問題不會匯入` : ''}</p>${plan.errs.slice(0, 20).map(x => `<p class="s13">${esc(x)}</p>`).join('')}${plan.out.length ? '<button type="button" class="btn dk" id="iGo">匯入</button>' : ''}`;
+    if ($('#iGo')) $('#iGo').onclick = run;
+  };
+  // 一個一個送；要掛在別的帳號底下的排後面
+  async function run() {
+    const ids = new Set(plan.out.map(x => x.id)), l = [...plan.out].sort((a, b) => ids.has(a.d.unit) - ids.has(b.d.unit)), fail = []; $('#iGo').disabled = true; $('#iF').disabled = true;
+    for (const [i, x] of l.entries()) {
+      $('#iGo').textContent = `匯入中 ${i + 1}／${l.length}`;
+      try { await (x.nw ? api.createAccount({ ...x.d, id: x.id }) : api.updateAccount(x.id, x.d)); } catch (e) { fail.push(`${x.id}：${e.message}`); }
+    }
+    $('#iF').disabled = false; await load(); draw();
+    $('#iR').innerHTML = `<p class="b">完成 ${l.length - fail.length} 個${fail.length ? `，${fail.length} 個沒有成功` : ''}</p>${fail.slice(0, 20).map(x => `<p class="s13">${esc(x)}</p>`).join('')}`;
+  }
+  showDlg($('#dBig'));
+}
 async function decide(r, ok) {
   const run = pw => done(() => api.decide(r.id, ok, pw), ok ? `已核准「${r.title}」` : `已退回「${r.title}」`);
   if (!ok) return ask('退回這個申請？', [`「${r.title}」會標成已退回，申請人要重新送出。`], '退回', () => run());
@@ -85,7 +144,7 @@ document.addEventListener('click', e => {
   if (b = T('[data-at]')) { tab = b.dataset.at; history.replaceState(history.state, '', '#admin' + (tab === 'acc' ? '' : '/' + tab)); draw(); return $(`#acc [data-at=${tab}]`).focus(); }
   if (b = T('[data-rg]')) { rg = b.dataset.rg; draw(); return $(`#acc [data-rg="${rg}"]`).focus({ preventScroll: true }); }
   if (b = T('[data-aul]')) return done(() => api.updateAccount(b.dataset.aul, { unlock: true }), `已解除${nm(b.dataset.aul)}的鎖定`);
-  if (b = T('[data-aed]')) return accDlg(A(b.dataset.aed)); if (T('[data-anew]')) return accDlg();
+  if (b = T('[data-aed]')) return accDlg(A(b.dataset.aed)); if (T('[data-anew]')) return accDlg(); if (T('[data-aimp]')) return impDlg();
   if (b = T('[data-rok],[data-rno]')) return decide(reqs.find(r => r.id === (b.dataset.rok || b.dataset.rno)), !!b.dataset.rok);
   if (T('[data-rnew]')) return formDlg('新增身分組', [['n', '名稱', ''], ['d', '說明', ''], ['f', '授權先照著', 'student', 'sel', roles.filter(r => r.k !== 'root').map(r => [r.k, r.name])]], '新增', async v => { if (!v.n.trim()) { toast('請寫名稱'); return false; } rg = (await api.createRole({ name: v.n.trim(), descr: v.d.trim(), from: v.f })).k; await load(); draw(); toast(`已新增「${v.n.trim()}」`); });
   if (T('[data-rren]')) { const r = R(rg); return formDlg('名稱與說明', [['n', '名稱', r.name], ['d', '說明', r.descr, 'area']], '儲存', async v => { if (!v.n.trim()) { toast('請寫名稱'); return false; } await api.updateRole(r.k, { name: v.n.trim(), descr: v.d.trim() }); await load(); draw(); toast('已更新'); }); }

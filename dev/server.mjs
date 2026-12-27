@@ -1,7 +1,7 @@
 // 本機開發伺服器：不用安裝任何套件，用 Node 內建的 SQLite 模擬 D1。
 // 用法：node dev/server.mjs [port]　→　http://127.0.0.1:8788/
-// 資料存在 dev/.data/，刪掉這個資料夾就會重新建立示範資料。示範帳號的密碼是 DemoPass2026，
-// 想換可以設定環境變數 DEMO_PASSWORD、ROOT_PASSWORD。
+// 資料存在 dev/.data/，刪掉這個資料夾就會回到空白網站。本機 root 的密碼是 DevRootPass2026，
+// 想換可以設定環境變數 ROOT_PASSWORD。
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
@@ -40,7 +40,7 @@ const ASSETS = {
 };
 const env = {
   DB: makeD1(join(dataDir, 'now.sqlite')), ASSETS,
-  DEMO_PASSWORD: process.env.DEMO_PASSWORD || 'DemoPass2026', ROOT_PASSWORD: process.env.ROOT_PASSWORD || 'DemoPass2026',
+  ROOT_PASSWORD: process.env.ROOT_PASSWORD || 'DevRootPass2026',
 };
 
 const port = Number(process.argv[2]) || 8788;

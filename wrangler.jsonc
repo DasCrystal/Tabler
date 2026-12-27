@@ -13,7 +13,7 @@
   // 資料庫不用先建：第一次部署時 Wrangler 會自動在你的帳號建立名叫 now 的 D1 並連上（需要 Wrangler 4.45 以上）。
   // 已經有資料庫的話，可以加上 "database_id" 指定。資料表在第一次收到請求時自動建立。
   "d1_databases": [{ "binding": "DB", "database_name": "now" }],
-  // 示範帳號的密碼放在 Cloudflare 的 Variables and Secrets：DEMO_PASSWORD、ROOT_PASSWORD（都要設成 Secret）
+  // root 的密碼放在 Cloudflare 的 Variables and Secrets：ROOT_PASSWORD（要設成 Secret）
   // 每天台灣時間 03:23 清掉過期的登入狀態
   "triggers": { "crons": ["23 19 * * *"] },
   "observability": { "enabled": true }

@@ -5,7 +5,7 @@ import { $, formDlg, toast } from './dlg.js';
 import { fSt } from './forms.js';
 import { openPM, miniOf } from './course.js';
 
-const TPL = u => u?.sv?.length ? ['您好，已經收到，我們查詢後回覆您。', `請帶${(u.sv[0].need || '證件').split('、')[0]}到${u.at}，服務時間是${u.h}。`, `詳細說明在服務頁的「${u.sv[0].t}」，有問題再傳訊息給我們。`] : ['您好，已經收到，我們確認後回覆您。', '謝謝來訊，詳細時間地點請看我們的公告。'];
+const TPL = u => u?.sv?.length ? ['您好，已經收到，我們查詢後回覆您。', ...(u.at && u.h ? [`請帶${(u.sv[0].need || '證件').split('、')[0]}到${u.at}，服務時間是${u.h}。`] : []), `詳細說明在服務頁的「${u.sv[0].t}」，有問題再傳訊息給我們。`] : ['您好，已經收到，我們確認後回覆您。', '謝謝來訊，詳細時間地點請看我們的公告。'];
 
 // 進到訊息頁、或資料重新載入時執行
 const onPage = (ctx, pages, fn) => {
@@ -23,7 +23,7 @@ export function registerMsgs(A) {
     },
     get list() { const t = this.q.trim(); return this.threads.filter(x => !t || (x.with.name + x.last).includes(t)); },
     get unit() { return this.$store.s.org.find(u => u.id === this.cur?.with.id); },
-    get sub() { const u = this.unit, w = this.cur?.with; return u ? `分機 ${u.ext}，${u.h}` : window.NOW.ROLENAME[w?.role] || w?.kind || ''; },
+    get sub() { const u = this.unit, w = this.cur?.with; return u?.ext || u?.h ? [u.ext && `分機 ${u.ext}`, u.h].filter(Boolean).join('，') : window.NOW.ROLENAME[w?.role] || w?.kind || ''; },
     get gone() { return this.$store.s.isSource && !!this.cur?.movedTo; }, // 已經轉給別的單位，這邊只能看
     get tpl() { const s = this.$store.s; return s.isSource ? s.me.tpl || TPL(s.org.find(u => u.id === s.me.id)) : []; },
     lastT(t) { return (t.byMe ? '你：' : '') + (plain(t.last) || '傳了附件'); },

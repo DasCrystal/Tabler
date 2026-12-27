@@ -1,4 +1,4 @@
-# 每次推送都跑：語法檢查，再用本機開發伺服器建立示範資料、試登入和讀幾個 API。不需要安裝套件。
+# 每次推送都跑：語法檢查，再從空白的網站建立幾個測試帳號、試登入和讀寫 API。不需要安裝套件。
 name: 檢查
 
 on:
@@ -24,14 +24,23 @@ jobs:
         run: |
           node dev/server.mjs 8788 &
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:8788/api/bootstrap >/dev/null && break; sleep 1; done
-          curl -sf -c c.txt -H 'content-type: application/json' -d '{"id":"an.lin","password":"DemoPass2026"}' http://127.0.0.1:8788/api/login
+          # 網站一開始是空白的：用 root 啟用單位帳號，再建立學生、老師和社團
+          json='content-type: application/json'; api=http://127.0.0.1:8788/api
+          test "$(curl -sf $api/posts)" = '{"posts":[],"next":null}'
+          curl -sf -c a.txt -H "$json" -d '{"id":"root","password":"DevRootPass2026"}' $api/login
+          for u in reg cashier; do curl -sf -b a.txt -X PATCH -H "$json" -d '{"password":"CheckPass2026"}' $api/admin/accounts/$u; done
+          new() { curl -sf -b a.txt -H "$json" -d "$1" $api/admin/accounts; }
+          new '{"id":"c1","name":"測試社","role":"club","password":"CheckPass2026"}'
+          new '{"id":"s1","name":"測試生","role":"student","password":"CheckPass2026","acts":["c1"]}'
+          new '{"id":"t1","name":"測試師","role":"teacher","password":"CheckPass2026","classes":["111400049012A0"]}'
+          curl -sf -c c.txt -H "$json" -d '{"id":"s1","password":"CheckPass2026"}' $api/login
           curl -sf -b c.txt http://127.0.0.1:8788/api/posts | grep -q '"posts"'
           curl -sf -b c.txt http://127.0.0.1:8788/api/threads | grep -q '"threads"'
           curl -sf -b c.txt http://127.0.0.1:8788/api/timetables | grep -q '"timetables"'
           test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt http://127.0.0.1:8788/api/admin/accounts)" = 403
           curl -sf http://127.0.0.1:8788/ | grep -q '北護 NOW'
           # 表單的名額統計不能帶出別人填的文字：註冊組建表單、學生填電話，訪客讀表單時看不到
-          curl -sf -c r.txt -H 'content-type: application/json' -d '{"id":"reg","password":"DemoPass2026"}' http://127.0.0.1:8788/api/login
+          curl -sf -c r.txt -H 'content-type: application/json' -d '{"id":"reg","password":"CheckPass2026"}' http://127.0.0.1:8788/api/login
           form=$(curl -sf -b r.txt -H 'content-type: application/json' -d '{"title":"檢查","status":"open","aud":{"g":["生","職","外"]},"q":[{"id":"a","k":"short","t":"電話"},{"id":"b","k":"slot","t":"梯次","opts":["甲|1"]}]}' http://127.0.0.1:8788/api/forms | sed 's/^{"id":"\([0-9a-z]*\)".*/\1/')
           curl -sf -b c.txt -H 'content-type: application/json' -d '{"a":{"a":"0912345678","b":"甲"}}' "http://127.0.0.1:8788/api/forms/$form/responses"
           # 名額滿了就不能再送，訪客也看不到別人的回覆
@@ -41,8 +50,8 @@ jobs:
           grep -q '"甲":1' form.json
           if grep -q 0912345678 form.json; then exit 1; fi
           # 還沒到公開日期的教材只有老師看得到；轉單位時給承辦人的說明，對方看不到
-          curl -sf -c f.txt -H 'content-type: application/json' -d '{"id":"fang","password":"DemoPass2026"}' http://127.0.0.1:8788/api/login > fang.json
-          cls=$(sed 's/.*"classes":\["\([0-9A-Za-z]*\)".*/\1/' fang.json)
+          curl -sf -c f.txt -H 'content-type: application/json' -d '{"id":"t1","password":"CheckPass2026"}' http://127.0.0.1:8788/api/login
+          cls=111400049012A0
           curl -sf -b f.txt -H 'content-type: application/json' -d "{\"cls\":\"$cls\",\"title\":\"尚未公開的講義\",\"openOn\":\"2099-01-01\"}" http://127.0.0.1:8788/api/materials
           curl -sf -b f.txt "http://127.0.0.1:8788/api/materials?cls=$cls" | grep -q 尚未公開的講義
           if curl -sf -b c.txt "http://127.0.0.1:8788/api/materials?cls=$cls" | grep -q 尚未公開的講義; then exit 1; fi
@@ -51,5 +60,5 @@ jobs:
           curl -sf -b r.txt "http://127.0.0.1:8788/api/threads/$t/messages" | grep -q 內部說明
           if curl -sf -b c.txt "http://127.0.0.1:8788/api/threads/$t/messages" | grep -q 內部說明; then exit 1; fi
           # 只能換成自己可以代表的單位
-          curl -sf -b c.txt -H 'content-type: application/json' -d '{"id":"ntunhs.dance"}' http://127.0.0.1:8788/api/as | grep -q '"real":{"id":"an.lin"'
+          curl -sf -b c.txt -H 'content-type: application/json' -d '{"id":"c1"}' http://127.0.0.1:8788/api/as | grep -q '"real":{"id":"s1"'
           test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt -H 'content-type: application/json' -d '{"id":"reg"}' http://127.0.0.1:8788/api/as)" = 403
