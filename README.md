@@ -105,7 +105,7 @@ npx wrangler d1 execute now --remote --file=db/demo/1_學期與行事曆.sql
 2. 第一次部署時，Wrangler 會自動在你的帳號建立名叫 `now` 的 D1 資料庫並連上 Worker。
 3. 到這個 Worker 的 Settings → Variables and Secrets，新增一個 **Secret**：`ROOT_PASSWORD`（root 的密碼，至少 10 個字）。
 4. 打開網站，第一次請求會自動建立資料表、單位和 root。還沒設定這個 Secret 時，網站會顯示要先設定。
-5. 要開放學生註冊和忘記密碼的驗證信，再加兩個 **Secret**：`SMTP_USER`（寄件的 Gmail 地址）和 `SMTP_PASS`（那個 Google 帳號的[應用程式密碼](https://myaccount.google.com/apppasswords)，要先開兩步驟驗證）。沒設定時不會出現「學生註冊」，忘記密碼改成送申請。用別家信箱時再加 `SMTP_HOST`，要支援 465 埠；寄件地址和登入帳號不同時加 `SMTP_FROM`。建議另外開一個專用的信箱，收件人會看到這個地址。
+5. 要開放學生註冊和忘記密碼的驗證信，再加兩個 **Secret**：`SMTP_USER`（寄件的 Gmail 地址）和 `SMTP_PASS`（那個 Google 帳號的[應用程式密碼](https://myaccount.google.com/apppasswords)，要先開兩步驟驗證）。沒設定時不會出現「學生註冊」，忘記密碼改成送申請。用別家信箱時再加 `SMTP_HOST`，要支援 465 埠；寄件地址和登入帳號不同時加 `SMTP_FROM`。建議另外開一個專用的信箱，收件人會看到這個地址。不能用 Outlook.com 的個人信箱：微軟已經不讓程式用密碼登入寄信，只接受 OAuth2。
 
 密碼只存在 Secrets 和資料庫裡的雜湊值，不會出現在 GitHub。資料庫 ID 不是機密，沒有你的 Cloudflare 帳號拿到也沒用，所以不需要藏。網址是 `now.<你的子網域>.workers.dev`；想沿用舊網址，把 `wrangler.jsonc` 的 `name` 改成 `tabler`，部署時會蓋掉現在的網站。
 
