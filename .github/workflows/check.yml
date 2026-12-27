@@ -82,3 +82,47 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -b c.txt $api/timetables)" = 503
           curl -sf -b a.txt -X PUT -H "$json" -d '{"on":false}' $api/maintenance
           curl -sf -b c.txt $api/timetables | grep -q '"timetables"'
+          # 註冊：驗證碼寄到學校信箱，答錯不行、答對只能用一次；已經有帳號的學號不能再註冊
+          code() { sed -n 's/.*驗證碼是 \([0-9]\{6\}\).*/\1/p' dev/.data/mail.txt; }
+          st() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          test "$(st -H "$json" -d '{"id":"abc"}' $api/register/code)" = 400
+          curl -sf -H "$json" -d '{"id":"112214001"}' $api/register/code
+          grep -q '^寄給 112214001@ntunhs.edu.tw' dev/.data/mail.txt
+          test "$(st -H "$json" -d '{"id":"112214001"}' $api/register/code)" = 429
+          reg() { echo "{\"id\":\"112214001\",\"code\":\"$1\",\"name\":\"$2\",\"password\":\"CheckPass2026\"}"; }
+          c=$(code); test "$(st -H "$json" -d "$(reg $(printf %06d $(( (10#$c + 1) % 1000000 ))) 王小明)" $api/register)" = 400
+          test "$(st -H "$json" -d "$(reg $c 註冊組)" $api/register)" = 400
+          curl -sf -c n.txt -H "$json" -d "$(reg $c 王小明)" $api/register | grep -q '"role":"student"'
+          test "$(st -H "$json" -d "$(reg $c 王小明)" $api/register)" = 409
+          # 忘記密碼：不存在的帳號回應一樣；重設後舊的登入失效
+          test "$(curl -s -H "$json" -d '{"id":"nobody"}' $api/forgot)" = '{"ok":true,"mail":true,"minutes":10}'
+          curl -sf -b a.txt -X PATCH -H "$json" -d '{"email":"t1@example.com"}' $api/admin/accounts/t1
+          test "$(curl -s -H "$json" -d '{"id":"t1"}' $api/forgot)" = '{"ok":true,"mail":true,"minutes":10}'
+          sleep 1; grep -q '^寄給 t1@example.com' dev/.data/mail.txt
+          curl -sf -H "$json" -d "{\"id\":\"t1\",\"code\":\"$(code)\",\"password\":\"NewPass20266\"}" $api/reset >/dev/null
+          test "$(st -b f.txt $api/timetables)" = 401
+          test "$(st -H "$json" -d '{"id":"t1","password":"CheckPass2026"}' $api/login)" = 401
+          # 沒有信箱的帳號變成申請，管理者核准時設定新密碼
+          curl -sf -H "$json" -d '{"id":"cashier"}' $api/forgot
+          rid() { curl -sf -b a.txt $api/admin/requests | node -pe "JSON.parse(require('fs').readFileSync(0)).requests.find(r=>r.kind==='$1'&&r.status==='pending').id"; }
+          ok() { curl -sf -b a.txt -H "$json" -d "$2" "$api/admin/requests/$1"; }
+          ok "$(rid reset)" '{"approve":true,"password":"CashPass2026"}'
+          curl -sf -H "$json" -d '{"id":"cashier","password":"CashPass2026"}' $api/login >/dev/null
+          # 申請：不能替不是自己負責的社團換人；核准後才有權限；學生不能核准
+          test "$(st -b n.txt -H "$json" -d '{"kind":"swap","unit":"c1","to":"s1","note":"想要換負責人"}' $api/requests)" = 403
+          curl -sf -b n.txt -H "$json" -d '{"kind":"act","unit":"cashier","note":"我是工讀生"}' $api/requests
+          test "$(st -b n.txt -H "$json" -d '{"id":"cashier"}' $api/as)" = 403
+          test "$(st -b n.txt -H "$json" -d '{"approve":true}' "$api/admin/requests/$(rid act)")" = 403
+          ok "$(rid act)" '{"approve":true}'
+          curl -sf -b n.txt -H "$json" -d '{"id":"cashier"}' $api/as >/dev/null; curl -sf -b n.txt -H "$json" -d '{"id":null}' $api/as >/dev/null
+          curl -sf -b n.txt -H "$json" -d '{"kind":"account","role":"club","id":"newclub","name":"新社團","lead":"112214001","note":"想成立社團"}' $api/requests
+          ok "$(rid account)" '{"approve":true}'
+          curl -sf -b n.txt -H "$json" -d '{"id":"newclub"}' $api/as | grep -q '"real":{"id":"112214001"'
+          curl -sf -b n.txt -H "$json" -d '{"kind":"pin","note":"宣傳社團活動"}' $api/requests
+          ok "$(rid pin)" '{"approve":false,"reply":"先看公告效果"}'
+          curl -sf -b n.txt $api/requests | grep -q '"status":"rejected".*先看公告效果'
+          curl -sf -b n.txt -H "$json" -d '{"id":null}' $api/as >/dev/null
+          curl -sf -b n.txt -H "$json" -d '{"kind":"swap","unit":"newclub","to":"s1","note":"交接給下一屆"}' $api/requests
+          ok "$(rid swap)" '{"approve":true}'
+          test "$(st -b n.txt -H "$json" -d '{"id":"newclub"}' $api/as)" = 403
+          curl -sf -b c.txt -H "$json" -d '{"id":"newclub"}' $api/as | grep -q '"real":{"id":"s1"'

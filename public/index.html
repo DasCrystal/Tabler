@@ -208,6 +208,9 @@
 <!-- 課程資料管理，內容由 js/courseadmin.js 畫 -->
 <section class="apage" x-data x-show="$store.s.route.page==='courseadmin'" x-cloak><div class="phd"><h1>學期與課程</h1><a class="btn" href="#admin" x-show="$store.s.can('root')">帳號與身分</a></div><div id="cad" class="stack"></div></section>
 
+<!-- 申請，內容由 js/apply.js 畫 -->
+<section class="apage" x-data x-show="$store.s.route.page==='apply'" x-cloak><div class="phd"><h1>申請</h1></div><div id="apl"></div></section>
+
 <!-- 帳號與身分，內容由 js/root.js 畫 -->
 <section class="apage" x-data x-show="$store.s.route.page==='admin'" x-cloak id="acc"></section>
 
@@ -224,6 +227,7 @@
     <div class="mr"><template x-if="unitOf"><a class="rw" :href="'#unit/'+$store.s.me.id" @click="hide()"><span x-html="NOW.ic('bld')"></span><span>單位介紹與服務說明</span></a></template>
       <template x-for="a in $store.s.acts.filter(a=>a.id!==$store.s.me.id)" :key="a.id"><button class="rw" type="button" @click="as(a.id)"><span x-html="NOW.ic('swap')"></span><span x-text="'換成'+a.name"></span></button></template>
       <template x-if="$store.s.me.real"><button class="rw" type="button" @click="as(null)"><span x-html="NOW.ic('swap')"></span><span x-text="'換回'+$store.s.me.real.name"></span></button></template>
+      <a class="rw" href="#apply" x-show="$store.s.role!=='root'" @click="hide()"><span x-html="NOW.ic('form')"></span><span>申請</span></a>
       <button class="rw" type="button" x-show="!$store.s.me.real" @click="pwOpen=!pwOpen" :aria-expanded="pwOpen"><span x-html="NOW.ic('shield')"></span><span>變更密碼</span></button></div>
     <form class="stack" x-show="pwOpen" @submit.prevent="changePw()"><label class="fl"><span class="s13">目前的密碼</span><input class="tin" type="password" x-model="old" autocomplete="current-password" required></label><label class="fl"><span class="s13">新密碼（至少 10 個字）</span><input class="tin" type="password" x-model="pw" minlength="10" autocomplete="new-password" required></label><label class="fl"><span class="s13">再輸入一次新密碼</span><input class="tin" type="password" x-model="pw2" autocomplete="new-password" required></label><p class="cl2" role="alert" x-text="msg"></p><button class="btn dk" type="submit">變更密碼</button></form>
     <button class="rw" type="button" @click="logout()"><span x-html="NOW.ic('logout')"></span><span>登出</span></button>
@@ -232,13 +236,26 @@
 
 <!-- 登入 -->
 <dialog id="dLogin" class="dlg" aria-labelledby="lgT" x-data="loginDlg">
-  <form @submit.prevent="submit()"><div class="dh2"><h2 id="lgT" style="flex:1">登入北護 NOW</h2><button class="ib" type="button" @click="$el.closest('dialog').close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
+  <form @submit.prevent="submit()"><div class="dh2"><h2 id="lgT" style="flex:1" x-text="title"></h2><button class="ib" type="button" @click="$el.closest('dialog').close()" aria-label="關閉" x-html="NOW.ic('x')"></button></div>
   <div class="dlgs stack">
-    <label class="fl"><span class="s13">帳號</span><input class="tin" x-model="id" autocomplete="username" autocapitalize="none" required></label>
-    <label class="fl"><span class="s13">密碼</span><input class="tin" type="password" x-model="pw" x-ref="pw" autocomplete="current-password" required></label>
+    <p x-show="mode==='reg'&&step===1">北護學生可以自己註冊。驗證碼會寄到「學號@ntunhs.edu.tw」，請到<a href="https://webmail.ntunhs.edu.tw" target="_blank" rel="noopener">學校信箱</a>收信。</p>
+    <p x-show="mode==='fg'&&step===1">學生的驗證碼會寄到學校信箱，其他帳號寄到登記的信箱。沒有登記信箱時，會送出申請，由系統管理者確認身分後重設。</p>
+    <label class="fl" x-show="mode==='in'||step===1"><span class="s13" x-text="mode==='reg'?'學號':'帳號'"></span><input class="tin" x-ref="id" x-model="id" autocomplete="username" autocapitalize="none" required></label>
+    <template x-if="mode==='in'"><label class="fl"><span class="s13">密碼</span><input class="tin" type="password" x-model="pw" autocomplete="current-password" required></label></template>
+    <template x-if="mode!=='in'&&step===2&&mail"><div class="stack">
+      <p x-text="mode==='reg'?`驗證碼已經寄到 ${sid}@ntunhs.edu.tw，10 分鐘內有效。`:'如果這個帳號有信箱，驗證碼已經寄出，10 分鐘內有效。沒有信箱的帳號已經改送申請，請聯絡系統管理者。'"></p>
+      <div class="cod"><label class="fl"><span class="s13">驗證碼（六個數字）</span><input class="tin num" x-ref="code" x-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label><button class="btn" type="button" @click="again()" :disabled="busy||wait>0" x-text="wait>0?`${wait} 秒後可重寄`:'重新寄送'"></button></div>
+      <template x-if="mode==='reg'"><div class="stack"><label class="fl"><span class="s13">姓名（留言和訊息會顯示）</span><input class="tin" x-model="name" autocomplete="name" minlength="2" maxlength="20" required></label>
+        <div class="f2"><label class="fl"><span class="s13">系所</span><span class="sel"><select x-model="dept"><option value="">先不選</option><template x-for="[k,v] in Object.entries($store.s.school?.depts||{})"><option :value="k" x-text="v"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
+        <label class="fl"><span class="s13">年級</span><span class="sel"><select x-model="grade"><option value="">先不選</option><template x-for="g in [1,2,3,4,5,6,7]"><option :value="g" x-text="g+' 年級'"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></div></div></template>
+      <label class="fl"><span class="s13" x-text="mode==='reg'?'設定密碼（至少 10 個字，不要和學校信箱相同）':'新密碼（至少 10 個字）'"></span><input class="tin" type="password" x-model="pw" minlength="10" autocomplete="new-password" required></label>
+      <label class="fl"><span class="s13">再輸入一次</span><input class="tin" type="password" x-model="pw2" minlength="10" autocomplete="new-password" required></label></div></template>
+    <p x-show="mode==='fg'&&step===2&&!mail">網站還沒有開啟寄信，已經改成送出申請。請聯絡系統管理者確認身分，再由管理者給你新密碼。</p>
     <p class="cl2" role="alert" x-text="msg"></p>
-    <button class="btn dk" type="submit" :disabled="busy" x-text="busy?'登入中…':'登入'"></button>
-    <p class="s13">帳號由系統管理者建立。忘記密碼請找系統管理者重設。</p>
+    <button class="btn dk" type="submit" x-show="mail||step===1||mode==='in'" :disabled="busy" x-text="okText"></button>
+    <div class="df" x-show="mode==='in'"><button class="btn grow" type="button" x-show="$store.s.signup" @click="show('reg')">學生註冊</button><button class="btn grow" type="button" @click="show('fg')">忘記密碼</button></div>
+    <div class="df" x-show="mode!=='in'"><button class="btn grow" type="button" @click="show('in')">回到登入</button></div>
+    <p class="s13" x-show="mode==='in'">老師、職員、單位和社團的帳號由系統管理者建立。</p>
   </div></form>
 </dialog>
 
@@ -256,7 +273,7 @@
           <label class="fl"><span class="s13">年級</span><span class="sel"><select x-model="f.grade"><option value="">不限</option><template x-for="g in [1,2,3,4]"><option :value="g" x-text="g+' 年級'"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></div><p class="s13" role="status" x-text="who"></p></fieldset>
       <fieldset><legend>日期（可以加入行程）</legend><div class="f2"><label class="fl"><span class="s13">活動或開始日期</span><input class="tin" type="date" x-model="f.date"></label><div class="f2 ti2"><label class="fl"><span class="s13">開始時間</span><input class="tin" type="time" x-model="f.start"></label><label class="fl"><span class="s13">結束時間</span><input class="tin" type="time" x-model="f.end"></label></div></div>
         <div class="f2"><label class="fl"><span class="s13">行程上顯示的名稱</span><input class="tin" x-model="f.t" maxlength="30" placeholder="例如：成果展"></label><label class="fl"><span class="s13">報名或申請截止（可不填）</span><input class="tin" type="date" x-model="f.dl"></label></div><p class="s13 cl2" role="status" x-text="dateWarn"></p></fieldset>
-      <label class="chk"><input type="checkbox" x-model="f.pin" :disabled="!$store.s.can('pin')&&!f.pin"><span x-text="$store.s.can('pin')?'同時放進公告跑馬燈':'跑馬燈要先向系統管理申請'"></span></label>
+      <label class="chk"><input type="checkbox" x-model="f.pin" :disabled="!$store.s.can('pin')&&!f.pin"><span x-text="$store.s.can('pin')?'同時放進公告跑馬燈':'同時放進公告跑馬燈（要先申請）'"></span></label><p class="s13" x-show="!$store.s.can('pin')||!$store.s.can('ext')"><span x-show="!$store.s.can('pin')">想放上跑馬燈，<a href="#apply/pin" @click="$root.close()">去申請</a>。</span><span x-show="!$store.s.can('ext')">想開放給校外人士，<a href="#apply/ext" @click="$root.close()">去申請</a>。</span></p>
       <div class="stack" x-show="f.pin"><label class="fl"><span class="s13">跑馬燈文字（40 字內，不填就用標題）</span><input class="tin" x-model="f.pinText" maxlength="40"></label><label class="fl"><span class="s13">下架日期（不填就用上面的日期）</span><input class="tin" type="date" x-model="f.pinEnd"></label><p class="s13" x-text="pinNote"></p></div>
       <label class="fl"><span class="s13">附上表單</span><span class="sel"><select x-model="f.formId"><option value="">不附</option><template x-for="x in forms"><option :value="x.id" x-text="x.title" :selected="f.formId===x.id"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
       <label class="fl"><span class="s13">相關連結（簡章或原公告）</span><input class="tin" type="text" inputmode="url" x-model="f.link" placeholder="https://"></label>

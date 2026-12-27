@@ -88,6 +88,12 @@ body[data-down]>:not(#down){display:none!important}
 .wdlg .dlgs{min-height:0}
 #shB{overflow-y:auto}
 
+/* 註冊與忘記密碼的驗證碼、申請頁 */
+.cod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+a.rw{text-decoration:none;color:inherit}
+.apr{gap:8px}.apr h3{flex:1;margin:0}.apr p{margin:0;overflow-wrap:anywhere}
+#aplF .btn[type=submit],#dLogin .btn[type=submit]{align-self:stretch}
+
 /* 圖示海：全站背景，圖由 tools/icon-sea.py 產生。當遮罩用，顏色跟著主題 */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--pri);opacity:.09;-webkit-mask:url(/img/icon-sea.svg) 50% 0/612px 464px;mask:url(/img/icon-sea.svg) 50% 0/612px 464px}
 @media (max-width:899px){body::before{-webkit-mask-size:490px 371px;mask-size:490px 371px}}

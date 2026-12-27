@@ -40,6 +40,14 @@ export async function tellAll(db, from, ids, body, kind = '') {
   ]);
   return JSON.parse(to).length;
 }
+// 系統說明：放進 root 和對方的對話，預設兩邊都會看到未讀；from 填 root 時只有對方看到
+export async function tellSys(db, id, text, from = '') {
+  const t = await threadWith(db, 'root', id), at = now();
+  await db.batch([
+    db.prepare("INSERT INTO messages(id,thread_id,sender,body,at,kind) VALUES(?,?,?,?,?,'sys')").bind(newId('g'), t.id, from, text, at),
+    db.prepare('UPDATE threads SET last_at = ? WHERE id = ?').bind(at, t.id),
+  ]);
+}
 // 附件只能用自己上傳的
 export async function ownMedia(db, me, ids, { media = false } = {}) {
   ids = list(ids, '附件', 10);
@@ -180,6 +188,6 @@ export function sessionCookie(token, req) {
 export function publicAccount(a, full = false) {
   if (!a) return null;
   const o = { id: a.id, name: a.name, ini: a.ini, color: a.color, role: a.role, kind: a.kind || null, unit: a.unit || null, meta: parse(a.meta, []) };
-  if (full) Object.assign(o, { dept: a.dept, grade: a.grade, track: a.track, perms: parse(a.perms, {}), classes: parse(a.classes, []), prefs: parse(a.prefs, {}), active: !!a.active, until: a.until || '', acts: parse(a.acts, []), login: !!a.pw_hash, locked: !!a.locked && a.locked > now() });
+  if (full) Object.assign(o, { dept: a.dept, grade: a.grade, track: a.track, perms: parse(a.perms, {}), classes: parse(a.classes, []), prefs: parse(a.prefs, {}), active: !!a.active, until: a.until || '', email: a.email || '', acts: parse(a.acts, []), login: !!a.pw_hash, locked: !!a.locked && a.locked > now() });
   return o;
 }

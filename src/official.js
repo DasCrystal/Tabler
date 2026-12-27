@@ -1,6 +1,6 @@
 // 學校公告的行事曆檔案（ods）。只抓檔案，不讀網頁，學校改版面也不受影響。
 // 瀏覽器不能直接讀別的網站，所以由後端代抓；檔案內容在瀏覽器判讀，管理者看過預覽才存。
-import { fail, now, parse, need, one, all, run, scope, threadWith, newId } from './lib.js';
+import { fail, now, parse, need, one, all, run, scope, tellSys } from './lib.js';
 import { readSchool } from './school.js';
 
 // 註冊組平常的檔名。修正後有時會換檔名（例如 114-calendar1140813.ods），管理者可以改貼新的檔案網址
@@ -64,15 +64,9 @@ export async function checkOfficial(db) {
   }
   await run(db, "INSERT INTO settings(k,data,at,by) VALUES('official',?1,?2,'root') ON CONFLICT(k) DO UPDATE SET data = ?1, at = ?2", JSON.stringify(next), next.at);
 }
-// root 和其他能管理全校課程資料的帳號。系統說明沒有寄件人，對話的兩邊都會看到未讀
+// root 和其他能管理全校課程資料的帳號
 async function tellManagers(db, text) {
   const rows = await all(db, "SELECT a.id, a.perms, r.perms rp FROM accounts a JOIN roles r ON r.k = a.role WHERE a.active = 1 AND a.id != 'root'");
   const ids = rows.filter(a => scope({ perms: parse(a.perms, {}), rolePerms: parse(a.rp, {}) }, 'course') === 'all').map(a => a.id).slice(0, 20);
-  for (const id of ids) {
-    const t = await threadWith(db, 'root', id), at = now();
-    await db.batch([
-      db.prepare("INSERT INTO messages(id,thread_id,sender,body,at,kind) VALUES(?,?,'',?,?,'sys')").bind(newId('g'), t.id, text, at),
-      db.prepare('UPDATE threads SET last_at = ? WHERE id = ?').bind(at, t.id),
-    ]);
-  }
+  for (const id of ids) await tellSys(db, id, text);
 }

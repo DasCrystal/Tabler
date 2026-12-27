@@ -3,7 +3,7 @@
 // 資料存在 dev/.data/，刪掉這個資料夾就會回到空白網站。本機 root 的密碼是 DevRootPass2026，
 // 想換可以設定環境變數 ROOT_PASSWORD。
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -40,6 +40,8 @@ const ASSETS = {
 };
 const env = {
   DB: makeD1(join(dataDir, 'now.sqlite')), ASSETS,
+  // 本機不真的寄信：內容印在終端機，也存成 dev/.data/mail.txt
+  DEV_MAIL: m => { const t = `寄給 ${m.to}\n${m.subject}\n\n${m.text}`; console.log(t); writeFileSync(join(dataDir, 'mail.txt'), t); },
   ROOT_PASSWORD: process.env.ROOT_PASSWORD || 'DevRootPass2026',
 };
 

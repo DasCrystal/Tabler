@@ -46,6 +46,17 @@ export const api = {
   savePrefs: prefs => inOrder('prefs', () => call('PATCH', '/api/me', { prefs })),
   changePassword: (old, password) => call('POST', '/api/me/password', { old, password }),
 
+  // 註冊與忘記密碼：先寄驗證碼，再帶驗證碼設定密碼
+  registerCode: id => call('POST', '/api/register/code', { id }),
+  register: o => call('POST', '/api/register', o),
+  forgot: id => call('POST', '/api/forgot', { id }),
+  reset: (id, code, password) => call('POST', '/api/reset', { id, code, password }),
+
+  // 申請
+  myRequests: () => call('GET', '/api/requests'),
+  createRequest: o => call('POST', '/api/requests', o),
+  cancelRequest: id => call('DELETE', '/api/requests/' + encodeURIComponent(id)),
+
   // 附件：直接把檔案內容送出（訪客填表單時要帶表單代號），回傳 { id, name, type, size, url }
   async upload(file, formId) {
     let r;
@@ -136,7 +147,7 @@ export const api = {
   deleteRole: k => call('DELETE', '/api/admin/roles/' + encodeURIComponent(k)),
   updateRole: (k, r) => call('PATCH', '/api/admin/roles/' + encodeURIComponent(k), r),
   requests: () => call('GET', '/api/admin/requests'),
-  decide: (id, approve, password) => call('POST', '/api/admin/requests/' + encodeURIComponent(id), { approve, password }),
+  decide: (id, approve, o = {}) => call('POST', '/api/admin/requests/' + encodeURIComponent(id), { approve, ...o }),
   audit: () => call('GET', '/api/admin/audit'),
 
   // 靜態資料（課程目錄、單位與服務、學校行事曆）

@@ -72,4 +72,12 @@ export const MIGRATIONS = [
   [5, [ // 學期、行事曆、系所代碼等學校設定，由管理者在網站上維護
     'CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL)',
   ]],
+  [6, [ // 註冊、忘記密碼與申請的處理結果
+    'ALTER TABLE accounts ADD COLUMN email TEXT', // 收驗證碼的信箱
+    'CREATE TABLE IF NOT EXISTS codes (id TEXT, kind TEXT, hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, expires_at TEXT NOT NULL, PRIMARY KEY(id, kind))', // 驗證碼，kind 是 reg 註冊、pw 重設密碼
+    'CREATE TABLE IF NOT EXISTS mails (at TEXT NOT NULL, who TEXT NOT NULL, ip TEXT NOT NULL)', // 寄信次數，用來限制太頻繁的要求，一天後清掉
+    'CREATE INDEX IF NOT EXISTS mails_at ON mails(at)',
+    "ALTER TABLE requests ADD COLUMN reply TEXT NOT NULL DEFAULT ''", // 退回的原因
+    'ALTER TABLE requests ADD COLUMN done_at TEXT',
+  ]],
 ];

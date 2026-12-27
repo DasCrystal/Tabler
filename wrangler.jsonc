@@ -16,7 +16,8 @@
   // 已經有資料庫的話，可以加上 "database_id" 指定。資料表在第一次收到請求時自動建立。
   "d1_databases": [{ "binding": "DB", "database_name": "now" }],
   // root 的密碼放在 Cloudflare 的 Variables and Secrets：ROOT_PASSWORD（要設成 Secret）
-  // 每天台灣時間 03:23 清掉過期的登入狀態
+  // 選用，開啟學生註冊與忘記密碼的寄信：SMTP_USER、SMTP_PASS（都設成 Secret），見 README.md
+  // 每天台灣時間 03:23 清掉過期的登入狀態與驗證碼、檢查學校行事曆。挑半夜沒什麼人用的時候，時間可以隨意改
   "triggers": { "crons": ["23 19 * * *"] },
   "observability": { "enabled": true }
 }

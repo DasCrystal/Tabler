@@ -26,7 +26,7 @@ async function loadMe(env, req) {
   return a ? { ...a, real: { id: real.id, name: real.name, acts: real.acts } } : real;
 }
 
-export async function handle(req, env) {
+export async function handle(req, env, ctx) {
   const u = new URL(req.url);
   // 改資料的請求只接受同一個網站送來的，避免別的網站借用登入狀態
   if (!['GET', 'HEAD'].includes(req.method)) {
@@ -37,6 +37,7 @@ export async function handle(req, env) {
     if (r.method !== req.method) continue;
     const m = u.pathname.match(r.re);
     if (!m) continue;
+    const later = p => (ctx ? ctx.waitUntil(p) : p); // 先回應，剩下的在背景做完
     const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
     try {
       await ensureDb(env);
@@ -49,7 +50,7 @@ export async function handle(req, env) {
         if (text.length > 1900000) return json({ error: '內容太長' }, 413);
         try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
       }
-      const out = await r.fn({ req, env, url: u, params, me, body: body || {} });
+      const out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
       return out instanceof Response ? out : json(out ?? { ok: true });
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -62,12 +63,14 @@ export async function handle(req, env) {
 }
 
 export default {
-  fetch: (req, env) => handle(req, env),
-  // 每天清掉過期的登入狀態，和刪除超過七天的表單、回覆與教材，再看學校的行事曆有沒有更新
+  fetch: (req, env, ctx) => handle(req, env, ctx),
+  // 每天清掉過期的登入狀態與驗證碼，和刪除超過七天的表單、回覆與教材，再看學校的行事曆有沒有更新
   async scheduled(_e, env) {
     await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(new Date().toISOString()).run();
     const old = new Date(Date.now() - 7 * 864e5).toISOString();
     await env.DB.batch([
+      env.DB.prepare('DELETE FROM codes WHERE expires_at < ?').bind(new Date().toISOString()),
+      env.DB.prepare('DELETE FROM mails WHERE at < ?').bind(new Date(Date.now() - 864e5).toISOString()),
       env.DB.prepare("DELETE FROM responses WHERE (gone = 1 AND updated_at < ?1) OR form_id IN (SELECT id FROM forms WHERE status = 'gone' AND updated_at < ?1)").bind(old),
       env.DB.prepare('DELETE FROM materials WHERE gone < ?').bind(old),
       env.DB.prepare("DELETE FROM forms WHERE status = 'gone' AND updated_at < ?").bind(old),

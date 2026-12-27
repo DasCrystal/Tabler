@@ -11,23 +11,29 @@ const R = k => roles.find(r => r.k === k) || { name: k, perms: {} }, A = id => a
 
 export async function openRoot(r) {
   const s = store(), E = $('#acc'), g = s.gen; if (!s.can('root')) { E.innerHTML = '<p>這一頁只有 root 能使用。</p>'; return; }
-  tab = ['role', 'log', 'mt'].includes(r.arg) ? r.arg : 'acc'; PERM = s.school.perms; SCP = s.school.scopes;
+  tab = ['req', 'role', 'log', 'mt'].includes(r.arg) ? r.arg : 'acc'; PERM = s.school.perms; SCP = s.school.scopes;
   try { await load(); if (g === s.gen) draw(); } catch (e) { s.err(e); }
 }
 async function load() {
   const [a, r, l, b] = await Promise.all([api.accounts(), api.requests(), api.audit(), api.bootstrap()]);
-  accs = a.accounts; reqs = r.requests.filter(x => x.status === 'pending'); logs = l.audit; const s = store(); s.roles = b.roles; s.maint = b.maintenance || null; s.sources = Object.fromEntries(b.sources.map(x => [x.id, x])); // 名稱改了，其他頁一起更新
+  accs = a.accounts; reqs = r.requests; logs = l.audit; const s = store(); s.roles = b.roles; s.maint = b.maintenance || null; s.sources = Object.fromEntries(b.sources.map(x => [x.id, x])); // 名稱改了，其他頁一起更新
   roles = [...b.roles.filter(x => x.k !== 'root'), ...b.roles.filter(x => x.k === 'root')];
 }
 const done = async (fn, text, undo) => { try { await fn(); await load(); draw(); toast(text, undo && (() => done(undo, '已復原'))); return true; } catch (e) { toast(e.message); return false; } };
 
 const accRow = a => { const n = Object.keys(a.perms || {}).length, s = st(a); return `<div class="acr"><div><b>${esc(a.name)}</b><span class="s13">${esc(a.id)}　${esc(R(a.role).name)}${a.unit ? `　${esc(nm(a.unit))}` : ''}</span></div><div class="s13">${a.acts.length ? `<span>可以代表${esc(a.acts.map(nm).join('、'))}</span>` : ''}${n ? `<span>另外授權 ${n} 項</span>` : ''}${a.until ? `<span>到 ${a.until.replace(/-/g, '/')}</span>` : ''}</div><span class="s13 ${s === '啟用' && a.login ? '' : 'cl2 b'}">${s === '啟用' && !a.login ? '未設密碼' : s}</span>${s === '已鎖定' ? `<button type="button" class="btn" data-aul="${esc(a.id)}">解除鎖定</button>` : ''}<button type="button" class="btn" data-aed="${esc(a.id)}">${ic('edit')}編輯</button></div>`; };
 function draw() {
-  const cnt = k => accs.filter(a => a.role === k).length;
-  $('#acc').innerHTML = `<div class="phd"><h1>帳號與身分</h1><a class="btn" href="#courseadmin">學期與課程</a><div class="seg" role="group" aria-label="管理項目">${[['acc', '帳號'], ['role', '身分組'], ['log', '紀錄'], ['mt', '維護模式']].map(([k, t]) => `<button type="button" data-at="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div></div>` + (tab === 'acc' ? `${reqs.length ? `<section class="blk"><h2>等你核准的申請</h2>${reqs.map(r => `<div class="acr"><div><b>${esc(r.title)}</b><span class="s13">${esc(r.data.note || '')}</span></div><span class="s13">${esc(nm(r.by))}　${clock(r.at)}</span><button type="button" class="btn" data-rno="${r.id}">退回</button><button type="button" class="btn dk" data-rok="${r.id}">核准</button></div>`).join('')}</section>` : ''}
-   <div class="fbar"><label class="field grow">${ic('search')}<span class="vh">搜尋帳號</span><input id="aQ" type="search" placeholder="姓名、帳號、單位或狀態" value="${esc(q)}" autocomplete="off"></label><span class="sel"><select id="aR" aria-label="身分組"><option value="">全部身分組（${accs.length}）</option>${roles.map(r => `<option value="${r.k}" ${r.k === rf ? 'selected' : ''}>${esc(r.name)}（${cnt(r.k)}）</option>`).join('')}</select>${ic('down', 16)}</span><button type="button" class="btn" data-aimp>${ic('folder')}批次新增</button><button type="button" class="btn dk" data-anew>${ic('plus')}新增帳號</button></div><div id="aL"></div>`
-    : tab === 'role' ? roleHTML() : tab === 'mt' ? mtHTML() : `<div class="tw"><table class="adt"><thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>內容</th></tr></thead><tbody>${logs.map(l => `<tr><td data-h="時間">${clock(l.at)}</td><td data-h="操作者">${esc(nm(l.actor))}</td><td data-h="動作">${esc(l.action)}</td><td data-h="內容">${esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>`);
+  const wait = reqs.filter(r => r.status === 'pending').length, cnt = k => accs.filter(a => a.role === k).length;
+  $('#acc').innerHTML = `<div class="phd"><h1>帳號與身分</h1><a class="btn" href="#courseadmin">學期與課程</a><div class="seg" role="group" aria-label="管理項目">${[['acc', '帳號'], ['req', `申請${wait ? `（${wait}）` : ''}`], ['role', '身分組'], ['log', '紀錄'], ['mt', '維護模式']].map(([k, t]) => `<button type="button" data-at="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div></div>` + (tab === 'acc' ? `<div class="fbar"><label class="field grow">${ic('search')}<span class="vh">搜尋帳號</span><input id="aQ" type="search" placeholder="姓名、帳號、單位或狀態" value="${esc(q)}" autocomplete="off"></label><span class="sel"><select id="aR" aria-label="身分組"><option value="">全部身分組（${accs.length}）</option>${roles.map(r => `<option value="${r.k}" ${r.k === rf ? 'selected' : ''}>${esc(r.name)}（${cnt(r.k)}）</option>`).join('')}</select>${ic('down', 16)}</span><button type="button" class="btn" data-aimp>${ic('folder')}批次新增</button><button type="button" class="btn dk" data-anew>${ic('plus')}新增帳號</button></div><div id="aL"></div>`
+    : tab === 'req' ? reqHTML() : tab === 'role' ? roleHTML() : tab === 'mt' ? mtHTML() : `<div class="tw"><table class="adt"><thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>內容</th></tr></thead><tbody>${logs.map(l => `<tr><td data-h="時間">${clock(l.at)}</td><td data-h="操作者">${esc(nm(l.actor))}</td><td data-h="動作">${esc(l.action)}</td><td data-h="內容">${esc(l.detail)}</td></tr>`).join('')}</tbody></table></div>`);
   if (tab === 'acc') list();
+}
+// 申請：等待核准的在上面，處理過的在下面
+const info = r => { const d = r.data; return { account: `帳號 ${d.id}，負責人 ${nm(d.lead)}（${d.lead}）`, swap: `${nm(d.from)}（${d.from}）換成 ${nm(d.to)}（${d.to}）`, act: `申請人 ${d.id}，單位 ${d.unit}`, reset: `帳號 ${d.id}` }[r.kind] || `帳號 ${d.id}`; };
+function reqHTML() {
+  const w = reqs.filter(r => r.status === 'pending'), o = reqs.filter(r => r.status !== 'pending');
+  return `<section class="blk"><h2>等你核准</h2>${w.map(r => `<div class="acr"><div><b>${esc(r.title)}</b><span class="s13">${esc(info(r))}</span><span>${esc(r.data.note || '')}</span></div><span class="s13">${esc(nm(r.by))}　${clock(r.at)}</span><button type="button" class="btn" data-rno="${r.id}">退回</button><button type="button" class="btn dk" data-rok="${r.id}">核准</button></div>`).join('') || '<p>申請都處理完了。</p>'}</section>
+  ${o.length ? `<section class="blk"><h2>處理過的申請</h2>${o.slice(0, 50).map(r => `<div class="acr"><div><b>${esc(r.title)}</b><span class="s13">${esc(nm(r.by))}　${clock(r.done_at || r.at)}${r.reply ? `　原因：${esc(r.reply)}` : ''}</span></div><b>${r.status === 'approved' ? '已核准' : '已退回'}</b></div>`).join('')}</section>` : ''}`;
 }
 function mtHTML() {
   const m = store().maint || { on: false, manual: false, missing: [] };
@@ -59,10 +65,11 @@ function accDlg(a) {
   <div class="f2"><label class="fl"><span class="s13">狀態</span><span class="sel"><select name="st" ${self ? 'disabled' : ''}><option value="1">啟用</option><option value="" ${v.active ? '' : 'selected'}>停用</option></select>${ic('down', 16)}</span></label><label class="fl"><span class="s13">有效期限（不填就是沒有期限）</span><input class="tin" type="date" name="until" value="${esc(v.until)}" ${self ? 'disabled' : ''}></label></div>
   <div class="f2" id="aD" ${['teacher', 'ta', 'student'].includes(v.role) ? '' : 'hidden'}><label class="fl"><span class="s13">系所代碼（例如 11）</span><input class="tin" name="dp" value="${esc(v.dept || '')}" maxlength="8" autocomplete="off"></label><label class="fl"><span class="s13">年級</span><input class="tin" name="gr" type="number" min="1" max="7" value="${esc(v.grade || '')}"></label></div>
   <label class="fl" id="aC" ${['teacher', 'ta'].includes(v.role) ? '' : 'hidden'}><span class="s13">負責的班級（課號，用空白分開）</span><input class="tin" name="c" value="${esc(v.classes.join(' '))}" autocomplete="off"></label>
+  <label class="fl"><span class="s13">信箱（忘記密碼時收驗證碼，學生不填就用學校信箱）</span><input class="tin" type="email" name="em" value="${esc(v.email || '')}" maxlength="100" autocomplete="off"></label>
   <label class="fl"><span class="s13">${nw ? '初始密碼（至少 10 個字）' : '重設密碼（不改就留空，至少 10 個字）'}</span><input class="tin" type="password" name="pw" autocomplete="new-password"></label>
   ${ORGS.includes(v.role) || self ? '' : `<div class="fl" id="asW"><h3>可以代表的單位或社團</h3><p class="s13">登入後可以切換成這些身分發公告、收訊息和管理表單。</p><div class="row" id="asB">${chips()}</div></div>`}
   <div class="fl"><h3>授權範圍</h3><div class="prs" id="aP">${perms(v.role)}</div></div></div><div class="df"><button class="btn" type="button" data-close>取消</button><button class="btn dk grow" type="submit">${nw ? '新增' : '儲存'}</button></div></form>`;
-  const F = $('#aF'), body = x => ({ name: x.name, role: x.role, unit: x.unit || null, active: x.active, until: x.until || '', acts: x.acts, perms: x.perms, classes: x.classes, dept: x.dept || null, grade: x.grade || null });
+  const F = $('#aF'), body = x => ({ name: x.name, role: x.role, unit: x.unit || null, active: x.active, until: x.until || '', acts: x.acts, perms: x.perms, classes: x.classes, dept: x.dept || null, grade: x.grade || null, email: x.email || '' });
   F.onchange = e => {
     if (e.target.name === 'r') { $('#aP').innerHTML = perms(e.target.value); $('#aC').hidden = !['teacher', 'ta'].includes(e.target.value); $('#aD').hidden = !['teacher', 'ta', 'student'].includes(e.target.value); if ($('#asW')) $('#asW').hidden = ORGS.includes(e.target.value); }
     if (e.target.id === 'asN' && e.target.value) { as.push(e.target.value); $('#asB').innerHTML = chips(); $('#asN').focus(); }
@@ -71,18 +78,18 @@ function accDlg(a) {
   F.onsubmit = async e => {
     e.preventDefault(); const name = F.n.value.trim(), id = F.id.value.trim().toLowerCase(), pw = F.pw.value; if (!name || !id) return toast('名稱和帳號都要填'); if (nw && pw.length < 10) { F.pw.focus(); return toast('初始密碼至少 10 個字'); }
     const p = {}; for (const [k] of PERM) { const x = F.querySelector(`[name=p-${k}]:checked`)?.value; if (x !== undefined && x !== '_') p[k] = x; }
-    const role = self ? 'root' : F.r.value, d = body({ name, role, unit: F.u.value, active: self || !!F.st.value, until: self ? '' : F.until.value, acts: ORGS.includes(role) ? [] : as, perms: self ? v.perms : p, classes: F.c.value.split(/[\s,，、]+/).filter(Boolean), dept: F.dp.value.trim(), grade: Number(F.gr.value) || 0 }), old = a && body(a);
+    const role = self ? 'root' : F.r.value, d = body({ name, role, unit: F.u.value, active: self || !!F.st.value, until: self ? '' : F.until.value, acts: ORGS.includes(role) ? [] : as, perms: self ? v.perms : p, classes: F.c.value.split(/[\s,，、]+/).filter(Boolean), dept: F.dp.value.trim(), grade: Number(F.gr.value) || 0, email: F.em.value.trim() }), old = a && body(a);
     if (pw) d.password = pw; const b = F.querySelector('[type=submit]'); b.disabled = true;
     const ok = await done(() => (nw ? api.createAccount({ ...d, id }) : api.updateAccount(a.id, d)), nw ? `已新增${name}` : `已更新${name}`, nw || pw ? null : () => api.updateAccount(a.id, old)); b.disabled = false; if (ok) $('#dBig').close();
   };
   showDlg($('#dBig'));
 }
 // ---------- 批次新增帳號 ----------
-const HEAD = ['帳號', '名稱', '身分組', '密碼', '所屬單位', '系所代碼', '年級', '授課班級'], KEYS = ['id', 'name', 'role', 'password', 'unit', 'dept', 'grade', 'classes'];
+const HEAD = ['帳號', '名稱', '身分組', '密碼', '所屬單位', '系所代碼', '年級', '授課班級', '信箱'], KEYS = ['id', 'name', 'role', 'password', 'unit', 'dept', 'grade', 'classes', 'email'];
 // 範本：標題列、還不能登入的帳號（填上密碼就能啟用），和一列範例
 function template() {
-  const wait = accs.filter(a => !a.login && a.role !== 'root').map(a => [a.id, a.name, R(a.role).name, '', a.unit || '', a.dept || '', a.grade || '', a.classes.join(' ')]);
-  saveCSV('北護NOW_帳號範本.csv', [HEAD, ['範例-這一列不會匯入', '王小明', '學生', '至少十個字的密碼', '', '11', '2', ''], ...wait]);
+  const wait = accs.filter(a => !a.login && a.role !== 'root').map(a => [a.id, a.name, R(a.role).name, '', a.unit || '', a.dept || '', a.grade || '', a.classes.join(' '), a.email || '']);
+  saveCSV('北護NOW_帳號範本.csv', [HEAD, ['範例-這一列不會匯入', '王小明', '學生', '至少十個字的密碼', '', '11', '2', '', ''], ...wait]);
 }
 function readRows(table) {
   const head = (table[0] || []).map(x => String(x ?? '').trim()), at = HEAD.map(h => head.indexOf(h));
@@ -101,6 +108,7 @@ function readRows(table) {
     const d = {}, cls = v.classes.split(/[\s,，、]+/).filter(Boolean);
     if (v.password) d.password = v.password;
     if (v.name && v.name !== old?.name) d.name = v.name; if (role && role.k !== old?.role) d.role = role.k;
+    if (v.email && v.email !== old?.email) d.email = v.email;
     if (v.unit && v.unit !== old?.unit) d.unit = v.unit; if (v.dept && v.dept !== old?.dept) d.dept = v.dept;
     if (v.grade && Number(v.grade) !== old?.grade) d.grade = Number(v.grade); if (cls.length && cls.join(' ') !== old?.classes.join(' ')) d.classes = cls;
     if (Object.keys(d).length) out.push({ id: v.id, nw: !old, d });
@@ -135,10 +143,10 @@ function impDlg() {
   showDlg($('#dBig'));
 }
 async function decide(r, ok) {
-  const run = pw => done(() => api.decide(r.id, ok, pw), ok ? `已核准「${r.title}」` : `已退回「${r.title}」`);
-  if (!ok) return ask('退回這個申請？', [`「${r.title}」會標成已退回，申請人要重新送出。`], '退回', () => run());
-  if (r.kind !== 'account') return ask('核准這個申請？', [r.title, r.data.note || ''].filter(Boolean), '核准', () => run());
-  formDlg(`核准「${r.title}」`, [['pw', '初始密碼（至少 10 個字）', '', 'password']], '核准並建立帳號', v => { if (v.pw.length < 10) { toast('初始密碼至少 10 個字'); return false; } return () => run(v.pw); }, `會建立帳號 ${esc(r.data.id)}${r.data.until ? `，期限到 ${r.data.until.replace(/-/g, '/')}` : ''}。`);
+  const run = o => done(() => api.decide(r.id, ok, o), ok ? `已核准「${r.title}」` : `已退回「${r.title}」`);
+  if (!ok) return formDlg('退回這個申請', [['why', '原因（申請人會看到，可以不填）', '', 'area']], '退回', v => () => run({ reply: v.why.trim() }), esc(r.title));
+  if (r.kind !== 'reset') return ask('核准這個申請？', [r.title, info(r), r.data.note || ''].filter(Boolean), '核准', () => run());
+  formDlg(`核准「${r.title}」`, [['pw', '新密碼（至少 10 個字）', '', 'password']], '重設密碼', v => { if (v.pw.length < 10) { toast('新密碼至少 10 個字'); return false; } return () => run({ password: v.pw }); }, '請先確認是本人，再把新密碼交給對方，並請對方登入後自己改掉。');
 }
 document.addEventListener('input', e => { if (e.target.id === 'aQ') { q = e.target.value; shown = 30; list(); } });
 document.addEventListener('change', e => {

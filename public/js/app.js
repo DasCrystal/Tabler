@@ -8,6 +8,7 @@ import { openUnits } from './units.js';
 import { openAgenda } from './agenda.js';
 import { openRoot } from './root.js';
 import { openMats } from './mats.js';
+import { openApply } from './apply.js';
 import { openAdmin } from './courseadmin.js';
 import { openForms, leaveForms, fSt, dt } from './forms.js';
 import './components.js';
@@ -23,7 +24,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, official: null, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
+    school: null, official: null, signup: false, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -47,7 +48,7 @@ document.addEventListener('alpine:init', () => {
       if (down) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.title = '系統維護中｜北護 NOW'; this.me = null; this.ready = false; this.gen++; return; }
       document.title = '北護 NOW'; this.maint = b.maintenance || null;
       this.raw = b.school || {}; this.official = b.official || null;
-      Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, acts: b.acts || [] });
+      Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, signup: !!b.signup, acts: b.acts || [] });
       this.org = this.org0.map(u => ({ ...u, ...b.units[u.id] })); // 單位自己改過的介紹蓋在校方資料上
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
       this.school = schoolOf(b.school);
@@ -96,7 +97,7 @@ document.addEventListener('alpine:init', () => {
   // 各頁是獨立的模組，進到那一頁才讀資料
   const course = () => {
     const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); leaveForms(s.route);
-    const open = { mats: openMats, courseadmin: openAdmin, admin: openRoot, agenda: openAgenda, func: openUnits, service: openUnits, unit: openUnits }[p]; if (s.ready && open) open(s.route);
+    const open = { mats: openMats, courseadmin: openAdmin, admin: openRoot, apply: openApply, agenda: openAgenda, func: openUnits, service: openUnits, unit: openUnits }[p]; if (s.ready && open) open(s.route);
     if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
   addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
   A.store('s').load().catch(e => { delete document.body.dataset.boot; A.store('s').err(e); });
@@ -138,14 +139,32 @@ document.addEventListener('alpine:init', () => {
   }));
 
   // ---------- 登入 ----------
+  // 同一個視窗有三種畫面：in 登入、reg 註冊、fg 忘記密碼；後兩種先寄驗證碼（step 1）再設定（step 2）
   A.data('loginDlg', () => ({
-    id: '', pw: '', msg: '',
-    busy: false,
+    mode: 'in', step: 1, id: '', pw: '', pw2: '', code: '', name: '', dept: '', grade: '', msg: '', mail: true, wait: 0, busy: false,
+    get title() { return { in: '登入北護 NOW', reg: '用學校信箱註冊', fg: '重設密碼' }[this.mode]; },
+    get okText() { return this.busy ? '請稍候…' : this.mode === 'in' ? '登入' : this.step === 1 ? '寄驗證碼' : this.mode === 'reg' ? '完成註冊' : '重設並登入'; },
+    get sid() { return this.id.trim().toLowerCase().replace(/@ntunhs\.edu\.tw$/, ''); },
+    show(m) { this.mode = m; this.step = 1; this.msg = this.pw = this.pw2 = this.code = ''; this.$nextTick(() => this.$refs.id.focus()); },
+    // 一分鐘內不能重寄，按鈕上倒數
+    count() { this.wait = 60; const t = setInterval(() => { if (--this.wait <= 0) clearInterval(t); }, 1000); },
+    async send() {
+      const r = await (this.mode === 'reg' ? api.registerCode(this.sid) : api.forgot(this.sid));
+      this.mail = r.mail !== false; this.step = 2; this.code = ''; this.count(); this.$nextTick(() => this.$refs.code?.focus());
+    },
+    async again() { if (this.busy || this.wait > 0) return; this.busy = true; this.msg = ''; try { await this.send(); this.$store.s.toast('驗證碼已經重新寄出'); } catch (e) { this.msg = e.message; } this.busy = false; },
     async submit() {
       if (this.busy) return;
-      this.msg = ''; this.busy = true;
-      try { this.$store.s.use(await api.login(this.id.trim(), this.pw)); this.pw = ''; this.$root.close(); this.$store.s.toast('登入成功'); }
-      catch (e) { this.msg = e.message; }
+      this.msg = '';
+      if (this.mode !== 'in' && this.step === 2 && this.pw !== this.pw2) { this.msg = '兩次輸入的密碼不一樣'; return; }
+      this.busy = true;
+      try {
+        if (this.mode !== 'in' && this.step === 1) await this.send();
+        else {
+          const m = this.mode, b = m === 'in' ? await api.login(this.id.trim(), this.pw) : m === 'reg' ? await api.register({ id: this.sid, code: this.code.trim(), password: this.pw, name: this.name.trim(), dept: this.dept, grade: this.grade }) : await api.reset(this.sid, this.code.trim(), this.pw);
+          this.$store.s.use(b); this.pw = this.pw2 = this.code = ''; this.mode = 'in'; this.step = 1; this.$root.close(); this.$store.s.toast({ in: '登入成功', reg: '註冊完成，歡迎使用北護 NOW', fg: '密碼已經改好，其他裝置都登出了' }[m]);
+        }
+      } catch (e) { this.msg = e.message; }
       this.busy = false;
     },
   }));

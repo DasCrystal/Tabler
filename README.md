@@ -20,6 +20,9 @@
 | `src/messages.js` | 訊息、轉單位、自動回覆、代表單位 |
 | `src/courses.js` | 課程異動與版本、通知修課學生、助教、教材 |
 | `src/admin.js` | 帳號、身分組、申請核准、紀錄 |
+| `src/signup.js` | 學生註冊、忘記密碼、驗證碼與寄信次數限制 |
+| `src/mail.js` | 用 SMTP 寄信 |
+| `src/apply.js` | 送出、查看與取消申請 |
 | `src/lib.js` | 登入、授權、輸入檢查 |
 | `src/schema.js` | 資料表與升級步驟 |
 | `src/setup.js` | 第一次收到請求時建立資料表、單位與 root |
@@ -37,6 +40,15 @@
 ## 角色與授權
 
 身分組：root、業務單位、社團、合作單位、老師、助教、職員、學生。每個身分組有九項授權（發布公告、放上跑馬燈、開放給校外人士、建立表單、看回覆裡的個資、通知修課學生、放教材、管理課程資料、管理帳號），範圍是不允許、自己的、授課班級、所屬單位或全校。root 可以改身分組的授權，也可以替單一帳號另外設定，每次修改都會記錄。
+
+## 註冊、忘記密碼與申請
+
+- **學生註冊**：在登入視窗按「學生註冊」，輸入學號，驗證碼會寄到 `學號@ntunhs.edu.tw`（學校 webmail）。輸入正確才能設定密碼，身分組固定是學生。管理者先建好、還沒設密碼的學生帳號也可以這樣啟用。
+- **忘記密碼**：驗證碼寄到帳號登記的信箱，學生沒有登記時寄到學校信箱。沒有信箱的帳號，或網站還沒設定寄信時，會變成一筆申請，由 root 確認身分後設定新密碼。重設後所有裝置都要重新登入。
+- **申請**：帳戶選單的「申請」。可以申請代表單位或社團、更換社團負責人、新增社團或合作單位、使用跑馬燈、開放給校外人士。root 在「帳號與身分 → 申請」核准或退回，結果用訊息通知。
+- 驗證碼 10 分鐘內有效，最多試五次，只能用一次。同一個帳號一分鐘一封、一天五封；同一個網路一小時 40 封；全站一天 400 封。
+
+本機不會真的寄信，信的內容印在終端機，也存在 `dev/.data/mail.txt`。
 
 ## 本機執行
 
@@ -93,6 +105,7 @@ npx wrangler d1 execute now --remote --file=db/demo/1_學期與行事曆.sql
 2. 第一次部署時，Wrangler 會自動在你的帳號建立名叫 `now` 的 D1 資料庫並連上 Worker。
 3. 到這個 Worker 的 Settings → Variables and Secrets，新增一個 **Secret**：`ROOT_PASSWORD`（root 的密碼，至少 10 個字）。
 4. 打開網站，第一次請求會自動建立資料表、單位和 root。還沒設定這個 Secret 時，網站會顯示要先設定。
+5. 要開放學生註冊和忘記密碼的驗證信，再加兩個 **Secret**：`SMTP_USER`（寄件的 Gmail 地址）和 `SMTP_PASS`（那個 Google 帳號的[應用程式密碼](https://myaccount.google.com/apppasswords)，要先開兩步驟驗證）。沒設定時不會出現「學生註冊」，忘記密碼改成送申請。用別家信箱時再加 `SMTP_HOST`，要支援 465 埠；寄件地址和登入帳號不同時加 `SMTP_FROM`。建議另外開一個專用的信箱，收件人會看到這個地址。
 
 密碼只存在 Secrets 和資料庫裡的雜湊值，不會出現在 GitHub。資料庫 ID 不是機密，沒有你的 Cloudflare 帳號拿到也沒用，所以不需要藏。網址是 `now.<你的子網域>.workers.dev`；想沿用舊網址，把 `wrangler.jsonc` 的 `name` 改成 `tabler`，部署時會蓋掉現在的網站。
 
@@ -129,6 +142,8 @@ DROP TABLE IF EXISTS units;
 DROP TABLE IF EXISTS course_edits;
 DROP TABLE IF EXISTS course_versions;
 DROP TABLE IF EXISTS settings;
+DROP TABLE IF EXISTS codes;
+DROP TABLE IF EXISTS mails;
 DROP TABLE IF EXISTS meta;
 DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS roles;

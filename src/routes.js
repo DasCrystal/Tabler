@@ -10,6 +10,9 @@ import { maintenance, putMaintenance, isRoot, DOWN } from './maintenance.js';
 import { listThreads, openThread, listMessages, sendMessage, forwardThread, editUnit, actAs } from './messages.js';
 import { courseEdits, courseVersions, addVersion, dropVersion, editCourse, impact, notifyClass, listMaterials, countMaterials, createMaterial, updateMaterial, deleteMaterial, setTas } from './courses.js';
 import { adminAccounts, adminCreateAccount, adminUpdateAccount, adminCreateRole, adminUpdateRole, adminDeleteRole, adminRequests, adminDecide, adminAudit } from './admin.js';
+import { registerCode, register, forgot, reset } from './signup.js';
+import { myRequests, createRequest, cancelRequest } from './apply.js';
+import { mailOn } from './mail.js';
 import { listForms, getForm, createForm, updateForm, deleteForm, respond, editResponse, listResponses, putResponses, visitorUpload } from './forms.js';
 
 
@@ -25,12 +28,16 @@ async function login({ env, req, body }) {
     if (a) await run(env.DB, 'UPDATE accounts SET locked = CASE WHEN fails >= 9 THEN ? END, fails = CASE WHEN fails >= 9 THEN 0 ELSE fails + 1 END WHERE id = ?', new Date(Date.now() + 9e5).toISOString(), a.id);
     fail(401, '帳號或密碼不對');
   }
-  const me = await account(env.DB, a.id); if (!me) fail(403, '這個帳號已經過了有效期限，請聯絡系統管理');
+  if (!(await account(env.DB, a.id))) fail(403, '這個帳號已經過了有效期限，請聯絡系統管理');
   if (a.fails) await run(env.DB, 'UPDATE accounts SET fails = 0, locked = NULL WHERE id = ?', a.id);
+  return signIn(env, req, a.id);
+}
+// 建立登入狀態，並把這個帳號要用的資料一起交回去，畫面不用再等第二個請求
+export async function signIn(env, req, id) {
+  const me = await account(env.DB, id);
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
   const exp = new Date(Date.now() + SESSION_DAYS * 86400e3).toISOString();
-  await run(env.DB, 'INSERT INTO sessions(token_hash, account_id, expires_at) VALUES(?,?,?)', await sha256(token), a.id, exp);
-  // 登入後直接把這個帳號要用的資料一起交回去，畫面不用再等第二個請求
+  await run(env.DB, 'INSERT INTO sessions(token_hash, account_id, expires_at) VALUES(?,?,?)', await sha256(token), id, exp);
   return json(await bootstrap({ env, me }), 200, { 'set-cookie': sessionCookie(token, req) });
 }
 
@@ -61,7 +68,7 @@ export async function bootstrap({ env, me }) {
   ]);
   // 單位自己改過的介紹；常用回覆只給自己看
   const units = {}, own = {}; for (const u of un) { const { tpl, ...d } = parse(u.data, {}); units[u.id] = d; own[u.id] = tpl; }
-  const out = { units, me: null, sources: src.map(s => publicAccount(s)), roles: rl.map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) })), follows: fl.map(r => r.source), unread: unread?.n || 0, perms: Object.fromEntries(PERMS.map(p => [p, me ? scope(me, p) : ''])), now: now(), svForms: sv, school };
+  const out = { units, me: null, sources: src.map(s => publicAccount(s)), roles: rl.map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) })), follows: fl.map(r => r.source), unread: unread?.n || 0, perms: Object.fromEntries(PERMS.map(p => [p, me ? scope(me, p) : ''])), now: now(), svForms: sv, school, signup: mailOn(env) };
   if (isRoot(me)) out.maintenance = mt;
   if (official) out.official = official;
   if (me) { out.me = { ...publicAccount(me, true), tpl: own[me.id] || null, real: me.real ? { id: me.real.id, name: me.real.name } : null }; out.acts = ac; }
@@ -383,6 +390,13 @@ async function deleteEvent({ env, me, params }) {
 export const routes = [
   ['POST', '/api/login', login],
   ['POST', '/api/logout', logout],
+  ['POST', '/api/register/code', registerCode],
+  ['POST', '/api/register', register],
+  ['POST', '/api/forgot', forgot],
+  ['POST', '/api/reset', reset],
+  ['GET', '/api/requests', myRequests],
+  ['POST', '/api/requests', createRequest],
+  ['DELETE', '/api/requests/:id', cancelRequest],
   ['GET', '/api/bootstrap', bootstrap],
   ['PATCH', '/api/me', patchMe],
   ['POST', '/api/me/password', changePassword],
