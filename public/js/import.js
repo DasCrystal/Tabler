@@ -90,7 +90,7 @@ export function toRows(table) {
     // 教務系統一個上課時段一列：課號相同的併成一門課
     let slot = null;
     if (split) {
-      const d = s(16), ps = s(17).split(/[,，、\s]+/).filter(Boolean).map(Number);
+      const d = s(16), ps = [...new Set(s(17).split(/[,，、\s]+/).filter(Boolean).map(Number))]; // 匯出檔偶爾重複寫同一節
       if (d || ps.length) { if (!/^[1-7]$/.test(d) || !ps.length || ps.some(p => !Number.isInteger(p) || p < 1 || p > 14)) return bad(`上課時間看不懂「星期 ${d}、節次 ${s(17)}」`, '星期寫 1 到 7，節次寫 1 到 14、用逗號分開'); slot = [+d, ps, s(18)]; }
       const old = parts.get(id);
       if (old) { if (slot && !old.some(x => String(x) === String(slot))) old.push(slot); return; }
