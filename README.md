@@ -31,6 +31,7 @@
 | `public/js/api.js` | 呼叫後端 |
 | `public/data/codes.json` | 預存的系所與學制代碼、名稱，當作學期設定的建議 |
 | `public/data/org.json` | 組織規程裡的單位名稱與隸屬 |
+| `public/img/icon-sea.svg` | 全站背景的圖示海，由 `tools/icon-sea.py` 從北護圖示集產生 |
 | `dev/server.mjs` | 本機開發伺服器（用 Node 內建的 SQLite 模擬 D1） |
 
 ## 角色與授權

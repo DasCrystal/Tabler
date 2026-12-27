@@ -82,3 +82,8 @@ body[data-down]>:not(#down){display:none!important}
 /* 系所與學制的代碼對應 */
 .cdr{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center}
 @media (max-width:899px){.cdr{grid-template-columns:56px minmax(0,1fr)}.cdr>span{grid-column:2}.cdr>span:empty{display:none}}
+
+/* 圖示海：全站背景，圖由 tools/icon-sea.py 產生。當遮罩用，顏色跟著主題 */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--pri);opacity:.09;-webkit-mask:url(/img/icon-sea.svg) 50% 0/612px 464px;mask:url(/img/icon-sea.svg) 50% 0/612px 464px}
+@media (max-width:899px){body::before{-webkit-mask-size:490px 371px;mask-size:490px 371px}}
+@media print,(forced-colors:active){body::before{display:none}}
