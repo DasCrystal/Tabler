@@ -76,9 +76,10 @@ class NowBoard extends HTMLElement {
     if (!mini) for (let i = 1; i <= P; i++) for (let d = 1; d <= D; d++) if (!used.has(`${d}-${i}`)) h += `<button type="button" class="slot" data-slot="${d}-${i}" tabindex="-1" style="grid-column:${d + 1};grid-row:${i + 1}" aria-label="週${DAY[d]}第 ${i} 節，空堂，找課">${ic('plus', 16)}</button>`;
     const clash = new Map();
     courses.forEach(c => c.slots.forEach(k => clash.set(k, (clash.get(k) || 0) + 1)));
-    courses.forEach((c, n) => c.seg.forEach(s => {
+    const names = [...new Set(courses.map(c => c.name))].sort(); // 同名的課同一個顏色
+    courses.forEach(c => c.seg.forEach(s => {
       const bad = [...c.slots].some(k => clash.get(k) > 1);
-      h += `<button type="button" class="c c${n % 6} ${bad ? 'bad' : ''}" data-course="${esc(c.id)}" style="grid-column:${s.d + 1};grid-row:${s.a + 1}/${s.b + 2}" aria-label="${esc(c.name)}，週${DAY[s.d]} ${s.a} 到 ${s.b} 節${bad ? '，衝堂' : ''}"><b>${esc(c.name)}</b>${mini ? '' : `<span class="s12">${esc(s.room || '')}</span>`}</button>`;
+      h += `<button type="button" class="c c${names.indexOf(c.name) % 9} ${bad ? 'x' : ''}" data-course="${esc(c.id)}" style="grid-column:${s.d + 1};grid-row:${s.a + 1}/${s.b + 2}" aria-label="${esc(c.name)}，週${DAY[s.d]} ${s.a} 到 ${s.b} 節${bad ? '，衝堂' : ''}"><b>${esc(c.name)}</b>${mini ? '' : `<span class="s12">${esc((s.room || '').split(',')[0])}</span>`}</button>`;
     }));
     this.innerHTML = `<div class="board ${mini ? 'mini' : ''}" style="--dn:${D};--pn:${P}">${h}</div>`;
   }

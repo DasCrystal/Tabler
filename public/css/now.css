@@ -1,29 +1,62 @@
-/* 正式版新增的樣式：其餘沿用原型的 style.css */
+/* 正式版新增的樣式：其餘沿用原型的 style.css。直角、不畫邊框和分隔線、字級只用原型的四種 */
 [x-cloak]{display:none!important}
-.dmg{display:contents}
-.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:var(--b1);font-size:13px;margin:2px 4px 2px 0}
-.crs.row{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--b2)}
-.crs .nm,.agm .nm{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer;text-decoration:none}
-.crs .nm:hover,.agm .nm:hover{text-decoration:underline}
 .grow{flex:1}
-.card{border:1px solid var(--b2);border-radius:12px;padding:12px}
-.sheet td,.sheet th{white-space:nowrap}
-.att.files{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
-.att.files .pic{max-width:220px}
-.file{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--b2);border-radius:10px;text-decoration:none;color:inherit}
-.file span{display:flex;flex-direction:column}
-.fng{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:16px}
-.fn{display:flex;gap:12px;align-items:center;padding:14px;border-radius:12px;background:var(--b1);text-decoration:none;color:inherit}
-.fn>span:last-child{display:flex;flex-direction:column}
-.row2{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
-.row2 p{margin:2px 0 0}
-.board.mini{font-size:11px}
-.qf{margin:14px 0}
-.kv{margin:4px 0}
-.idb{display:flex;gap:12px;align-items:flex-start}
-.acc{padding:16px;min-width:280px}
-#meP{max-width:min(360px,92vw)}
-.att .pic{position:relative}
-.att .pic>.ib{position:absolute;top:6px;right:6px;background:var(--b0,#fff)}
-/* 導覽列最右側的「功能」 */
+.nm{font-size:inherit;color:inherit}
+/* 原型用按鈕、這裡用連結的地方：平常不畫底線，滑過才畫 */
+.x :is(.li,.cl,.it),.track a,.agm .nm,.mast a,.mnav a{text-decoration:none}
+.agm .nm{border:0;background:none;padding:0;font-weight:700}
+.agm .nm:hover{text-decoration:underline;text-underline-offset:4px}
 .nav [data-nav=func]{margin-left:auto}
+/* 跑馬燈 */
+.track>span{display:contents}
+.track a{height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+/* 首頁：手機版照位置排，不照原始碼的順序 */
+.x>.q1{order:1}.x>.q2{order:2}.x>.q3{order:3}.x>.q4{order:4}
+/* 訊息：標題橫跨兩欄 */
+.dmg{display:contents}
+.dm>.tbar,.dm>.nada,.mpage>.tbar,.mpage>p{grid-column:1/-1}
+.dm>.tbar,.mpage>.tbar{margin-bottom:0}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:0 4px 0 12px;min-height:36px;background:var(--b2);font-size:var(--t4)}
+span.chip:not(:has(button)){padding-right:12px}
+/* 附件 */
+.att.files{display:flex;flex-wrap:wrap;gap:8px}
+.att.files .pic{width:220px;max-width:100%}
+.file{padding:10px 14px;background:var(--b2);text-decoration:none}
+.file span{display:flex;flex-direction:column}
+.att .pic>.ib{position:absolute;top:8px;right:8px;background:var(--bg);color:var(--ink)}
+/* 留言 */
+.row2{display:flex;gap:12px;align-items:flex-start}
+.row2>div{flex:1}
+.cmt h2{font-size:var(--t2)}
+/* 課表的課程顏色，和原型同一組 */
+.board .c0{background:#a9d3a5}.board .c1{background:#f0d98a}.board .c2{background:#a5d5c4}.board .c3{background:#e6c08a}.board .c4{background:#c0d8dc}.board .c5{background:#d3e2a0}.board .c6{background:#dcc3d8}.board .c7{background:#bcd0ea}.board .c8{background:#efc3b2}
+/* 找課結果：上課時間一段一行 */
+.ctab .t1{display:contents}
+/* 出題 */
+.qc.one{padding:16px 20px 12px}
+.qc.pg{padding:12px 20px;gap:12px;align-items:center}
+.kiw{position:absolute;left:12px;top:12px;z-index:1;pointer-events:none}
+.kiw svg{position:static!important;display:block}
+.stack>.btn,.fmpage .stack>.btn{align-self:flex-start}
+#meP{width:min(340px,calc(100vw - 24px));left:auto}
+#meP .stack>.btn{align-self:stretch}
+#meP fieldset{display:flex;flex-direction:column;gap:8px}
+/* 行程：事件用對話框新增，所以清單用整個寬度；只有一顆按鈕時放在右邊 */
+.agp{grid-template-columns:minmax(0,1fr)}
+.agw{display:flex;flex-direction:column;gap:28px}
+@media (max-width:899px){.agr:not(.own) .df:has(:nth-child(2)){grid-column:auto}}
+/* 標題和內容的距離由頁面的間隔決定 */
+.cpage>.tbar,.tpage>.tbar{margin-bottom:4px}
+.fmpage>.tbar{margin-bottom:0}
+.ttw>.df{gap:8px;align-items:center;flex-wrap:wrap}.ttw>.df h2{margin-right:8px}.ttw>.df .s13{flex:1 0 auto}
+.pk{background:var(--b2)}
+/* 填表單 */
+.fform{max-width:720px;width:100%}
+.fqs{display:flex;flex-direction:column;gap:24px}
+/* 公告下方的按鈕：留言是連結，樣子要和其他按鈕一樣；儲存靠右 */
+.acts a.lk{display:flex;align-items:center;gap:6px;text-decoration:none;color:inherit;font-size:var(--t4)}
+.acts [data-a=save]{margin-left:auto}
+.acts .lk[data-a=save][aria-pressed=true] svg{fill:currentColor;stroke:currentColor}
+/* 帳號管理的表格 */
+.apage .tw table,.sheet table{width:100%;border-spacing:0}
+.apage .tw :is(th,td){text-align:left;padding:4px 12px 4px 0;white-space:nowrap}

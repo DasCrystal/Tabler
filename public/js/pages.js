@@ -93,6 +93,7 @@ export function registerMore(A) {
   const QK = [['short', '簡答'], ['para', '段落'], ['radio', '單選'], ['check', '複選'], ['select', '下拉選單'], ['scale', '量表'], ['date', '日期'], ['time', '時間'], ['slot', '場次（有名額）']];
   A.data('formEdit', () => ({
     f: null, msg: '', QK, renames: {}, n: 0,
+    QI: { short: 'text', para: 'list', radio: 'radio', check: 'box', select: 'down', scale: 'scale', date: 'cal', time: 'clock', slot: 'people' },
     init() { onPage(this, ['form', 'newform'], () => this.load()); },
     async load() {
       const r = this.$store.s.route;
@@ -155,6 +156,14 @@ export function registerMore(A) {
         && (!q.free || [...c.slots].every(k => !used.has(k))) && ws.every(w => c.text.includes(w)));
     },
     get shown() { this.page = Math.min(this.page, Math.max(1, Math.ceil(this.hits.length / this.PG))); return this.hits.slice((this.page - 1) * this.PG, this.page * this.PG); },
+    // 頁碼：頁數多的時候只列頭尾和目前附近，中間用 0 代表省略
+    get nums() {
+      const n = this.page, t = this.pages; if (t <= 7) return Array.from({ length: t }, (_, i) => i + 1);
+      const s = [...new Set([1, t, n - 1, n, n + 1, ...(n < 4 ? [2, 3, 4] : []), ...(n > t - 3 ? [t - 1, t - 2, t - 3] : [])])].filter(x => x > 0 && x <= t).sort((a, b) => a - b);
+      return s.flatMap((x, i) => (i && x - s[i - 1] > 1 ? [0, x] : [x]));
+    },
+    short(t) { const a = (t || '').split(/[、,，]/).filter(Boolean); return a.length > 2 ? `${a.slice(0, 2).join('、')} 等 ${a.length} 位` : a.join('、') || '教師未定'; },
+    range(s) { const P = this.$store.s.school.periods; return `${P[s.a]?.[0] || ''}–${P[s.b]?.[1] || ''}`; },
     get pages() { return Math.max(1, Math.ceil(this.hits.length / this.PG)); },
     clear() { this.q = { kw: '', dept: '', grade: '', type: '', sys: '', day: '', per: '', free: false }; this.page = 1; },
     inPlan(c) { return this.mine.some(x => x.id === c.id); },
@@ -266,7 +275,7 @@ export function registerMore(A) {
       for (const x of [...this.items, ...cls].sort((a, b) => (a.at.length === 10 ? a.at + 'T00:00' : a.at).localeCompare(b.at.length === 10 ? b.at + 'T00:00' : b.at))) { const k = x.at.slice(0, 10); g.has(k) || g.set(k, []); g.get(k).push(x); }
       return [...g].map(([k, l]) => ({ k, l, gaps: this.gaps(l) }));
     },
-    span(x) { if (x.all || x.at.length === 10) return null; const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); const a = m(x.at.slice(11, 16)); return [a, x.e ? m(x.e) : a + 60]; },
+    span(x) { if (x.all || x.at.length === 10) return null; const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); const a = m(x.at.slice(11, 16)); return [a, x.e ? m(x.e) : a]; }, // 沒寫結束時間的只算一個時間點
     // 兩件事之間空出 30 分鐘以上，就可以在中間插入事件
     gaps(l) {
       const out = []; let end = 0;
@@ -274,7 +283,7 @@ export function registerMore(A) {
       return out;
     },
     hhmm(m) { return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; },
-    overlap(x, l) { const s = this.span(x); if (!s) return []; return l.filter(y => y !== x && (() => { const z = this.span(y); return z && z[0] < s[1] && z[1] > s[0]; })()).map(y => y.t); },
+    overlap(x, l) { const s = this.span(x); if (!s || s[0] === s[1]) return []; return l.filter(y => y !== x && (() => { const z = this.span(y); return z && z[0] < z[1] && z[0] < s[1] && z[1] > s[0]; })()).map(y => y.t); },
     newEv(date, start = '', end = '') { if (!this.$store.s.needLogin()) return; this.ev = { id: null, title: '', date: date || today(), start, end, note: '' }; this.msg = ''; this.$refs.ef.showModal(); },
     editEv(x) { this.ev = { ...x.raw }; this.msg = ''; this.$refs.ef.showModal(); },
     async saveEv() {

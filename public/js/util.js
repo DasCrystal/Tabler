@@ -10,11 +10,19 @@ export const rel = t => { const d = at(t), m = (Date.now() - d) / 6e4; return m 
 export const dayName = k => { const x = new Date(k.slice(0, 10) + 'T00:00'); return `${x.getMonth() + 1}/${x.getDate()}（${DAY[x.getDay() || 7]}）`; };
 export const hm = t => (t && t.length > 10 ? t.slice(11, 16) : '');
 export const clock = t => { if (!t) return ''; const d = at(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-export const left = k => { const n = Math.round((new Date(k.slice(0, 10) + 'T00:00') - new Date(today() + 'T00:00')) / 864e5); return n === 0 ? '今天' : n === 1 ? '明天' : n > 0 ? `${n} 天後` : `${-n} 天前`; };
+export const left = k => { const n = Math.round((new Date(k.slice(0, 10) + 'T00:00') - new Date(today() + 'T00:00')) / 864e5); return n === 0 ? '今天' : n === 1 ? '明天' : n > 0 ? `還有 ${n} 天` : `${-n} 天前`; };
 export const size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 export const greet = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? '早安' : h >= 11 && h < 18 ? '午安' : '晚安'; };
-// 列表上只顯示文字，不帶樣式記號
-export const plain = t => String(t || '').replace(/```[\s\S]*?```/g, '').replace(/^[#>\-*\d.|\s[\]x]+/gm, '').replace(/[*_~`|]/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s+/g, ' ').trim();
+// 業務單位的圖示（單位代號 → 圖示名稱）；沒列到的跟著上層單位
+const UNIT_ICON = { registrar: 'doc', reg: 'id', curri: 'book', acad: 'cap', teachdev: 'people', affairs: 'talk', life: 'edit', club: 'star', career: 'bag', evening: 'clock', dorm: 'bed', health: 'med', counsel: 'cmt', general: 'fix', docs: 'file', affairsv: 'bld', cashier: 'money', build: 'fix', asset: 'bld', rnd: 'flask', plan: 'flask', coop: 'people', intl: 'globe', ifp: 'globe', hcare: 'med', incub: 'bag', cc: 'wifi', itteach: 'grid', itsys: 'gear', itnet: 'wifi', library: 'book', libacq: 'book', libcirc: 'book', libinfo: 'search', sec: 'doc', alumni: 'people', hr: 'user2', acct: 'money', pe: 'run', peact: 'run', pevenue: 'run', military: 'shield', esho: 'flask', ext: 'cap', extcont: 'cap', extserv: 'people', pec: 'box', pecexam: 'box', pecadm: 'id', ir: 'table', president: 'send', vp: 'people' };
+export const unitIcon = u => UNIT_ICON[u?.k] || UNIT_ICON[u?.up] || 'bld';
+// 列表上只顯示文字，不帶樣式記號。行首只拿掉真的清單、標題、引言記號，日期和數字要留著
+export const plain = t => String(t || '').replace(/```[\s\S]*?```/g, '')
+  .replace(/^\s*(?:\|?[\s:|-]*-{3,}[\s:|-]*|\*{3,})\s*$/gm, '')
+  .replace(/^\s*(?:(?:#{1,6}|>|\d+\.|[-*](?:\s+\[[ x]\])?)\s+)+/gim, '')
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*|~~|`/g, '').replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+// 一則公告的標題：有寫標題就用標題，沒有就用第一行
+export const headline = t => plain(String(t || '').match(/^#{1,6}\s+.*$/m)?.[0] || String(t || '').split('\n').find(l => l.trim()));
 
 // Markdown：和原型同一套規則（標題、粗體、斜體、刪除線、程式碼、連結、清單、待辦、引言、表格、分隔線）
 export
