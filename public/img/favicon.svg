@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 標準字的 N。底色自帶對比，不受分頁列顏色影響；系統是深色主題時換成亮底深字 -->
+  <style>.b{fill:#0b5d3b}.n{fill:#fff}@media (prefers-color-scheme:dark){.b{fill:#a9d3a3}.n{fill:#0c2119}}</style>
+  <path class="b" d="M0 0H32V32H0Z"/>
+  <path class="n" transform="translate(2 1.42) scale(.2917)" d="M0 0H12V100H0ZM84 0H96V100H84ZM16 0C50 14 75 50 80 100C46 86 21 50 16 0Z"/>
+</svg>
