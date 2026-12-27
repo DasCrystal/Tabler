@@ -14,7 +14,7 @@ export function readGrid(rows) {
     if (!sem) return;
     for (const n of sem.notes) note(n);
     for (const [d, x] of sem.days) {
-      const wd = new Date(d + 'T12:00').getDay(), work = wd > 0 && wd < 6, named = x.ev.filter(e => !/開始|結束|開學/.test(e.t)), off = named.filter(e => e.red && (work || /節|假|元旦|除夕|初[一二三]|紀念|清明|兒童/.test(e.t))); // 週末整欄都是紅字，只算節日
+      const wd = new Date(d + 'T12:00').getDay(), work = wd > 0 && wd < 6, named = x.ev.filter(e => !/開始|結束|開學/.test(e.t)), off = named.filter(e => e.red && (work || /節|假|國慶|元旦|除夕|初[一二三]|紀念|清明|兒童/.test(e.t))); // 週末整欄都是紅字，只算節日
       if ((work && x.red) || off.length) holidays[d] = (off.length ? off : named).map(e => e.t).join('、').slice(0, 40) || '放假日';
       for (const e of x.ev) { add(d, e.t); if (/^開學/.test(e.t)) sem.start ||= d; if (/學期結束/.test(e.t)) sem.over = d; }
     }

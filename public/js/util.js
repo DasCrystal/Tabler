@@ -52,7 +52,7 @@ function md(src){
   return out;
 }
 
-export const monday = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - ((x.getDay() || 7) - 1)); return x; };
+export const weekStart = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - x.getDay()); return x; }; // 學校的週次從週日算到週六
 // 學校設定：伺服器給什麼就是什麼，沒設定的留空
 export function schoolOf(s = {}) {
   const periods = [null, ...Array.from({ length: 14 }, (_, i) => s.periods?.[i] || ['', ''])];

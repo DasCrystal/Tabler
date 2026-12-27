@@ -1,7 +1,7 @@
 // 北護 NOW 前端：Alpine.js 負責狀態與畫面綁定，Web Components 畫重複的區塊，api.js 是唯一的資料通道。
 // 推薦排序、查課、衝堂、行程合併這些計算都在瀏覽器做，後端只提供資料與驗證。
 import { api } from './api.js';
-import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY, monday, schoolOf } from './util.js';
+import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY, weekStart, schoolOf } from './util.js';
 import { openPage, leavePage, askUnit, myCourses } from './course.js';
 import { toast, wireDialogs, ask } from './dlg.js';
 import { openUnits } from './units.js';
@@ -75,8 +75,8 @@ document.addEventListener('alpine:init', () => {
     go(h) { location.hash = h; },
     needLogin() { if (this.me) return true; document.getElementById('dLogin').showModal(); return false; },
     // 週次照行事曆的開學日與結束日算：開學那一週是第 1 週。還沒設定或還沒開學是 0
-    weeks() { const s = this.school; return s?.termStart && s.termEnd ? Math.min(30, Math.max(1, Math.ceil((new Date(s.termEnd + 'T00:00') - monday(s.termStart) + 864e5) / 6048e5))) : 18; },
-    week() { const s = this.school; if (!s?.termStart || today() < s.termStart) return 0; return Math.max(1, Math.min(this.weeks(), Math.floor((Date.now() - monday(s.termStart)) / 6048e5) + 1)); },
+    weeks() { const s = this.school; return s?.termStart && s.termEnd ? Math.min(30, Math.max(1, Math.ceil((new Date(s.termEnd + 'T00:00') - weekStart(s.termStart) + 864e5) / 6048e5))) : 18; },
+    week() { const s = this.school; if (!s?.termStart || today() < s.termStart) return 0; return Math.max(1, Math.min(this.weeks(), Math.floor((Date.now() - weekStart(s.termStart)) / 6048e5) + 1)); },
     termOff() { return !!this.school?.termEnd && today() > this.school.termEnd; },
     inTerm(d) { const s = this.school; return !(s.termStart && d < s.termStart) && !(s.termEnd && d > s.termEnd); },
   });
