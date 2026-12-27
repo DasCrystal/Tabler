@@ -146,6 +146,7 @@ document.addEventListener('alpine:init', () => {
     get okText() { return this.busy ? '請稍候…' : this.mode === 'in' ? '登入' : this.step === 1 ? '寄驗證碼' : this.mode === 'reg' ? '完成註冊' : '重設並登入'; },
     get sid() { return this.id.trim().toLowerCase().replace(/@ntunhs\.edu\.tw$/, ''); },
     show(m) { this.mode = m; this.step = 1; this.msg = this.pw = this.pw2 = this.code = ''; this.$nextTick(() => this.$refs.id.focus()); },
+    have() { if (this.mode === 'reg' ? !/^\d{8,10}$/.test(this.sid) : !this.sid) { this.msg = this.mode === 'reg' ? '請先填學號' : '請先填帳號'; this.$refs.id.focus(); return; } this.msg = ''; this.mail = true; this.step = 2; this.$nextTick(() => this.$refs.code?.focus()); },
     // 一分鐘內不能重寄，按鈕上倒數
     count() { this.wait = 60; const t = setInterval(() => { if (--this.wait <= 0) clearInterval(t); }, 1000); },
     async send() {

@@ -243,7 +243,7 @@
     <label class="fl" x-show="mode==='in'||step===1"><span class="s13" x-text="mode==='reg'?'學號':'帳號'"></span><input class="tin" x-ref="id" x-model="id" autocomplete="username" autocapitalize="none" required></label>
     <template x-if="mode==='in'"><label class="fl"><span class="s13">密碼</span><input class="tin" type="password" x-model="pw" autocomplete="current-password" required></label></template>
     <template x-if="mode!=='in'&&step===2&&mail"><div class="stack">
-      <p x-text="mode==='reg'?`驗證碼已經寄到 ${sid}@ntunhs.edu.tw，10 分鐘內有效。`:'如果這個帳號有信箱，驗證碼已經寄出，10 分鐘內有效。沒有信箱的帳號已經改送申請，請聯絡系統管理者。'"></p>
+      <p x-text="mode==='reg'?`驗證碼已經寄到 ${sid}@ntunhs.edu.tw，一小時內有效。學校的過濾系統可能讓信晚到，可以先關掉視窗，收到後按「已經有驗證碼」繼續。`:'如果這個帳號有信箱，驗證碼已經寄出，一小時內有效。沒有信箱的帳號已經改送申請，請聯絡系統管理者。'"></p>
       <div class="cod"><label class="fl"><span class="s13">驗證碼（六個數字）</span><input class="tin num" x-ref="code" x-model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label><button class="btn" type="button" @click="again()" :disabled="busy||wait>0" x-text="wait>0?`${wait} 秒後可重寄`:'重新寄送'"></button></div>
       <template x-if="mode==='reg'"><div class="stack"><label class="fl"><span class="s13">姓名（留言和訊息會顯示）</span><input class="tin" x-model="name" autocomplete="name" minlength="2" maxlength="20" required></label>
         <div class="f2"><label class="fl"><span class="s13">系所</span><span class="sel"><select x-model="dept"><option value="">先不選</option><template x-for="[k,v] in Object.entries($store.s.school?.depts||{})"><option :value="k" x-text="v"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label>
@@ -254,7 +254,7 @@
     <p class="cl2" role="alert" x-text="msg"></p>
     <button class="btn dk" type="submit" x-show="mail||step===1||mode==='in'" :disabled="busy" x-text="okText"></button>
     <div class="df" x-show="mode==='in'"><button class="btn grow" type="button" x-show="$store.s.signup" @click="show('reg')">學生註冊</button><button class="btn grow" type="button" @click="show('fg')">忘記密碼</button></div>
-    <div class="df" x-show="mode!=='in'"><button class="btn grow" type="button" @click="show('in')">回到登入</button></div>
+    <div class="df" x-show="mode!=='in'"><button class="btn grow" type="button" x-show="step===1" @click="have()">已經有驗證碼</button><button class="btn grow" type="button" @click="show('in')">回到登入</button></div>
     <p class="s13" x-show="mode==='in'">老師、職員、單位和社團的帳號由系統管理者建立。</p>
   </div></form>
 </dialog>

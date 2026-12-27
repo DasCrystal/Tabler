@@ -5,7 +5,7 @@ import { mailOn, sendMail } from './mail.js';
 import { readSchool } from './school.js';
 import { signIn } from './routes.js';
 
-const SCHOOL = 'ntunhs.edu.tw', SID = /^\d{8,10}$/, MINUTES = 10;
+const SCHOOL = 'ntunhs.edu.tw', SID = /^\d{8,10}$/, MINUTES = 60; // 學校的過濾主機可能讓信晚到，所以給一小時
 const mailOf = a => a.email || (a.role === 'student' && SID.test(a.id) ? `${a.id}@${SCHOOL}` : null);
 const later = ms => new Date(Date.now() + ms).toISOString();
 
@@ -20,12 +20,13 @@ async function limit(env, req, id) {
 }
 async function sendCode(env, kind, id, to) {
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), what = kind === 'reg' ? '註冊' : '重設密碼';
-  await run(env.DB, 'INSERT INTO codes(id, kind, hash, tries, expires_at) VALUES(?1,?2,?3,0,?4) ON CONFLICT(id, kind) DO UPDATE SET hash = ?3, tries = 0, expires_at = ?4', id, kind, await sha256(`${kind}:${id}:${code}`), later(MINUTES * 6e4));
+  // 重寄時前幾封的驗證碼還能用：信可能不照順序到
+  await run(env.DB, `INSERT INTO codes(id, kind, hash, tries, expires_at) VALUES(?1,?2,?3,0,?4) ON CONFLICT(id, kind) DO UPDATE
+    SET hash = CASE WHEN expires_at > ?5 THEN substr(?3 || ' ' || hash, 1, 324) ELSE ?3 END, tries = 0, expires_at = ?4`, id, kind, await sha256(`${kind}:${id}:${code}`), later(MINUTES * 6e4), now());
   try {
-    await sendMail(env, { to, subject: `北護 NOW ${what}驗證碼 ${code}`, text: `${id} 你好：\n\n你的北護 NOW ${what}驗證碼是 ${code}，${MINUTES} 分鐘內有效。\n\n如果不是你本人操作，請不用理會這封信，也不要把驗證碼告訴別人。\n\n北護 NOW 是系統分析課程的期末專題，不是北護官方網站。這封信由系統自動寄出。\n` });
+    await sendMail(env, { to, subject: `NOW ${what}驗證碼 ${code}`, text: `${id} 你好：\n\n你的 NOW ${what}驗證碼是 ${code}，一小時內有效。\n\n如果不是你本人操作，請不用理會這封信，也不要把驗證碼告訴別人。\n\n北護 NOW 是系統分析課程的期末專題，不是北護官方網站。這封信由系統自動寄出。\n` });
   } catch (e) {
     console.error('寄信失敗', e.message);
-    await run(env.DB, 'DELETE FROM codes WHERE id = ? AND kind = ?', id, kind);
     fail(502, '驗證信寄不出去，請稍後再試');
   }
 }
@@ -33,7 +34,8 @@ async function sendCode(env, kind, id, to) {
 async function useCode(env, kind, id, code) {
   const c = await one(env.DB, 'UPDATE codes SET tries = tries + 1 WHERE id = ? AND kind = ? AND tries < 5 AND expires_at > ? RETURNING hash', id, kind, now());
   if (!c) fail(400, '驗證碼已經失效，請重新寄一次');
-  if (!timingSafeEqual(c.hash, await sha256(`${kind}:${id}:${code}`))) fail(400, '驗證碼不對');
+  const h = await sha256(`${kind}:${id}:${code}`);
+  if (!c.hash.split(' ').some(x => timingSafeEqual(x, h))) fail(400, '驗證碼不對');
   if (!(await run(env.DB, 'DELETE FROM codes WHERE id = ? AND kind = ? AND hash = ?', id, kind, c.hash)).meta.changes) fail(400, '驗證碼已經用過了');
 }
 const codeIn = b => { const c = str(b.code, '驗證碼', { max: 10, min: 1 }); if (!/^\d{6}$/.test(c)) fail(400, '驗證碼是六個數字'); return c; };

@@ -95,9 +95,9 @@ jobs:
           curl -sf -c n.txt -H "$json" -d "$(reg $c 王小明)" $api/register | grep -q '"role":"student"'
           test "$(st -H "$json" -d "$(reg $c 王小明)" $api/register)" = 409
           # 忘記密碼：不存在的帳號回應一樣；重設後舊的登入失效
-          test "$(curl -s -H "$json" -d '{"id":"nobody"}' $api/forgot)" = '{"ok":true,"mail":true,"minutes":10}'
+          test "$(curl -s -H "$json" -d '{"id":"nobody"}' $api/forgot)" = '{"ok":true,"mail":true,"minutes":60}'
           curl -sf -b a.txt -X PATCH -H "$json" -d '{"email":"t1@example.com"}' $api/admin/accounts/t1
-          test "$(curl -s -H "$json" -d '{"id":"t1"}' $api/forgot)" = '{"ok":true,"mail":true,"minutes":10}'
+          test "$(curl -s -H "$json" -d '{"id":"t1"}' $api/forgot)" = '{"ok":true,"mail":true,"minutes":60}'
           sleep 1; grep -q '^寄給 t1@example.com' dev/.data/mail.txt
           curl -sf -H "$json" -d "{\"id\":\"t1\",\"code\":\"$(code)\",\"password\":\"NewPass20266\"}" $api/reset >/dev/null
           test "$(st -b f.txt $api/timetables)" = 401

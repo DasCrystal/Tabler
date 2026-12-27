@@ -3,6 +3,12 @@
 const enc = new TextEncoder(), dec = new TextDecoder();
 export const mailOn = env => !!(env.DEV_MAIL || (env.SMTP_USER && env.SMTP_PASS));
 
+// 內文用 quoted-printable：純文字信用 base64 容易被當成垃圾信
+const qp = s => s.split('\n').map(l => {
+  const out = ['']; let i = 0;
+  for (const c of enc.encode(l)) { const x = (c > 32 && c < 127 && c !== 61 && c !== 46) || c === 32 ? String.fromCharCode(c) : `=${c.toString(16).toUpperCase().padStart(2, '0')}`; if (out[i].length + x.length > 72) { out[i] += '='; out[++i] = ''; } out[i] += x; }
+  return out.join('\r\n').replace(/ $/, '=20');
+}).join('\r\n');
 const b64 = s => { let t = ''; for (const c of enc.encode(s)) t += String.fromCharCode(c); return btoa(t); };
 // 標題有中文：每段最多 14 個字，避免超過一行的長度限制
 const head = s => (s.match(/.{1,14}/gsu) || []).map(x => `=?UTF-8?B?${b64(x)}?=`).join('\r\n ');
@@ -35,9 +41,9 @@ export async function sendMail(env, { to, subject, text }) {
     await say(`RCPT TO:<${to}>`, ['250', '251'], '收件人');
     await say('DATA', ['354'], '內容');
     const msg = [
-      `From: ${head('北護 NOW')} <${from}>`, `To: <${to}>`, `Subject: ${head(subject)}`, `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
-      `Message-ID: <${crypto.randomUUID()}@${from.split('@')[1]}>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', 'Auto-Submitted: auto-generated',
-      '', ...b64(text).match(/.{1,76}/g), '.',
+      `From: NOW <${from}>`, `To: <${to}>`, `Subject: ${head(subject)}`, `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
+      'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: quoted-printable', 'Auto-Submitted: auto-generated',
+      '', qp(text), '.',
     ];
     await say(msg.join('\r\n'), ['250'], '送出');
     await wr.write(enc.encode('QUIT\r\n')).catch(() => { });
