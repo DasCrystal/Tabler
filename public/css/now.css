@@ -83,6 +83,11 @@ body[data-down]>:not(#down){display:none!important}
 .cdr{display:grid;grid-template-columns:56px minmax(0,1fr) minmax(0,1fr);gap:4px 12px;align-items:center}
 @media (max-width:899px){.cdr{grid-template-columns:56px minmax(0,1fr)}.cdr>span{grid-column:2}.cdr>span:empty{display:none}}
 
+/* 寬版對話框：標題和按鈕固定，中間的內容自己捲動。矮視窗也要捲得到底 */
+.wdlg>form,.wdlg>div{min-height:0;max-height:calc(100dvh - 56px)}
+.wdlg .dlgs{min-height:0}
+#shB{overflow-y:auto}
+
 /* 圖示海：全站背景，圖由 tools/icon-sea.py 產生。當遮罩用，顏色跟著主題 */
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--pri);opacity:.09;-webkit-mask:url(/img/icon-sea.svg) 50% 0/612px 464px;mask:url(/img/icon-sea.svg) 50% 0/612px 464px}
 @media (max-width:899px){body::before{-webkit-mask-size:490px 371px;mask-size:490px 371px}}
