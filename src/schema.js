@@ -54,4 +54,14 @@ export const MIGRATIONS = [
     'CREATE TABLE IF NOT EXISTS course_edits (id TEXT PRIMARY KEY, data TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL)', // 單獨修改過的課程
     'CREATE TABLE IF NOT EXISTS course_versions (n INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, by TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL)', // 每次匯入後的差異
   ]],
+  [3, [ // 表單改成一列題目，加上審核、承辦人、單位自己的欄位與回覆
+    'ALTER TABLE responses ADD COLUMN no INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE responses ADD COLUMN own TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE responses ADD COLUMN reply TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE responses ADD COLUMN x TEXT NOT NULL DEFAULT '{}'",
+    'ALTER TABLE responses ADD COLUMN was TEXT', // 取消前的狀態
+    'ALTER TABLE responses ADD COLUMN gone INTEGER NOT NULL DEFAULT 0', // 刪掉的先收起來，七天後清掉
+    'CREATE TABLE IF NOT EXISTS form_done (form_id TEXT, account_id TEXT, PRIMARY KEY(form_id, account_id))', // 不記名表單只記誰填過，和答案分開
+    'CREATE INDEX IF NOT EXISTS responses_who ON responses(account_id)',
+  ]],
 ];

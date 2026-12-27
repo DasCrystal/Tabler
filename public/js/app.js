@@ -4,11 +4,12 @@ import { api } from './api.js';
 import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY } from './util.js';
 import { openPage, leavePage, askUnit, myCourses } from './course.js';
 import { toast, wireDialogs } from './dlg.js';
+import { openForms, leaveForms, fSt, dt } from './forms.js';
 import './components.js';
 
 const KINDNAME = { 校內: '校內單位', 社團: '社團', 合作單位: '合作單位' };
 const ROLENAME = { student: '學生', teacher: '老師', ta: '助教', staff: '職員', unit: '業務單位', club: '社團', coop: '合作單位', root: 'root' };
-window.NOW = { esc, ic, md, rel, dayName, hm, left, clock, size, plain, headline, unitIcon, DAY, ROLENAME };
+window.NOW = { esc, ic, md, rel, dayName, hm, left, clock, size, plain, headline, unitIcon, DAY, ROLENAME, fSt, dt };
 
 document.addEventListener('alpine:init', () => {
   const A = window.Alpine;
@@ -16,7 +17,7 @@ document.addEventListener('alpine:init', () => {
   // ---------- 全站狀態 ----------
   A.store('s', {
     ready: false, me: null, perms: {}, sources: {}, roles: [], follows: [], unread: 0,
-    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, gen: 0,
+    school: null, org: [], route: { page: 'home', arg: '', sub: '' }, dayNote: '', draft: '', busy: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
     can(p) { return !!this.perms[p]; },
@@ -34,7 +35,7 @@ document.addEventListener('alpine:init', () => {
     },
     // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
     use(b) {
-      Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread });
+      Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms });
       this.sources = Object.fromEntries(b.sources.map(s => [s.id, s]));
       this.applyPrefs();
       this.ready = true;
@@ -68,8 +69,8 @@ document.addEventListener('alpine:init', () => {
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     window.scrollTo(0, 0);
   };
-  // 找課與課表是獨立的模組，進到那幾頁才載入
-  const course = () => { const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); };
+  // 找課、課表與表單是獨立的模組，進到那幾頁才載入
+  const course = () => { const s = A.store('s'), p = s.route.page; if (p !== 'timetable') leavePage(); if (s.ready && ['courses', 'timetable', 'shared'].includes(p)) openPage(s.route); leaveForms(s.route); if (s.ready && ['forms', 'form', 'newform'].includes(p)) openForms(s.route); };
   addEventListener('hashchange', () => { route(); course(); }); addEventListener('now:reload', course); route();
   A.store('s').load().catch(e => A.store('s').err(e));
 
@@ -133,15 +134,16 @@ document.addEventListener('alpine:init', () => {
   const feedPage = () => ({
     tab: 'all', posts: [], next: '', loading: false, forms: [], seq: 0,
     async init() {
-      this.$watch('$store.s.route.page', p => p === 'feed' && this.reset());
+      const go = () => { const r = this.$store.s.route; if (r.page !== 'feed') return; if (r.arg === 'forms') this.tab = 'forms'; else if (this.tab === 'forms') this.tab = 'all'; this.reset(); };
+      this.$watch('$store.s.route', go);
       window.addEventListener('now:reload', () => { if (!this.$store.s.me && this.tab !== 'forms') this.tab = 'all'; this.posts = []; if (this.$store.s.route.page === 'feed') this.reset(); });
-      if (this.$store.s.route.page === 'feed') this.reset();
+      go();
       window.addEventListener('now:posted', () => this.reset());
       const io = new IntersectionObserver(es => es[0].isIntersecting && this.more(), { rootMargin: '600px' });
       io.observe(this.$refs.end);
     },
-    setTab(t) { this.tab = t; this.reset(); },
-    async reset() { this.seq++; this.loading = false; this.posts = []; this.next = ''; if (this.tab === 'forms') { this.forms = (await api.forms()).open; return; } await this.more(); },
+    setTab(t) { this.tab = t; history.replaceState(history.state, '', t === 'forms' ? '#feed/forms' : '#feed'); this.reset(); },
+    async reset() { this.seq++; this.loading = false; this.posts = []; this.next = ''; if (this.tab === 'forms') { try { this.forms = (await api.forms()).open.filter(f => fSt(f) === '開放中'); } catch (e) { this.$store.s.err(e); } return; } await this.more(); },
     async more() {
       const s = this.$store.s;
       if (!s.ready || this.loading || this.next === null || this.tab === 'forms' || s.route.page !== 'feed') return;
@@ -199,10 +201,11 @@ document.addEventListener('alpine:init', () => {
     blank() { return { md: '', g: ['生', '職'], dept: '', grade: '', tr: '', date: '', start: '', end: '', t: '', dl: '', pin: false, pinText: '', pinEnd: '', link: '', formId: '' }; },
     init() { window.addEventListener('now:compose', e => this.open(e.detail)); this.f = this.blank(); },
     async open(p) {
-      p = p?.id ? p : null; // 發布新公告時沒有帶公告進來
+      const fo = p?.form; p = p?.id ? p : null; // 發布新公告時沒有帶公告進來；從表單頁過來會帶表單
       this.edit = p; this.msg = ''; this.att = p ? p.att.filter(a => a.id) : [];
       this.f = p ? { md: p.md, g: p.aud ? [...p.aud.g] : ['生', '職', '外'], dept: p.aud?.dept || '', grade: p.aud?.grade || '', tr: p.aud?.tr || '', date: p.ev?.at.slice(0, 10) || '', start: hm(p.ev?.at), end: p.ev?.end || '', t: p.ev?.t || '', dl: p.dl || '', pin: !!p.pin, pinText: p.pin || '', pinEnd: p.pinEnd || '', link: p.link || '', formId: p.formId || '' } : this.blank();
-      try { this.forms = (await api.forms()).mine; } catch { this.forms = []; }
+      try { this.forms = (await api.forms()).mine.filter(f => fSt(f) !== '草稿' || f.id === this.f.formId); } catch { this.forms = []; }
+      if (fo) Object.assign(this.f, { formId: fo.id, md: '### ' + fo.title + '\n', dl: (fo.close || '').slice(0, 10), g: fo.aud ? [...fo.aud.g] : ['生', '職', '外'], dept: fo.aud?.dept || '', grade: fo.aud?.grade || '', tr: fo.aud?.tr || '' });
       this.$root.showModal();
     },
     async files(e) {
@@ -242,7 +245,7 @@ document.addEventListener('alpine:init', () => {
       const G = [
         ['每天會用到', [['feed', '校園動態', '#feed', '公告 貼文 社團 活動'], ['msg', '訊息', '#messages', '聊天 私訊 詢問 問單位'], ['cal', '行程', '#agenda', '行事曆 日曆 校曆 截止 考試'], s.can('post') && ['edit', '發布公告', '@compose', '發文 貼文']]],
         ['課程', [['search', '找課', '#courses', '查課 選課 通識 教室 老師 空堂'], me && ['grid', '課表', '#timetable', '排課 預選 空堂 衝堂 分享'], me && ['folder', '教材', '#mats', '講義 投影片 筆記']]],
-        ['辦事', [['form', '表單', '#forms', '填寫 報名 申請 問卷 回覆'], s.can('form') && ['plus', '建立表單', '#newform', '問卷 報名'], ['people', '服務與單位', '#service', '處室 電話 分機 請假 報修 成績單'], s.can('root') && ['shield', '帳號與授權', '#admin', '權限 身分組 root']]],
+        ['辦事', [['doc', '開放中的表單', '#feed/forms', '填寫 報名 申請 問卷'], ['form', '我的表單', '#forms', '報名 問卷 申請 試算表 回覆'], s.can('form') && ['plus', '建立表單', '#newform', '問卷 報名'], ['people', '服務與單位', '#service', '處室 電話 分機 請假 報修 成績單'], s.can('root') && ['shield', '帳號與授權', '#admin', '權限 身分組 root']]],
         ['依單位找', s.org.filter(u => !u.up).map(u => [unitIcon(u), u.name, '#unit/' + u.id, s.org.filter(c => c.up === u.k).map(c => c.name).join(' ')])],
       ];
       return G.map(([n, l]) => [n, l.filter(x => x && (!t || nf(x[1] + x[3]).includes(t)))]).filter(x => x[1].length);

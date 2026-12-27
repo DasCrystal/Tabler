@@ -32,8 +32,11 @@ jobs:
           curl -sf http://127.0.0.1:8788/ | grep -q '北護 NOW'
           # 表單的名額統計不能帶出別人填的文字：註冊組建表單、學生填電話，訪客讀表單時看不到
           curl -sf -c r.txt -H 'content-type: application/json' -d '{"id":"reg","password":"DemoPass2026"}' http://127.0.0.1:8788/api/login
-          form=$(curl -sf -b r.txt -H 'content-type: application/json' -d '{"title":"檢查","status":"open","aud":{"g":["生","職","外"]},"spec":{"desc":"","secs":[{"t":"","qs":[{"id":"a","k":"short","t":"電話"},{"id":"b","k":"slot","t":"梯次","opts":[{"t":"甲","cap":2}]}]}]}}' http://127.0.0.1:8788/api/forms | sed 's/.*"id":"\(f[0-9a-z]*\)","owner".*/\1/')
-          curl -sf -b c.txt -H 'content-type: application/json' -d '{"data":{"a":"0912345678","b":"甲"}}' "http://127.0.0.1:8788/api/forms/$form/responses"
+          form=$(curl -sf -b r.txt -H 'content-type: application/json' -d '{"title":"檢查","status":"open","aud":{"g":["生","職","外"]},"q":[{"id":"a","k":"short","t":"電話"},{"id":"b","k":"slot","t":"梯次","opts":["甲|1"]}]}' http://127.0.0.1:8788/api/forms | sed 's/^{"id":"\([0-9a-z]*\)".*/\1/')
+          curl -sf -b c.txt -H 'content-type: application/json' -d '{"a":{"a":"0912345678","b":"甲"}}' "http://127.0.0.1:8788/api/forms/$form/responses"
+          # 名額滿了就不能再送，訪客也看不到別人的回覆
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"a":{"b":"甲"},"who":{"name":"訪客"}}' "http://127.0.0.1:8788/api/forms/$form/responses")" = 409
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8788/api/forms/$form/responses")" = 401
           curl -sf "http://127.0.0.1:8788/api/forms/$form" > form.json
           grep -q '"甲":1' form.json
           ! grep -q 0912345678 form.json

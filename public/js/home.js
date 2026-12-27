@@ -1,4 +1,5 @@
 // 首頁：依身分排四塊內容，由上往下是「現在、接下來、新消息、對話」；學生另外有畢業學分。
+import { pend, formHref } from './forms.js';
 import { api } from './api.js';
 import { esc, ic, plain, headline, rel, dayName, left, today, ymd, DAY } from './util.js';
 import { myCourses, gradNow, settled } from './course.js';
@@ -52,11 +53,11 @@ async function visitor(s) {
 
 async function source(s) { // 業務單位、社團、合作單位
   const [th, my, fs, ag] = await Promise.all([api.threads(), api.posts({ filter: 'mine', limit: 3 }), api.forms(), agenda(s)]);
-  const td = th.threads.filter(toDo), fp = fs.mine.filter(f => f.pending).slice(0, 2), u = s.org.find(x => x.id === s.me.id);
+  const td = th.threads.filter(toDo), fp = fs.mine.map(f => ({ ...f, pending: pend(f) })).filter(f => f.pending).slice(0, 2), u = s.org.find(x => x.id === s.me.id);
   const W = { 生: '學生', 職: '教職員', 外: '校外' };
   const duty = u ? [...(u.sv || []).map(v => li([...(v.who || '')].map(x => W[x]).join(' '), `<b>${esc(v.t)}</b>`, '#unit/' + esc(u.id))), ...(u.up ? [] : s.org.filter(c => c.up === u.k).map(c => li('所屬', `<b>${esc(c.name)}</b>`, '#unit/' + esc(c.id))))].slice(0, 4) : null;
   return [
-    qh('要處理的事', '#messages', td.length ? `${td.length} 則待回` : '') + qb([...td.slice(0, fp.length ? 2 : 3).map(talk), ...fp.map(f => `<a class="it" href="#form/${esc(f.id)}/responses"><i aria-hidden="true">${ic('form')}</i><span><span class="b">${esc(f.title)}</span><span class="s13">${f.pending} 筆待處理</span></span></a>`)], '訊息都回完了，表單也沒有待處理的回覆。'),
+    qh('要處理的事', '#messages', td.length ? `${td.length} 則待回` : '') + qb([...td.slice(0, fp.length ? 2 : 3).map(talk), ...fp.map(f => `<a class="it" href="${formHref(f.id, 'responses')}"><i aria-hidden="true">${ic('form')}</i><span><span class="b">${esc(f.title)}</span><span class="s13">${f.pending} 筆待處理</span></span></a>`)], '訊息都回完了，表單也沒有待處理的回覆。'),
     qh('我們的公告', '#feed', '全部動態') + `<div class="qb">${my.posts.slice(0, 3).map(p => li(p.pin ? `${dayName(p.pinEnd).split('（')[0]} 下架` : rel(p.at), `<b>${esc(headline(p.md))}</b>`, '#post/' + esc(p.id))).join('') || '<p>還沒有公告。發布後，這裡會顯示下架日期。</p>'}${s.can('post') ? `<button class="btn qcta" type="button" data-act="compose">${ic('plus')}發布公告</button>` : ''}</div>`,
     ag,
     duty ? qh('我們負責的事', '#unit/' + esc(u.id), '修改說明') + qb(duty, '還沒有列出服務。') : news(s, (await api.posts({ limit: 30 })).posts, '校園動態'),

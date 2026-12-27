@@ -57,8 +57,13 @@ export async function handle(req, env) {
 
 export default {
   fetch: (req, env) => handle(req, env),
-  // 每天清掉過期的登入狀態
+  // 每天清掉過期的登入狀態，和刪除超過七天的表單與回覆
   async scheduled(_e, env) {
     await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(new Date().toISOString()).run();
+    const old = new Date(Date.now() - 7 * 864e5).toISOString();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM responses WHERE (gone = 1 AND updated_at < ?1) OR form_id IN (SELECT id FROM forms WHERE status = 'gone' AND updated_at < ?1)").bind(old),
+      env.DB.prepare("DELETE FROM forms WHERE status = 'gone' AND updated_at < ?").bind(old),
+    ]);
   },
 };

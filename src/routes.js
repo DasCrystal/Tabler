@@ -2,14 +2,11 @@
 import {
   fail, json, now, newId, parse, str, date, time, url, list, audience,
   scope, can, need, needLogin, sees, hashPassword, checkPassword, sha256,
-  sessionCookie, SESSION_DAYS, publicAccount, PERMS, SCOPES, SOURCE_ROLES, COOKIE, readCookie,
+  sessionCookie, SESSION_DAYS, publicAccount, PERMS, SCOPES, SOURCE_ROLES, COOKIE, readCookie, all, one, run, inList,
 } from './lib.js';
+import { listForms, getForm, createForm, updateForm, deleteForm, respond, editResponse, listResponses, putResponses, visitorUpload } from './forms.js';
 
-const all = async (db, sql, ...a) => (await db.prepare(sql).bind(...a).all()).results;
-const one = (db, sql, ...a) => db.prepare(sql).bind(...a).first();
-const run = (db, sql, ...a) => db.prepare(sql).bind(...a).run();
 const audit = (db, actor, action, detail = '') => run(db, 'INSERT INTO audit(at,actor,action,detail) VALUES(?,?,?,?)', now(), actor, action, detail);
-const inList = n => Array(n).fill('?').join(',');
 
 // ---------- 帳號與登入 ----------
 async function login({ env, req, body }) {
@@ -37,6 +34,8 @@ async function bootstrap({ env, me }) {
   const sources = await all(db, `SELECT id,name,ini,color,role,kind,unit,meta FROM accounts WHERE role IN (${inList(SOURCE_ROLES.length)}) AND active = 1 AND role != 'root'`, ...SOURCE_ROLES);
   const roles = (await all(db, 'SELECT * FROM roles')).map(r => ({ k: r.k, name: r.name, descr: r.descr, perms: parse(r.perms, {}) }));
   const out = { me: null, sources: sources.map(s => publicAccount(s)), roles, follows: [], unread: 0, perms: {}, now: now() };
+  // 單位把哪份表單接到哪項服務
+  out.svForms = await all(db, "SELECT id, owner AS by, json_extract(spec, '$.sv') AS sv FROM forms WHERE status = 'open' AND json_extract(spec, '$.sv') != '' AND json_extract(spec, '$.lazy') IS NULL");
   if (me) {
     out.me = publicAccount(me, true);
     out.perms = Object.fromEntries(PERMS.map(p => [p, scope(me, p)]));
@@ -76,8 +75,8 @@ async function changePassword({ env, me, body, req }) {
 
 // ---------- 附件（存在 D1，每塊 1 MB，不用 R2） ----------
 const MEDIA_MAX = 10 * 1024 * 1024, CHUNK = 1000 * 1000;
-async function upload({ env, me, req }) {
-  needLogin(me);
+async function upload({ env, me, req, url: u }) {
+  const owner = me ? me.id : await visitorUpload(env, u.searchParams.get('form'));
   const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
   const name = decodeURIComponent(req.headers.get('x-file-name') || 'file').slice(0, 120);
   if (Number(req.headers.get('content-length') || 0) > MEDIA_MAX) fail(413, '檔案不能超過 10 MB');
@@ -87,7 +86,7 @@ async function upload({ env, me, req }) {
   if (/(html|javascript|xml|svg)/i.test(type)) fail(400, '不接受這種檔案');
   const id = newId('m'), st = [];
   for (let i = 0, n = 0; i < buf.byteLength; i += CHUNK, n++) st.push(env.DB.prepare('INSERT INTO media_chunks(media_id, n, data) VALUES(?,?,?)').bind(id, n, buf.slice(i, i + CHUNK).buffer));
-  st.push(env.DB.prepare('INSERT INTO media(id,owner,name,type,size,created_at) VALUES(?,?,?,?,?,?)').bind(id, me.id, name, type, buf.byteLength, now()));
+  st.push(env.DB.prepare('INSERT INTO media(id,owner,name,type,size,created_at) VALUES(?,?,?,?,?,?)').bind(id, owner, name, type, buf.byteLength, now()));
   await env.DB.batch(st);
   return { id, name, type, size: buf.byteLength, url: '/media/' + id };
 }
@@ -117,12 +116,12 @@ async function ownMedia(db, me, ids, { media = false } = {}) {
 function postOut(p, me, extra = {}) {
   return {
     id: p.id, author: p.author, at: p.at, md: p.md, aud: parse(p.aud, null), ev: parse(p.ev, null), dl: p.dl,
-    pin: p.pin, pinEnd: p.pin_end, link: p.link, formId: p.form_id, att: parse(p.att, []), fixedAt: p.fixed_at,
+    pin: p.pin, pinEnd: p.pin_end, link: p.link, formId: p.form_id, formTitle: p.form_title || '', att: parse(p.att, []), fixedAt: p.fixed_at,
     likes: p.likes0 + (p.n_like || 0), comments: p.n_cm || 0,
     liked: !!p.my_like, saved: !!p.my_save, marked: !!p.my_mark, mine: !!me && me.id === p.author, ...extra,
   };
 }
-const POST_COLS = `p.*, (SELECT COUNT(*) FROM likes WHERE post_id = p.id) n_like, (SELECT COUNT(*) FROM comments WHERE post_id = p.id) n_cm,
+const POST_COLS = `p.*, (SELECT title FROM forms WHERE id = p.form_id AND status NOT IN ('draft', 'gone')) form_title, (SELECT COUNT(*) FROM likes WHERE post_id = p.id) n_like, (SELECT COUNT(*) FROM comments WHERE post_id = p.id) n_cm,
   EXISTS(SELECT 1 FROM likes WHERE post_id = p.id AND account_id = ?1) my_like, EXISTS(SELECT 1 FROM saves WHERE post_id = p.id AND account_id = ?1) my_save,
   EXISTS(SELECT 1 FROM marks WHERE post_id = p.id AND account_id = ?1) my_mark`;
 
@@ -469,183 +468,6 @@ async function deleteMaterial({ env, me, params }) {
   return { ok: true };
 }
 
-// ---------- 表單 ----------
-export const QKINDS = ['short', 'para', 'radio', 'check', 'select', 'scale', 'date', 'time', 'slot'];
-function formSpec(s) {
-  if (!s || typeof s !== 'object') fail(400, '表單格式不對');
-  const secs = list(s.secs, '分頁', 20);
-  if (!secs.length) fail(400, '表單至少要有一頁');
-  const ids = new Set();
-  return {
-    desc: str(s.desc, '說明', { max: 3000 }) || '',
-    secs: secs.map((sec, si) => ({
-      t: str(sec.t, `第 ${si + 1} 頁的標題`, { max: 80 }) || '',
-      next: sec.next ?? null,
-      qs: list(sec.qs, '題目', 60).map((q, qi) => {
-        const id = str(q.id, '題目代號', { max: 20, min: 1 });
-        if (ids.has(id)) fail(400, '題目代號重複'); ids.add(id);
-        if (!QKINDS.includes(q.k)) fail(400, '題型不對');
-        const out = { id, k: q.k, t: str(q.t, `第 ${si + 1} 頁第 ${qi + 1} 題`, { max: 200, min: 1 }), req: !!q.req, help: str(q.help, '題目說明', { max: 500 }) || '' };
-        if (['radio', 'check', 'select', 'slot'].includes(q.k)) {
-          out.opts = list(q.opts, '選項', 100).map(o => typeof o === 'string' ? { t: str(o, '選項', { max: 120, min: 1 }) } : { t: str(o.t, '選項', { max: 120, min: 1 }), cap: o.cap ? Math.max(1, Math.min(9999, Number(o.cap) | 0)) : undefined, go: o.go ?? undefined });
-          if (!out.opts.length) fail(400, `「${out.t}」至少要有一個選項`);
-          if (new Set(out.opts.map(o => o.t)).size !== out.opts.length) fail(400, `「${out.t}」有重複的選項`);
-        }
-        if (q.k === 'scale') { out.min = q.min === 0 ? 0 : 1; out.max = Math.max(2, Math.min(10, Number(q.max) || 5)); }
-        return out;
-      }),
-    })),
-  };
-}
-const formOut = (f, extra = {}) => ({ id: f.id, owner: f.owner, ownerName: f.oname, title: f.title, spec: parse(f.spec, {}), aud: parse(f.aud, null), openFrom: f.open_from, openTo: f.open_to, status: f.status, limitOne: !!f.limit_one, createdAt: f.created_at, updatedAt: f.updated_at, ...extra });
-const isOpen = f => f.status === 'open' && (!f.open_from || f.open_from <= now().slice(0, 10)) && (!f.open_to || f.open_to >= now().slice(0, 10));
-
-async function listForms({ env, me }) {
-  const db = env.DB, mid = me?.id || '';
-  const rows = await all(db, `SELECT f.*, a.name oname, (SELECT COUNT(*) FROM responses WHERE form_id = f.id) n,
-      (SELECT id FROM responses WHERE form_id = f.id AND account_id = ?1 LIMIT 1) my FROM forms f LEFT JOIN accounts a ON a.id = f.owner ORDER BY f.updated_at DESC`, mid);
-  const mine = [], filled = [], open = [];
-  for (const f of rows) {
-    if (f.owner === mid) mine.push(formOut(f, { responses: f.n }));
-    else if (f.my) filled.push(formOut(f, { myResponse: f.my }));
-    if (f.owner !== mid && isOpen(f) && sees(me, parse(f.aud, null), f.owner)) open.push(formOut(f));
-  }
-  return { mine, filled, open, canCreate: can(me, 'form') };
-}
-async function getForm({ env, me, params }) {
-  const f = await one(env.DB, 'SELECT f.*, a.name oname FROM forms f LEFT JOIN accounts a ON a.id = f.owner WHERE f.id = ?', params.id);
-  if (!f || (f.owner !== me?.id && (!sees(me, parse(f.aud, null), f.owner) || f.status === 'draft'))) fail(404, '找不到這份表單');
-  const extra = { open: isOpen(f), mine: f.owner === me?.id };
-  if (me) {
-    const r = await one(env.DB, 'SELECT * FROM responses WHERE form_id = ? AND account_id = ?', f.id, me.id);
-    if (r) extra.myResponse = { id: r.id, data: parse(r.data, {}), at: r.at, updatedAt: r.updated_at };
-  }
-  // 名額：只數「有名額的選項」被選了幾次。簡答和段落是別人寫的內容，不能出現在這裡。
-  const counts = {};
-  const capped = (parse(f.spec, {}).secs || []).flatMap(s => s.qs).filter(q => q.opts?.some(o => o.cap));
-  for (const q of capped) counts[q.id] = Object.fromEntries(q.opts.filter(o => o.cap).map(o => [o.t, 0]));
-  if (capped.length) for (const r of await all(env.DB, 'SELECT data FROM responses WHERE form_id = ?', f.id)) {
-    const d = parse(r.data, {});
-    for (const q of capped) for (const x of [].concat(d[q.id] ?? [])) if (Object.hasOwn(counts[q.id], x)) counts[q.id][x]++;
-  }
-  extra.counts = counts;
-  return formOut(f, extra);
-}
-async function formInput(env, me, b) {
-  return {
-    title: str(b.title, '表單名稱', { max: 80, min: 1 }), spec: formSpec(b.spec), aud: b.aud == null ? null : audience(b.aud),
-    openFrom: date(b.openFrom, '開始日期'), openTo: date(b.openTo, '截止日期'),
-    status: ['draft', 'open', 'closed'].includes(b.status) ? b.status : 'open', limitOne: b.limitOne !== false,
-  };
-}
-async function createForm({ env, me, body }) {
-  need(me, 'form');
-  const v = await formInput(env, me, body);
-  if ((!v.aud || v.aud.g.includes('外')) && !can(me, 'ext')) fail(403, '這個帳號不能開放給校外人士');
-  const id = newId('f');
-  await run(env.DB, 'INSERT INTO forms(id,owner,title,spec,aud,open_from,open_to,status,limit_one,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
-    id, me.id, v.title, JSON.stringify(v.spec), v.aud && JSON.stringify(v.aud), v.openFrom, v.openTo, v.status, v.limitOne ? 1 : 0, now(), now());
-  return getForm({ env, me, params: { id } });
-}
-async function updateForm({ env, me, params, body }) {
-  needLogin(me);
-  const f = await one(env.DB, 'SELECT * FROM forms WHERE id = ?', params.id);
-  if (!f || f.owner !== me.id) fail(404, '找不到這份表單');
-  const v = await formInput(env, me, body);
-  if ((!v.aud || v.aud.g.includes('外')) && !can(me, 'ext')) fail(403, '這個帳號不能開放給校外人士');
-  // 選項改名時，已經收到的回覆一起改：renames = {題目代號: {舊選項: 新選項}}
-  const ren = body.renames && typeof body.renames === 'object' ? body.renames : null;
-  if (ren) {
-    for (const r of await all(env.DB, 'SELECT id, data FROM responses WHERE form_id = ?', f.id)) {
-      const d = parse(r.data, {}); let ch = false;
-      for (const [qid, map] of Object.entries(ren)) {
-        if (d[qid] == null || typeof map !== 'object') continue;
-        const fix = x => (typeof map[x] === 'string' ? (ch = true, map[x]) : x);
-        d[qid] = Array.isArray(d[qid]) ? d[qid].map(fix) : fix(d[qid]);
-      }
-      if (ch) await run(env.DB, 'UPDATE responses SET data = ? WHERE id = ?', JSON.stringify(d), r.id);
-    }
-  }
-  await run(env.DB, 'UPDATE forms SET title=?,spec=?,aud=?,open_from=?,open_to=?,status=?,limit_one=?,updated_at=? WHERE id=?',
-    v.title, JSON.stringify(v.spec), v.aud && JSON.stringify(v.aud), v.openFrom, v.openTo, v.status, v.limitOne ? 1 : 0, now(), f.id);
-  return getForm({ env, me, params });
-}
-async function deleteForm({ env, me, params }) {
-  needLogin(me);
-  const f = await one(env.DB, 'SELECT * FROM forms WHERE id = ?', params.id);
-  if (!f || f.owner !== me.id) fail(404, '找不到這份表單');
-  await run(env.DB, 'DELETE FROM responses WHERE form_id = ?', f.id);
-  await run(env.DB, 'DELETE FROM forms WHERE id = ?', f.id);
-  await run(env.DB, 'UPDATE posts SET form_id = NULL WHERE form_id = ?', f.id);
-  return { ok: true };
-}
-// 依跳題設定算出填寫的人會經過哪些頁：選到有 go 的選項就跳到那頁（'end' 是直接結束）
-export function visitedSections(spec, data) {
-  const seen = new Set(); let i = 0;
-  while (i != null && i !== 'end' && i < spec.secs.length && !seen.has(i)) {
-    seen.add(i);
-    const sec = spec.secs[i];
-    let next = sec.next ?? i + 1;
-    for (const q of sec.qs) {
-      if (!['radio', 'select'].includes(q.k)) continue;
-      const o = q.opts.find(o => o.t === data[q.id]);
-      if (o && o.go != null) next = o.go;
-    }
-    i = next;
-  }
-  return seen;
-}
-function checkAnswers(spec, data, counts, mine) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) fail(400, '回覆格式不對');
-  const out = {};
-  const vis = visitedSections(spec, data);
-  spec.secs.forEach((sec, si) => {
-    if (!vis.has(si)) return;
-    for (const q of sec.qs) {
-      let v = data[q.id];
-      const empty = v == null || v === '' || (Array.isArray(v) && !v.length);
-      if (empty) { if (q.req) fail(400, `「${q.t}」必填`); continue; }
-      if (['short', 'para'].includes(q.k)) v = str(v, q.t, { max: q.k === 'short' ? 300 : 5000 });
-      else if (q.k === 'date') v = date(v, q.t);
-      else if (q.k === 'time') v = time(v, q.t);
-      else if (q.k === 'scale') { v = Number(v); if (!(v >= q.min && v <= q.max)) fail(400, `「${q.t}」超出範圍`); }
-      else if (q.k === 'check') { v = list(v, q.t, 100); if (v.some(x => !q.opts.some(o => o.t === x))) fail(400, `「${q.t}」的選項不對`); }
-      else if (!q.opts.some(o => o.t === v)) fail(400, `「${q.t}」的選項不對`);
-      for (const x of [].concat(v)) {
-        const o = q.opts?.find(o => o.t === x);
-        const had = mine && [].concat(mine[q.id] ?? []).includes(x) ? 1 : 0;
-        if (o?.cap && (counts[q.id]?.[x] || 0) - had >= o.cap) fail(409, `「${x}」名額已滿`);
-      }
-      out[q.id] = v;
-    }
-  });
-  return out;
-}
-async function respond({ env, me, params, body }) {
-  needLogin(me);
-  const f = await getForm({ env, me, params });
-  if (!f.open) fail(400, '這份表單目前沒有開放填寫');
-  const old = f.myResponse;
-  const data = checkAnswers(f.spec, body.data, f.counts, old && f.limitOne ? old.data : null);
-  if (old && f.limitOne) {
-    await run(env.DB, 'UPDATE responses SET data = ?, updated_at = ? WHERE id = ?', JSON.stringify(data), now(), old.id);
-    return { id: old.id, updated: true };
-  }
-  const id = newId('r');
-  await run(env.DB, 'INSERT INTO responses(id,form_id,account_id,data,at,updated_at) VALUES(?,?,?,?,?,?)', id, f.id, me.id, JSON.stringify(data), now(), now());
-  return { id, updated: false };
-}
-async function listResponses({ env, me, params }) {
-  needLogin(me);
-  const f = await one(env.DB, 'SELECT f.*, a.unit ounit FROM forms f JOIN accounts a ON a.id = f.owner WHERE f.id = ?', params.id);
-  if (!f) fail(404, '找不到這份表單');
-  const s = scope(me, 'res');
-  const ok = f.owner === me.id || s === 'all' || (s === 'unit' && me.unit && (f.ounit === me.unit || f.owner === me.unit));
-  if (!ok) fail(403, '只有建立表單的人能看回覆');
-  const rows = await all(env.DB, 'SELECT r.id, r.account_id, r.data, r.at, r.updated_at, a.name, a.meta FROM responses r LEFT JOIN accounts a ON a.id = r.account_id WHERE form_id = ? ORDER BY r.at', f.id);
-  return { responses: rows.map(r => ({ id: r.id, account: r.account_id, name: r.name, meta: parse(r.meta, []), data: parse(r.data, {}), at: r.at, updatedAt: r.updated_at })) };
-}
-
 // ---------- root：帳號、身分組、申請、紀錄 ----------
 const needRoot = me => { if (need(me, 'root') !== 'all') fail(403, '需要 root 權限'); };
 async function adminAccounts({ env, me }) {
@@ -795,7 +617,9 @@ export const routes = [
   ['PATCH', '/api/forms/:id', updateForm],
   ['DELETE', '/api/forms/:id', deleteForm],
   ['POST', '/api/forms/:id/responses', respond],
+  ['PATCH', '/api/forms/:id/responses/:rid', editResponse],
   ['GET', '/api/forms/:id/responses', listResponses],
+  ['PUT', '/api/forms/:id/responses', putResponses],
   ['GET', '/api/admin/accounts', adminAccounts],
   ['POST', '/api/admin/accounts', adminCreateAccount],
   ['PATCH', '/api/admin/accounts/:id', adminUpdateAccount],

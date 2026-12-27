@@ -90,7 +90,7 @@
   <div class="feed" x-show="tab!=='forms'" @act="act($event, posts)">
     <template x-for="p in posts" :key="p.id"><now-post x-effect="$el.data={post:p,src:$store.s.src(p.author),me:$store.s.me,following:$store.s.follows.includes(p.author),why:p.why}"></now-post></template>
   </div>
-  <div class="feed" x-show="tab==='forms'"><template x-for="f in forms" :key="f.id"><article class="of"><svg class="art sm" aria-hidden="true"><use href="#a-board"/></svg><div><h2 x-text="f.title"></h2><p x-show="f.spec.desc" x-text="NOW.plain(f.spec.desc)"></p><p class="s13" x-text="f.ownerName+(f.openTo?`　${NOW.dayName(f.openTo)} 截止，${NOW.left(f.openTo)}`:'　沒有截止日')"></p></div><a class="btn dk" :href="'#form/'+f.id" :aria-label="'填寫'+f.title">填寫</a></article></template><p x-show="!forms.length" class="s13">目前沒有開放中的表單。</p></div>
+  <div class="feed" x-show="tab==='forms'"><template x-for="f in forms" :key="f.id"><article class="of"><svg class="art sm" aria-hidden="true"><use :href="'#a-'+f.art"/></svg><div><h2 x-text="f.title"></h2><p x-show="f.desc" x-text="NOW.plain(f.desc)"></p><p class="s13" x-text="[$store.s.src(f.by).name,f.close?`${NOW.dt(f.close)} 截止，${NOW.left(f.close)}`:'沒有截止日',f.quota?`名額 ${f.quota}，已有 ${f.n} 人`:''].filter(Boolean).join('　')"></p></div><a class="btn dk" :href="'#form/'+encodeURIComponent(f.id)" :aria-label="'填寫'+f.title">填寫</a></article></template><p x-show="!forms.length" class="s13">目前沒有開放中的表單。</p></div>
   <p class="end" role="status" x-ref="end" x-text="loading?'載入中…':next===null&&tab!=='forms'?(posts.length?'已經到底了':'這裡還沒有公告'):''"></p>
 </section>
 
@@ -166,93 +166,13 @@
   </div></template>
 </section>
 
-<!-- 表單清單（訊息的子頁籤） -->
-<section class="fmpage" x-data="formsPage" x-show="$store.s.route.page==='forms'" x-cloak>
+<!-- 表單：清單、填寫、編輯與回覆，內容由 js/forms.js 畫 -->
+<section class="fmpage" x-data x-show="['forms','newform'].includes($store.s.route.page)" x-cloak>
   <div class="phd tbar"><h1>訊息</h1><nav class="seg ctabs"><a href="#messages"><svg width="20" height="20" aria-hidden="true"><use href="#i-msg"/></svg>對話</a><a href="#forms" aria-current="page"><svg width="20" height="20" aria-hidden="true"><use href="#i-form"/></svg>表單</a></nav></div>
-  <template x-if="!$store.s.me"><p>登入後可以看到自己建立和填過的表單。</p></template>
-  <template x-if="$store.s.me"><div class="stack">
-    <div class="fbar"><div class="seg" role="group" aria-label="表單"><button type="button" :aria-pressed="tab==='mine'" @click="tab='mine'">我建立的</button><button type="button" :aria-pressed="tab==='filled'" @click="tab='filled'">我填過的</button></div><a class="btn dk" href="#newform" x-show="d.canCreate"><span x-html="NOW.ic('plus')"></span>建立表單</a></div>
-    <div class="fls"><template x-for="f in tab==='mine'?d.mine:d.filled" :key="f.id"><div class="fl0"><div class="flm"><b x-text="f.title"></b>
-      <span class="s13" x-text="tab==='mine'?`${f.responses} 份回覆，${({open:'開放中',closed:'已關閉',draft:'草稿'})[f.status]}`:`${f.ownerName}，可以打開來看或修改`"></span></div>
-      <div class="df"><template x-if="tab==='mine'"><span><a class="btn" :href="`#form/${f.id}/responses`">看回覆</a> <a class="btn" :href="`#form/${f.id}/edit`">修改</a></span></template><template x-if="tab==='filled'"><a class="btn" :href="'#form/'+f.id">看我的填答</a></template></div></div></template></div>
-    <p class="s13" x-show="!(tab==='mine'?d.mine:d.filled).length" x-text="tab==='mine'?(d.canCreate?'還沒有建立表單。':'這個帳號目前不能建立表單。'):'還沒有填過表單。'"></p>
-  </div></template>
+  <div id="fms"></div>
 </section>
-
-<!-- 表單：填寫 -->
-<section class="fmpage" x-data="formFill" x-show="$store.s.route.page==='form'&&!$store.s.route.sub" x-cloak>
-  <div class="phd"><button class="ib back" type="button" @click="history.back()" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1 x-text="f?.title||'表單'"></h1></div>
-  <p x-show="gone" x-text="gone"></p>
-  <template x-if="f"><div class="blk fform">
-    <p class="s13" x-text="f.ownerName+(f.openTo?`，${NOW.dayName(f.openTo)} 截止`:'')"></p>
-    <template x-if="f.mine"><p><a class="btn" :href="`#form/${f.id}/responses`">看回覆</a> <a class="btn" :href="`#form/${f.id}/edit`">修改表單</a></p></template>
-    <template x-if="done"><div class="nada"><h2>已經送出</h2><now-md x-effect="$el.text=f.spec.desc"></now-md><button class="btn" type="button" @click="done=false;sec=0;path=[0]">修改我的回覆</button></div></template>
-    <template x-if="!done"><div class="fqs">
-      <now-md x-show="sec===0" x-effect="$el.text=f.spec.desc"></now-md>
-      <p class="s13" x-show="f.myResponse" x-text="`你在 ${NOW.clock(f.myResponse?.updatedAt||'')} 送出過，可以修改後再送一次。`"></p>
-      <p class="s13" x-show="!f.open">這份表單目前沒有開放填寫。</p>
-      <p class="s13" x-show="f.spec.secs.length>1" x-text="`第 ${sec+1} 頁，共 ${f.spec.secs.length} 頁`"></p>
-      <h2 x-show="page?.t" x-text="page?.t"></h2>
-      <template x-for="q in page?.qs||[]" :key="q.id"><div class="fl qf">
-        <span class="b"><span x-text="q.t"></span><span class="s13" x-show="q.req"> （必填）</span></span><span class="s13" x-show="q.help" x-text="q.help"></span>
-        <template x-if="q.k==='short'"><input class="tin" x-model="data[q.id]" maxlength="300"></template>
-        <template x-if="q.k==='para'"><textarea class="tin" x-model="data[q.id]" rows="4" maxlength="5000"></textarea></template>
-        <template x-if="q.k==='date'"><input class="tin" type="date" x-model="data[q.id]"></template>
-        <template x-if="q.k==='time'"><input class="tin" type="time" x-model="data[q.id]"></template>
-        <template x-if="['radio','slot'].includes(q.k)"><div class="cks"><template x-for="o in q.opts"><label class="chk"><input type="radio" :name="q.id" :value="o.t" x-model="data[q.id]" :disabled="left(q,o)!==null&&left(q,o)<=0&&data[q.id]!==o.t"><span x-text="o.t"></span><span class="s13" x-show="left(q,o)!==null" x-text="left(q,o)>0?`（剩 ${left(q,o)} 位）`:'（額滿）'"></span></label></template></div></template>
-        <template x-if="q.k==='check'"><div class="cks"><template x-for="o in q.opts"><label class="chk"><input type="checkbox" :value="o.t" x-model="data[q.id]"><span x-text="o.t"></span></label></template></div></template>
-        <template x-if="q.k==='select'"><span class="sel"><select x-model="data[q.id]"><option value="">請選擇</option><template x-for="o in q.opts"><option :value="o.t" x-text="o.t"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></template>
-        <template x-if="q.k==='scale'"><div class="cks scl"><template x-for="n in Array.from({length:q.max-q.min+1},(_,i)=>q.min+i)"><label class="chk"><input type="radio" :name="q.id" :value="n" x-model.number="data[q.id]"><span x-text="n"></span></label></template></div></template>
-      </div></template>
-      <p class="cl2" role="alert" x-text="msg"></p>
-      <div class="df"><button class="btn" type="button" x-show="path.length>1" @click="back()">上一頁</button><button class="btn dk grow" type="button" :disabled="!f.open" @click="next()" x-text="last?(f.myResponse?'送出修改':'送出'):'下一頁'"></button></div>
-    </div></template>
-  </div></template>
-</section>
-
-<!-- 表單：建立與修改 -->
-<section class="fmpage" x-data="formEdit" x-show="$store.s.route.page==='newform'||($store.s.route.page==='form'&&$store.s.route.sub==='edit')" x-cloak>
-  <div class="phd"><button class="ib back" type="button" @click="history.back()" aria-label="返回" x-html="NOW.ic('back',24)"></button><h1 x-text="f?.id?'修改表單':'建立表單'"></h1></div>
-  <template x-if="f"><div class="stack">
-    <div class="blk stack"><label class="fl"><span class="s13">表單名稱</span><input class="tin" x-model="f.title" maxlength="80"></label>
-      <label class="fl"><span class="s13">說明（送出後也會顯示）</span><textarea class="tin" x-model="f.spec.desc" rows="3"></textarea></label>
-      <fieldset><legend>誰可以填</legend><div class="cks"><template x-for="g in [['生','學生'],['職','教職員'],['外','校外人士']]"><label class="chk"><input type="checkbox" :value="g[0]" x-model="f.aud.g"><span x-text="g[1]"></span></label></template></div></fieldset>
-      <div class="f3"><label class="fl"><span class="s13">開始日期</span><input class="tin" type="date" x-model="f.openFrom"></label><label class="fl"><span class="s13">截止日期</span><input class="tin" type="date" x-model="f.openTo"></label>
-        <label class="fl"><span class="s13">狀態</span><span class="sel"><select x-model="f.status"><option value="open">開放填寫</option><option value="closed">關閉</option><option value="draft">草稿（只有自己看得到）</option></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label></div>
-      <label class="chk"><input type="checkbox" x-model="f.limitOne">每人只能送一份（之後可以修改）</label></div>
-    <template x-for="(s,si) in f.spec.secs" :key="si"><div class="qls">
-      <div class="qc qs pg"><b x-text="`第 ${si+1} 頁`"></b><input class="tin grow" x-model="s.t" placeholder="這一頁的標題（可不填）"><button class="btn sm" type="button" x-show="f.spec.secs.length>1" @click="f.spec.secs.splice(si,1)">刪除這頁</button></div>
-      <template x-for="(q,qi) in s.qs" :key="q.id"><article class="qc one"><div class="qb2">
-        <div class="qh"><input class="tin qtt" x-model="q.t" placeholder="題目" aria-label="題目"><span class="sel"><span class="kiw" x-html="NOW.ic(QI[q.k])"></span><select aria-label="題型" :value="q.k" @change="setK(q,$event.target.value)"><template x-for="k in QK"><option :value="k[0]" x-text="k[1]" :selected="q.k===k[0]"></option></template></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></div>
-        <input class="tin" x-model="q.help" placeholder="題目說明（可不填）">
-        <template x-if="q.opts"><div class="qo"><template x-for="(o,oi) in q.opts"><div class="qor"><i :class="q.k==='check'?'sqr':'rnd'" aria-hidden="true"></i><input class="tin" x-model="o.t" placeholder="選項" aria-label="選項">
-          <template x-if="q.k==='slot'"><input class="tin qm" type="number" min="1" x-model.number="o.cap" placeholder="名額" aria-label="名額"></template>
-          <template x-if="['radio','select'].includes(q.k)&&f.spec.secs.length>1"><span class="sel"><select x-model="o.go"><option value="">照順序</option><template x-for="(x,xi) in f.spec.secs"><option :value="xi" x-text="`跳到第 ${xi+1} 頁`"></option></template><option value="end">直接結束</option></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></template>
-          <button class="ib" type="button" @click="q.opts.splice(oi,1)" aria-label="刪除選項" x-html="NOW.ic('x',16)"></button></div></template>
-          <button class="btn sm" type="button" @click="q.opts.push({t:`選項 ${q.opts.length+1}`})">新增選項</button></div></template>
-        <template x-if="q.k==='scale'"><div class="f2"><label class="fl"><span class="s13">最小</span><span class="sel"><select x-model.number="q.min"><option :value="0">0</option><option :value="1">1</option></select><svg width="16" height="16" aria-hidden="true"><use href="#i-down"/></svg></span></label><label class="fl"><span class="s13">最大</span><input class="tin" type="number" min="2" max="10" x-model.number="q.max"></label></div></template>
-        <div class="qf2"><label class="chk"><input type="checkbox" x-model="q.req">必填</label><span class="grow"></span><button class="ib" type="button" :disabled="!qi" @click="move(s.qs,qi,-1)" aria-label="上移"><svg width="20" height="20" aria-hidden="true"><use href="#i-up"/></svg></button><button class="ib" type="button" :disabled="qi===s.qs.length-1" @click="move(s.qs,qi,1)" aria-label="下移"><svg width="20" height="20" aria-hidden="true"><use href="#i-down"/></svg></button><button class="ib" type="button" @click="s.qs.splice(qi,1)" aria-label="刪除這題"><svg width="20" height="20" aria-hidden="true"><use href="#i-trash"/></svg></button></div>
-      </div></article></template>
-      <button class="btn" type="button" @click="addQ(s)"><span x-html="NOW.ic('plus')"></span>新增題目</button>
-    </div></template>
-    <button class="btn" type="button" @click="f.spec.secs.push({t:'',qs:[q('short')]})"><span x-html="NOW.ic('page')"></span>新增一頁</button>
-    <p class="cl2" role="alert" x-text="msg"></p>
-    <div class="df"><button class="btn" type="button" x-show="f.id" @click="remove()">刪除表單</button><button class="btn dk grow" type="button" @click="save()">儲存</button></div>
-  </div></template>
-  <p x-show="!f&&msg" x-text="msg"></p>
-</section>
-
-<!-- 表單：收到的回覆 -->
-<section class="fmpage" x-data="formRes" x-show="$store.s.route.page==='form'&&$store.s.route.sub==='responses'" x-cloak>
-  <div class="phd"><a class="ib back" href="#forms" aria-label="回到表單" x-html="NOW.ic('back',24)"></a><h1 x-text="f?`「${f.title}」的回覆`:'回覆'"></h1></div>
-  <p x-show="msg" x-text="msg"></p>
-  <template x-if="f"><div class="stack">
-    <div class="df"><div class="seg"><button type="button" :aria-pressed="view==='grid'" @click="view='grid'">試算表</button><button type="button" :aria-pressed="view==='sum'" @click="view='sum'">統計</button></div><span class="s13 grow" x-text="`${rows.length} 份回覆`"></span><a class="btn" :href="`#form/${f.id}/edit`">修改表單</a><button class="btn dk" type="button" @click="csv()" :disabled="!rows.length"><span x-html="NOW.ic('dl')"></span>匯出 CSV</button></div>
-    <div class="tw sheet" x-show="view==='grid'"><table><tr><th>送出時間</th><th>姓名</th><template x-for="q in qs"><th x-text="q.t"></th></template></tr>
-      <template x-for="r in rows" :key="r.id"><tr><td class="num" x-text="NOW.clock(r.at)"></td><td x-text="r.name||r.account"></td><template x-for="q in qs"><td x-text="cell(r,q)"></td></template></tr></template></table></div>
-    <div x-show="view==='sum'" class="stack"><template x-for="q in qs.filter(q=>q.opts||q.k==='scale')"><div class="blk"><h3 x-text="q.t"></h3><template x-for="[k,n] in summary(q)"><p class="kv"><span x-text="k"></span>　<b class="num" x-text="n"></b></p></template></div></template></div>
-  </div></template>
-</section>
+<section class="fmpage" id="fill" x-data x-show="$store.s.route.page==='form'&&!['edit','responses','set'].includes($store.s.route.sub)" x-cloak></section>
+<section class="fmpage" id="fed" x-data x-show="$store.s.route.page==='form'&&['edit','responses','set'].includes($store.s.route.sub)" x-cloak></section>
 
 <!-- 課程：找課 -->
 <section class="cpage" x-data x-show="$store.s.route.page==='courses'" x-cloak>

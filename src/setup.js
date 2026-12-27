@@ -3,7 +3,9 @@
 // 兩個都沒設定時不會建立帳號，網站會提示要先設定。
 import { SCHEMA, MIGRATIONS } from './schema.js';
 import { hashPassword, HttpError } from './lib.js';
+import { upgradeForms } from './forms.js';
 import demo from '../seed/demo.json' with { type: 'json' };
+import demoForms from '../seed/forms.json' with { type: 'json' };
 
 let ready = false;
 const AT0 = '2026-12-01T00:00:00.000Z';
@@ -31,6 +33,7 @@ async function migrate(db) {
       try { await db.prepare(s).run(); } catch (e) { if (!/duplicate column/i.test(String(e?.message || e))) throw e; }
     }
     if (n === 2) await fillDemo(db);
+    if (n === 3) await upgradeForms(db, demoForms, AT0);
     await db.prepare("INSERT INTO meta(k, v) VALUES('schema', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(n)).run();
   }
 }

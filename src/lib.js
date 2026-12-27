@@ -12,6 +12,27 @@ export const now = () => new Date().toISOString();
 export const newId = (prefix = '') => prefix + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 export const parse = (s, d) => { try { return s == null ? d : typeof s === 'string' ? JSON.parse(s) : s; } catch { return d; } };
 
+// 學校所在時區的現在時間，格式和表單的開放、截止時間一樣：2026-12-27T13:30
+export const local = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16);
+
+// ---------- 資料庫 ----------
+export const all = async (db, sql, ...a) => (await db.prepare(sql).bind(...a).all()).results;
+export const one = (db, sql, ...a) => db.prepare(sql).bind(...a).first();
+export const run = (db, sql, ...a) => db.prepare(sql).bind(...a).run();
+export const inList = n => Array(n).fill('?').join(',');
+// 找出兩個帳號之間的對話，沒有就建立
+export async function threadWith(db, x, y, postId = null) {
+  const [a, b] = [x, y].sort();
+  await run(db, 'INSERT OR IGNORE INTO threads(id,a,b,post_id,last_at) VALUES(?,?,?,?,?)', newId('t'), a, b, postId, now());
+  return one(db, 'SELECT * FROM threads WHERE a = ? AND b = ?', a, b);
+}
+// 由系統替某個帳號傳訊息給另一個帳號：表單通知、課程通知、自動回覆
+export async function tell(db, from, to, body, { kind = '', formId = null } = {}) {
+  if (from === to) return; const t = await threadWith(db, from, to), at = now();
+  await run(db, 'INSERT INTO messages(id,thread_id,sender,body,form_id,at,kind) VALUES(?,?,?,?,?,?,?)', newId('g'), t.id, from, body, formId, at, kind);
+  await run(db, 'UPDATE threads SET last_at = ? WHERE id = ?', at, t.id);
+}
+
 // ---------- 輸入檢查 ----------
 export function str(v, name, { max = 2000, min = 0, optional = false } = {}) {
   if (v == null || v === '') { if (optional) return null; if (min === 0) return ''; fail(400, `${name}不能空白`); }

@@ -33,10 +33,6 @@ span.chip:not(:has(button)){padding-right:12px}
 /* 找課結果：上課時間一段一行 */
 .ctab .t1{display:contents}
 /* 出題 */
-.qc.one{padding:16px 20px 12px}
-.qc.pg{padding:12px 20px;gap:12px;align-items:center}
-.kiw{position:absolute;left:12px;top:12px;z-index:1;pointer-events:none}
-.kiw svg{position:static!important;display:block}
 .stack>.btn,.fmpage .stack>.btn{align-self:flex-start}
 #meP{width:min(340px,calc(100vw - 24px));left:auto}
 #meP .stack>.btn{align-self:stretch}
@@ -50,9 +46,6 @@ span.chip:not(:has(button)){padding-right:12px}
 .fmpage>.tbar{margin-bottom:0}
 .ttw>.df{gap:8px;align-items:center;flex-wrap:wrap}.ttw>.df h2{margin-right:8px}.ttw>.df .s13{flex:1 0 auto}
 .pk{background:var(--b2)}
-/* 填表單 */
-.fform{max-width:720px;width:100%}
-.fqs{display:flex;flex-direction:column;gap:24px}
 /* 公告下方的按鈕：留言是連結，樣子要和其他按鈕一樣；儲存靠右 */
 .acts a.lk{display:flex;align-items:center;gap:6px;text-decoration:none;color:inherit;font-size:var(--t4)}
 .acts [data-a=save]{margin-left:auto}

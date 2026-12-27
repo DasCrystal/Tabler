@@ -21,10 +21,10 @@ export const api = {
   savePrefs: prefs => call('PATCH', '/api/me', { prefs }),
   changePassword: (old, password) => call('POST', '/api/me/password', { old, password }),
 
-  // 附件：直接把檔案內容送出，回傳 { id, name, type, size, url }
-  async upload(file) {
+  // 附件：直接把檔案內容送出（訪客填表單時要帶表單代號），回傳 { id, name, type, size, url }
+  async upload(file, formId) {
     let r;
-    try { r = await fetch('/api/media', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) }, body: file }); }
+    try { r = await fetch('/api/media' + qs({ form: formId }), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name) }, body: file }); }
     catch { throw new ApiError(0, '上傳失敗，請檢查網路後再試一次'); }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new ApiError(r.status, data.error || '上傳失敗');
@@ -80,7 +80,9 @@ export const api = {
   createForm: f => call('POST', '/api/forms', f),
   updateForm: (id, f) => call('PATCH', '/api/forms/' + encodeURIComponent(id), f),
   deleteForm: id => call('DELETE', '/api/forms/' + encodeURIComponent(id)),
-  respond: (id, data) => call('POST', `/api/forms/${encodeURIComponent(id)}/responses`, { data }),
+  respond: (id, b) => call('POST', `/api/forms/${encodeURIComponent(id)}/responses`, b),
+  editResponse: (id, rid, b) => call('PATCH', `/api/forms/${encodeURIComponent(id)}/responses/${encodeURIComponent(rid)}`, b),
+  putResponses: (id, b) => call('PUT', `/api/forms/${encodeURIComponent(id)}/responses`, b),
   responses: id => call('GET', `/api/forms/${encodeURIComponent(id)}/responses`),
 
   // root
