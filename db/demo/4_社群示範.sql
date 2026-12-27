@@ -1,6 +1,6 @@
 -- 示範的帳號、公告、留言、訊息、教材、表單與課表。人物和內容都是虛構的。
--- 帳號沒有密碼，不能登入；到「帳號與身分 → 批次新增」下載範本、填密碼就能啟用。
--- 要先跑過網站第一次（建好資料表和單位），建議也先跑 1 和 2。
+-- 帳號沒有密碼，不能登入；到「帳號與身分 → 批次新增」下載範本、填密碼就能登入。
+-- 要先打開過網站一次（建好資料表和單位）。課表用 2 的 115-1 課程；已經匯入 115-2 課表的網站會自動改用 115-2 的課號。
 INSERT OR IGNORE INTO accounts("id","name","ini","color","role","unit","kind","dept","grade","track","meta","perms","classes","prefs","pw_hash","pw_salt","active","created_at","until","acts","fails","locked") VALUES('im','資訊管理系','管','--d4','unit',NULL,'校內',NULL,NULL,NULL,'[]','{}','[]','{}',NULL,NULL,1,'2026-12-01T00:00:00.000Z',NULL,'[]',0,NULL);
 INSERT OR IGNORE INTO accounts("id","name","ini","color","role","unit","kind","dept","grade","track","meta","perms","classes","prefs","pw_hash","pw_salt","active","created_at","until","acts","fails","locked") VALUES('nursing','護理系','護','--cP','unit',NULL,'校內',NULL,NULL,NULL,'[]','{}','[]','{}',NULL,NULL,1,'2026-12-01T00:00:00.000Z',NULL,'[]',0,NULL);
 INSERT OR IGNORE INTO accounts("id","name","ini","color","role","unit","kind","dept","grade","track","meta","perms","classes","prefs","pw_hash","pw_salt","active","created_at","until","acts","fails","locked") VALUES('an.lin','林小安','安','--cT','student',NULL,NULL,'11',2,'大學部','[["系所","護理系四技"],["入學","114 學年度"],["班級","護四二Ａ"],["學號","11432001"]]','{}','[]','{}',NULL,NULL,1,'2026-12-01T00:00:00.000Z',NULL,'["ntunhs.dance"]',0,NULL);
@@ -752,7 +752,207 @@ INSERT OR IGNORE INTO timetables("id","owner","name","ids","main","share_token",
 INSERT OR IGNORE INTO timetables("id","owner","name","ids","main","share_token","updated_at","blk") VALUES('tt00122','an.lin','方案 A','["111400050012A0","111400394012A0","111400021012A0"]',0,NULL,'2026-12-01T00:00:00.000Z','[]');
 INSERT OR IGNORE INTO timetables("id","owner","name","ids","main","share_token","updated_at","blk") VALUES('tt00123','an.lin','方案 B','["111400049012B0","111400050012B0","111400377012B0","111400021012B0","111400303012B0","111400382012B0"]',0,NULL,'2026-12-01T00:00:00.000Z','[]');
 INSERT OR IGNORE INTO timetables("id","owner","name","ids","main","share_token","updated_at","blk") VALUES('tt00124','demo.1','沛晴分享的','["111400049012B0","111400378012B0","111400303012C0","111400394012C0","111400382012C0"]',1,'demoshare115peiqing','2026-12-01T00:00:00.000Z','[]');
-INSERT OR IGNORE INTO requests("id","title","by","at","kind","data","status") VALUES('r1','新增社團：手語社','課外活動組','2026-12-25T03:02:00.000Z','account','{"note":"社長黃柏睿（11422017），到 2027/07/31。","id":"ntunhs.sign","name":"手語社","ini":"手","role":"club","unit":"club","lead":"demo.4","until":"2027-07-31"}','pending');
-INSERT OR IGNORE INTO requests("id","title","by","at","kind","data","status") VALUES('r2','熱舞社更換負責人','熱舞社','2026-12-24T11:30:00.000Z','swap','{"note":"由林小安改為王子瑜（11432022），01/01 起生效。","unit":"ntunhs.dance","from":"an.lin","to":"demo.3"}','pending');
-INSERT OR IGNORE INTO requests("id","title","by","at","kind","data","status") VALUES('r3','吉他社申請放上跑馬燈','吉他社','2026-12-23T07:12:00.000Z','pin','{"note":"只在 12/28 到 12/30 宣傳跨年夜唱。","id":"ntunhs.guitar"}','pending');
 INSERT OR IGNORE INTO shared_in("account_id","token","at") VALUES('an.lin','demoshare115peiqing','2026-12-27T07:46:41.096Z');
+
+-- 申請：等待核准五件，已處理兩件。by 是送出申請的帳號。
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r1','新增社團「手語社」','demo.4','2026-12-25T03:02:00.000Z','account','{"id":"ntunhs.sign","name":"手語社","role":"club","lead":"demo.4","note":"已有 22 位同學連署，下學期想固定每週三社課。"}','pending','',NULL) ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r2','熱舞社的負責人換成王子瑜','ntunhs.dance','2026-12-24T11:30:00.000Z','swap','{"unit":"ntunhs.dance","from":"an.lin","to":"demo.3","note":"社員大會改選，01/01 起由王子瑜接任。"}','pending','',NULL) ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r3','吉他社使用公告跑馬燈','ntunhs.guitar','2026-12-23T07:12:00.000Z','pin','{"id":"ntunhs.guitar","note":"12/28 到 12/30 宣傳跨年夜唱。"}','pending','',NULL) ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r4','林柏宇代表吉他社','demo.12','2026-12-23T04:20:00.000Z','act','{"id":"demo.12","unit":"ntunhs.guitar","note":"我是這學期的副社長，負責回覆社團訊息。"}','pending','',NULL) ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r5','石牌示範長照站開放內容給校外人士','ntunhs.care','2026-12-22T02:40:00.000Z','ext','{"id":"ntunhs.care","note":"志工招募也想讓社區居民看到。"}','pending','',NULL) ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r6','林小安代表熱舞社','an.lin','2026-12-02T05:10:00.000Z','act','{"id":"an.lin","unit":"ntunhs.dance","note":"本學期擔任社長，要發成果展公告。"}','approved','','2026-12-02T08:30:00.000Z') ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+INSERT INTO requests(id,title,by,at,kind,data,status,reply,done_at) VALUES('r7','林小安代表學生會','an.lin','2026-12-08T03:15:00.000Z','act','{"id":"an.lin","unit":"ntunhs.union","note":"想幫忙發期末活動的消息。"}','rejected','請先由學生會會長確認你是幹部，再重新送出。','2026-12-09T01:20:00.000Z') ON CONFLICT(id) DO UPDATE SET title=excluded.title, by=excluded.by, data=excluded.data WHERE requests.status='pending';
+
+-- 有系所的示範學生改為使用中，並補上系所與年級，才能被選為負責人、收到指定對象的公告。
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.1' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.2' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.3' AND active=0;
+UPDATE accounts SET active=1, dept='22', grade=2, track='大學部' WHERE id='demo.4' AND active=0;
+UPDATE accounts SET active=1, dept='24', grade=2, track='大學部' WHERE id='demo.5' AND active=0;
+UPDATE accounts SET active=1, dept='32', grade=3, track='大學部' WHERE id='demo.6' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.7' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=3, track='大學部' WHERE id='demo.8' AND active=0;
+UPDATE accounts SET active=1, dept='31', grade=1, track='大學部' WHERE id='demo.9' AND active=0;
+UPDATE accounts SET active=1, dept='23', grade=2, track='大學部' WHERE id='demo.10' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.11' AND active=0;
+UPDATE accounts SET active=1, dept='22', grade=3, track='大學部' WHERE id='demo.12' AND active=0;
+UPDATE accounts SET active=1, dept='21', grade=2, track='大學部' WHERE id='demo.13' AND active=0;
+UPDATE accounts SET active=1, dept='25', grade=2, track='大學部' WHERE id='demo.14' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=1, track='大學部' WHERE id='demo.15' AND active=0;
+UPDATE accounts SET active=1, dept='33', grade=3, track='大學部' WHERE id='demo.16' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.17' AND active=0;
+UPDATE accounts SET active=1, dept='24', grade=2, track='大學部' WHERE id='demo.18' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=1, track='大學部' WHERE id='demo.19' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=3, track='大學部' WHERE id='demo.20' AND active=0;
+UPDATE accounts SET active=1, dept='21', grade=2, track='大學部' WHERE id='demo.21' AND active=0;
+UPDATE accounts SET active=1, dept='11', grade=2, track='大學部' WHERE id='demo.22' AND active=0;
+UPDATE accounts SET active=1, dept='22', grade=2, track='大學部' WHERE id='demo.23' AND active=0;
+UPDATE accounts SET active=1, dept='31', grade=2, track='大學部' WHERE id='demo.24' AND active=0;
+
+-- 按讚與追蹤
+INSERT OR IGNORE INTO likes(post_id,account_id) VALUES
+('p1','demo.1'),
+('p1','demo.7'),
+('p1','demo.13'),
+('p1','demo.19'),
+('p2','demo.2'),
+('p2','demo.8'),
+('p2','demo.14'),
+('p2','demo.20'),
+('p3','demo.3'),
+('p3','demo.9'),
+('p3','demo.15'),
+('p3','demo.21'),
+('p4','demo.4'),
+('p4','demo.10'),
+('p4','demo.16'),
+('p4','demo.22'),
+('p5','demo.5'),
+('p5','demo.11'),
+('p5','demo.17'),
+('p5','demo.23'),
+('p6','demo.6'),
+('p6','demo.12'),
+('p6','demo.18'),
+('p6','demo.24'),
+('p7','demo.1'),
+('p7','demo.7'),
+('p7','demo.13'),
+('p7','demo.19'),
+('p8','demo.2'),
+('p8','demo.8'),
+('p8','demo.14'),
+('p8','demo.20'),
+('p9','demo.3'),
+('p9','demo.9'),
+('p9','demo.15'),
+('p9','demo.21'),
+('p10','demo.4'),
+('p10','demo.10'),
+('p10','demo.16'),
+('p10','demo.22'),
+('p11','demo.5'),
+('p11','demo.11'),
+('p11','demo.17'),
+('p11','demo.23'),
+('p12','demo.6'),
+('p12','demo.12'),
+('p12','demo.18'),
+('p12','demo.24'),
+('p13','demo.1'),
+('p13','demo.7'),
+('p13','demo.13'),
+('p13','demo.19'),
+('p14','demo.2'),
+('p14','demo.8'),
+('p14','demo.14'),
+('p14','demo.20'),
+('p15','demo.3'),
+('p15','demo.9'),
+('p15','demo.15'),
+('p15','demo.21'),
+('p16','demo.4'),
+('p16','demo.10'),
+('p16','demo.16'),
+('p16','demo.22'),
+('p17','demo.5'),
+('p17','demo.11'),
+('p17','demo.17'),
+('p17','demo.23'),
+('p18','demo.6'),
+('p18','demo.12'),
+('p18','demo.18'),
+('p18','demo.24'),
+('p19','demo.1'),
+('p19','demo.7'),
+('p19','demo.13'),
+('p19','demo.19'),
+('p20','demo.2'),
+('p20','demo.8'),
+('p20','demo.14'),
+('p20','demo.20'),
+('p21','demo.3'),
+('p21','demo.9'),
+('p21','demo.15'),
+('p21','demo.21'),
+('p22','demo.4'),
+('p22','demo.10'),
+('p22','demo.16'),
+('p22','demo.22');
+INSERT OR IGNORE INTO follows(account_id,source) VALUES
+('demo.1','registrar'),
+('demo.1','ntunhs.dance'),
+('demo.2','library'),
+('demo.2','ntunhs.guitar'),
+('demo.3','health'),
+('demo.3','ntunhs.nsa'),
+('demo.4','life'),
+('demo.4','ntunhs.union'),
+('demo.5','career'),
+('demo.5','ntunhs.service'),
+('demo.6','registrar'),
+('demo.6','ntunhs.dance'),
+('demo.7','library'),
+('demo.7','ntunhs.guitar'),
+('demo.8','health'),
+('demo.8','ntunhs.nsa'),
+('demo.9','life'),
+('demo.9','ntunhs.union'),
+('demo.10','career'),
+('demo.10','ntunhs.service'),
+('demo.11','registrar'),
+('demo.11','ntunhs.dance'),
+('demo.12','library'),
+('demo.12','ntunhs.guitar'),
+('demo.13','health'),
+('demo.13','ntunhs.nsa'),
+('demo.14','life'),
+('demo.14','ntunhs.union'),
+('demo.15','career'),
+('demo.15','ntunhs.service'),
+('demo.16','registrar'),
+('demo.16','ntunhs.dance'),
+('demo.17','library'),
+('demo.17','ntunhs.guitar'),
+('demo.18','health'),
+('demo.18','ntunhs.nsa'),
+('demo.19','life'),
+('demo.19','ntunhs.union'),
+('demo.20','career'),
+('demo.20','ntunhs.service'),
+('demo.21','registrar'),
+('demo.21','ntunhs.dance'),
+('demo.22','library'),
+('demo.22','ntunhs.guitar'),
+('demo.23','health'),
+('demo.23','ntunhs.nsa'),
+('demo.24','life'),
+('demo.24','ntunhs.union'),
+('fang','registrar'),
+('fang','library'),
+('fang','teachdev'),
+('wu.t','registrar'),
+('wu.t','library'),
+('wu.t','teachdev');
+
+-- 更多同學的課表，以及自己加的行程
+INSERT OR IGNORE INTO timetables(id,owner,name,ids,main,updated_at) VALUES('tt-d4','demo.4','115-1 課表','["221400045012A0","221400125012A0","221401523012A0","221401726012A0"]',1,'2026-12-01T00:00:00.000Z');
+INSERT OR IGNORE INTO timetables(id,owner,name,ids,main,updated_at) VALUES('tt-d3','demo.3','115-1 課表','["111400049012B0","111400050012B0","111400377012B0","111400303012B0","111400382012B0","111400021012B0"]',1,'2026-12-01T00:00:00.000Z');
+INSERT OR IGNORE INTO events(id,owner,title,date,start,"end",note) VALUES('ev-1','an.lin','營養學分組討論','2026-12-29','12:10','13:00','圖書館 2 樓討論室');
+INSERT OR IGNORE INTO events(id,owner,title,date,start,"end",note) VALUES('ev-2','an.lin','熱舞社彩排','2027-01-06','19:00','21:00','活動中心，記得帶音源');
+INSERT OR IGNORE INTO events(id,owner,title,date,start,"end",note) VALUES('ev-3','fang','系務會議','2026-12-30','12:10','13:30','G 棟會議室');
+INSERT OR IGNORE INTO events(id,owner,title,date,start,"end",note) VALUES('ev-4','demo.4','系統分析展示準備','2027-01-05','18:00','20:00','F602');
+
+-- 網站裡是 115-2 課表、沒有 115-1 課程時，把示範的授課班級、教材與課表換成 115-2 的課號。
+UPDATE accounts SET classes='["111200049011A0","111200049011B0","111200049011C0"]' WHERE id='fang' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE accounts SET classes='["111200049011A0"]' WHERE id='wu.t' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE materials SET cls='111200049011A0' WHERE id LIKE 'mt001%' AND cls='111400049012A0' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE materials SET cls='111200049011B0' WHERE id LIKE 'mt001%' AND cls='111400049012B0' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE materials SET cls='111200050011A0' WHERE id LIKE 'mt001%' AND cls='111400050012A0' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE materials SET cls='111400410012A0' WHERE id LIKE 'mt001%' AND cls='111400394012A0' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE timetables SET name='115-2 課表', ids='["111200049011A0","111200050011A0","111400410012A0","111400042012A0","111400030012A0","111400055012R0","111401726012D0"]' WHERE id='tt00121' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE timetables SET name='方案 A', ids='["111200050011A0","111400410012A0","111400042012A0"]' WHERE id='tt00122' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE timetables SET name='方案 B', ids='["111200049011B0","111200050011B0","111400410012B0","111400042012B0"]' WHERE id='tt00123' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE timetables SET name='沛晴分享的', ids='["111200049011C0","111200050011C0","111400410012A0","111400030012C0","111401726012D0"]' WHERE id='tt00124' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE timetables SET name='115-2 課表', ids='["221400080012A0","221400133012A0","221400145012A0","221401724012B0"]' WHERE id='tt-d4' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
+UPDATE timetables SET name='115-2 課表', ids='["111200049011B0","111200050011B0","111400410012B0","111400042012B0"]' WHERE id='tt-d3' AND EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111200049011A0"')>0) AND NOT EXISTS (SELECT 1 FROM course_versions WHERE instr(data,'"111400049012A0"')>0);
