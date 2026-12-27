@@ -24,7 +24,7 @@ export function nextClasses(cs, school) {
 }
 
 const agenda = async (s, t = '行程') => qh(t, '#agenda', '全部行程') + qb((await agendaItems(s, 90)).slice(0, 4).map(x => li(dayName(x.at), `<b>${esc(x.t)}</b>，${left(x.at)}`, ['post', 'dl'].includes(x.kind) ? '#post/' + esc(x.id) : '#agenda')), '接下來沒有行程。看到有日期的公告，可以加進來。');
-const news = (s, posts, t = '公告') => qh(t, '#feed', '全部動態') + qb(rank(posts, s).filter(p => s.src(p.author).kind === '校內' && !p.mine && !p.marked).slice(0, 4).map(p => li(esc(s.src(p.author).name), `<b>${esc(headline(p.md))}</b>`, '#post/' + esc(p.id))), '目前沒有新的公告。');
+const news = (s, posts, t = '公告') => qh(t, '#feed', '全部動態') + qb(rank(posts, s).filter(p => (s.src(p.author).kind === '校內' || p.author === 'root') && !p.mine && !p.marked).slice(0, 4).map(p => li(esc(s.src(p.author).name), `<b>${esc(headline(p.md))}</b>`, '#post/' + esc(p.id))), '目前沒有新的公告。');
 const talk = t => `<a class="it" href="#messages/${esc(t.id)}"><i aria-hidden="true">${esc(t.with.ini)}</i><span><span class="b">${esc(t.with.name)}</span><span class="s13">${esc((t.byMe ? '你：' : '') + (plain(t.last) || '傳了附件'))}</span></span></a>`;
 
 async function member(s) { // 學生、老師、助教、職員

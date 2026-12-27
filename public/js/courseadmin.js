@@ -45,7 +45,7 @@ function verHTML() {
   const v = V.versions; if (!v.length) return '<div class="blk"><h2>資料版本</h2><p>還沒有匯入過課表。</p></div>';
   return `<div class="blk"><h2>${esc(store().school.term)} 課表的資料版本</h2><p class="s13">回復只會換掉課程資料，學生的收藏、課表和筆記，以及單獨修改過的課程，都會保留。</p>${v.map((x, i) => `<div class="sw"><div><span class="b">第 ${x.n} 版${x.at ? `　${clock(x.at)}` : ''}</span><span class="s13">${esc(x.title)}${x.by ? `　${esc(x.by)}` : ''}</span></div>${i ? `<button class="btn sm" type="button" data-vb="${x.n}">回復到這版</button>` : '<span class="b s13">使用中</span>'}</div>`).join('')}</div>`;
 }
-const logHTML = () => `<div class="blk"><h2>異動紀錄</h2><p class="s13">匯入與課程的修改都會留下紀錄。</p>${V.logs.length ? table(['時間', '操作者', '動作', '內容'], V.logs.map(l => [clock(l.at), l.actor, l.action, l.detail])) : '<p>還沒有紀錄。</p>'}</div>`;
+const logHTML = () => `<div class="blk"><h2>異動紀錄</h2><p class="s13">學期設定、行事曆、匯入與課程的修改紀錄。帳號的紀錄在「帳號與身分」。</p>${V.logs.length ? table(['時間', '操作者', '動作', '內容'], V.logs.map(l => [clock(l.at), l.actor, l.action, l.detail])) : '<p>還沒有紀錄。</p>'}</div>`;
 function draw() {
   $('#cad').innerHTML = `<div class="seg" role="group" aria-label="管理項目">${[['ov', '總覽'], ['term', '學期設定'], ['cal', '行事曆'], ['imp', '課表匯入'], ['crs', '課程'], ['ver', '資料版本'], ['log', '異動紀錄']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div><div class="stack">${{ ov: () => overviewHTML(V.versions), term: termHTML, cal: calHTML, imp: impHTML, crs: crsHTML, ver: verHTML, log: logHTML }[tab]()}</div>`;
   if (tab === 'crs') clist();

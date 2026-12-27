@@ -17,7 +17,7 @@ export async function courseVersions({ env, me }) {
   return {
     versions: await all(env.DB, 'SELECT v.n, v.at, v.title, COALESCE(a.name, v.by) by FROM course_versions v LEFT JOIN accounts a ON a.id = v.by ORDER BY n DESC LIMIT 50'),
     edited: (await all(env.DB, 'SELECT id FROM course_edits')).map(r => r.id),
-    logs: await all(env.DB, "SELECT l.at, COALESCE(a.name, l.actor) actor, l.action, l.detail FROM audit l LEFT JOIN accounts a ON a.id = l.actor WHERE action IN ('匯入課程', '修改課程', '回復版本', '取消版本') ORDER BY l.id DESC LIMIT 200"),
+    logs: await all(env.DB, "SELECT l.at, COALESCE(a.name, l.actor) actor, l.action, l.detail FROM audit l LEFT JOIN accounts a ON a.id = l.actor WHERE action IN ('匯入行事曆', '修改學期設定', '匯入課程', '修改課程', '回復版本', '取消版本') ORDER BY l.id DESC LIMIT 200"),
   };
 }
 // 匯入後的結果存成一個版本：add 是全部的課（每門 16 欄）
