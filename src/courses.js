@@ -101,9 +101,9 @@ export async function createMaterial({ env, me, body }) {
 async function ownMat(env, me, id) { needLogin(me); const m = await one(env.DB, 'SELECT * FROM materials WHERE id = ?', id); if (!m || (m.owner !== me.id && !(m.private === 0 && mine(me, 'mat', m.cls)))) fail(404, '找不到這份教材'); return m; }
 export async function updateMaterial({ env, me, params, body }) {
   const m = await ownMat(env, me, params.id);
-  if (body.back) { await run(env.DB, 'UPDATE materials SET gone = NULL WHERE id = ?', m.id); return { ok: true }; }
+  if (body.back) { await run(env.DB, 'UPDATE materials SET gone = NULL WHERE id = ?', m.id); return { ok: true, cls: m.cls, private: !!m.private }; }
   const old = parse(m.att, []), keep = list(body.keep, '附件', 20), att = [...old.filter(a => keep.includes(a.id || a.name)), ...await ownMedia(env.DB, me, body.att)], [title, md, week, on] = matInput(body);
   await run(env.DB, 'UPDATE materials SET title = ?, md = ?, att = ?, at = ?, week = ?, open_on = ? WHERE id = ?', title, md, JSON.stringify(att), now(), week, on, m.id);
-  return { ok: true };
+  return { ok: true, cls: m.cls, private: !!m.private };
 }
-export async function deleteMaterial({ env, me, params }) { const m = await ownMat(env, me, params.id); await run(env.DB, 'UPDATE materials SET gone = ? WHERE id = ?', now(), m.id); return { ok: true }; }
+export async function deleteMaterial({ env, me, params }) { const m = await ownMat(env, me, params.id); await run(env.DB, 'UPDATE materials SET gone = ? WHERE id = ?', now(), m.id); return { ok: true, cls: m.cls, private: !!m.private }; }

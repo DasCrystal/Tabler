@@ -87,6 +87,7 @@ export function registerHome(A) {
       this.$watch('$store.s.route.page', p => p === 'home' && this.load());
       window.addEventListener('now:reload', () => { this.b = quads(); this.grad = this.$store.s.role === 'student' && this.$store.s.school.grad.length ? '<a><span><h2>畢業學分</h2><span class="s13">載入中…</span></span></a><div><i class="ldr"></i></div>' : ''; this.load(); });
       this.$watch('$store.s.bad', m => (m ? this.lost(m) : this.$store.s.ready || (this.b = quads())));
+      window.addEventListener('now:notice', () => this.load());
       if (this.$store.s.ready) this.load();
     },
     lost(m) { this.b = [failHTML(m), ...Array(3).fill('<div class="qb"><p>沒有載入成功</p></div>')]; this.grad = ''; },

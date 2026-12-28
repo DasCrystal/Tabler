@@ -9,8 +9,13 @@ async function threadOf(env, me, id) {
   if (!t || (t.a !== me.id && t.b !== me.id)) fail(404, '找不到這段對話');
   return t;
 }
-export async function listThreads({ env, me }) {
-  needLogin(me);
+// 網址帶 all：連同每段對話的訊息一次給完（最近 80 段；超過 200 則的那幾段，打開時再讀）。帶 ids 是只要這幾段
+export async function listThreads({ env, me, url: u }) {
+  needLogin(me); if (!u.searchParams.has('all')) return { threads: await threadRows(env, me) };
+  const ids = u.searchParams.get('ids'), threads = await threadRows(env, me, ids ? ids.split(',').slice(0, 80) : null);
+  return { threads, msgs: await messagesOf(env, me, threads.slice(0, 80).map(t => t.id), 200) };
+}
+async function threadRows(env, me, ids = null) {
   // 最後一則：單位看列表時略過自動回覆，才看得出對方問了什麼
   const skip = SOURCE_ROLES.includes(me.role) ? "AND kind != 'auto'" : '', last = c => `(SELECT ${c} FROM messages WHERE thread_id = t.id ${skip} ORDER BY at DESC, rowid DESC LIMIT 1)`;
   const rows = await all(env.DB, `SELECT t.*, a.id oid, a.name, a.ini, a.color, a.role, a.kind, m.name moved_name,
@@ -18,12 +23,12 @@ export async function listThreads({ env, me }) {
       (SELECT sender FROM messages WHERE thread_id = t.id AND kind IN ('', 'plan') ORDER BY at DESC, rowid DESC LIMIT 1) last_sender,
       (SELECT COUNT(*) FROM messages m WHERE m.thread_id = t.id AND m.sender != ?1 AND m.at > COALESCE((SELECT last_read FROM reads WHERE thread_id = t.id AND account_id = ?1), '')) unread
     FROM threads t JOIN accounts a ON a.id = CASE WHEN t.a = ?1 THEN t.b ELSE t.a END LEFT JOIN accounts m ON m.id = t.moved_to
-    WHERE t.a = ?1 OR t.b = ?1 ORDER BY t.last_at DESC`, me.id);
+    WHERE (t.a = ?1 OR t.b = ?1) ${ids ? 'AND t.id IN (SELECT value FROM json_each(?2))' : ''} ORDER BY t.last_at DESC`, me.id, ...(ids ? [JSON.stringify(ids)] : []));
   const forms = new Map((await all(env.DB, 'SELECT id, title FROM forms WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map(r => r.last_form).filter(Boolean)))).map(f => [f.id, f.title]));
   const text = r => (r.last_kind === 'plan' ? '分享了課表' : r.last_form ? forms.get(r.last_form) || '表單' : r.last_body || (n => (n.length > 1 ? `傳了 ${n.length} 個附件` : n.length ? `傳了 ${n[0].name}` : ''))(parse(r.last_att, [])));
-  return { threads: rows.map(r => ({ id: r.id, lastAt: r.last_at, postId: r.post_id, unread: r.unread, movedTo: r.moved_to, movedName: r.moved_name, lastMine: r.last_sender ? r.last_sender === me.id : null,
+  return rows.map(r => ({ id: r.id, lastAt: r.last_at, postId: r.post_id, unread: r.unread, movedTo: r.moved_to, movedName: r.moved_name, lastMine: r.last_sender ? r.last_sender === me.id : null,
     last: text(r), byMe: r.last_kind === '' && r.last_by === me.id,
-    with: { id: r.oid, name: r.name, ini: r.ini, color: r.color, role: r.role, kind: r.kind } })) };
+    with: { id: r.oid, name: r.name, ini: r.ini, color: r.color, role: r.role, kind: r.kind } }));
 }
 export async function openThread({ env, me, body }) {
   needLogin(me);
@@ -35,17 +40,28 @@ export async function openThread({ env, me, body }) {
   return { id: t.id };
 }
 export async function listMessages({ env, me, params }) {
-  const db = env.DB, t = await threadOf(env, me, params.id), other = t.a === me.id ? t.b : t.a, src = SOURCE_ROLES.includes(me.role);
-  const msgs = await all(db, 'SELECT m.*, a.name sname FROM messages m LEFT JOIN accounts a ON a.id = m.sender WHERE thread_id = ? ORDER BY m.at, m.rowid', t.id);
-  await run(db, READ, t.id, me.id, now());
+  const t = await threadOf(env, me, params.id), out = await messagesOf(env, me, [t.id]);
+  await run(env.DB, READ, t.id, me.id, now());
+  return out[t.id];
+}
+export async function readThread({ env, me, params }) {
+  const t = await threadOf(env, me, params.id); await run(env.DB, READ, t.id, me.id, now()); return { ok: true };
+}
+// 幾段對話的內容，一次查完。只查自己的對話；max 是超過幾則就先不給
+async function messagesOf(env, me, ids, max = 1e6) {
+  const db = env.DB, src = SOURCE_ROLES.includes(me.role);
+  const T = await all(db, `SELECT t.*, p.md post_md FROM threads t LEFT JOIN posts p ON p.id = t.post_id AND p.pulled = 0
+    WHERE t.id IN (SELECT value FROM json_each(?2)) AND (t.a = ?1 OR t.b = ?1) AND (SELECT COUNT(*) FROM messages WHERE thread_id = t.id) <= ?3`, me.id, JSON.stringify(ids), max);
+  const msgs = await all(db, 'SELECT m.*, a.name sname FROM messages m LEFT JOIN accounts a ON a.id = m.sender WHERE thread_id IN (SELECT value FROM json_each(?)) ORDER BY m.at, m.rowid', JSON.stringify(T.map(t => t.id)));
   const pick = f => JSON.stringify([...new Set(msgs.map(f).filter(Boolean))]);
   const forms = new Map((await all(db, `SELECT id, title, open_to, status, owner, (SELECT id FROM responses WHERE form_id = f.id AND account_id = ?1 AND gone = 0 AND st != '已取消' LIMIT 1) my FROM forms f WHERE id IN (SELECT value FROM json_each(?2))`, me.id, pick(m => m.form_id))).filter(f => f.status !== 'gone').map(f => [f.id, { id: f.id, title: f.title, close: f.open_to || '', mine: f.owner === me.id, my: f.my }]));
   const plans = new Map((await all(db, 'SELECT share_token, name, ids FROM timetables WHERE share_token IN (SELECT value FROM json_each(?))', pick(m => m.kind === 'plan' && m.body))).map(p => [p.share_token, { token: p.share_token, name: p.name, ids: parse(p.ids, []) }]));
-  const post = t.post_id && await one(db, 'SELECT id, md FROM posts WHERE id = ? AND pulled = 0', t.post_id);
-  return { post: post ? { id: post.id, md: post.md.slice(0, 200) } : null, messages: msgs.map(m => ({ id: m.id, sender: m.sender, body: m.kind === 'plan' ? '' : m.body, att: parse(m.att, []).map(a => (a.url ? { ...a, url: a.url + '?p' } : a)), // ?p：私人附件，Service Worker 不存
-    at: m.at, kind: m.kind,
+  const out = {}, other = {};
+  for (const t of T) { out[t.id] = { post: t.post_md != null ? { id: t.post_id, md: t.post_md.slice(0, 200) } : null, messages: [] }; other[t.id] = t.a === me.id ? t.b : t.a; }
+  for (const m of msgs) out[m.thread_id].messages.push({ id: m.id, sender: m.sender, body: m.kind === 'plan' ? '' : m.body, att: parse(m.att, []), at: m.at, kind: m.kind,
     form: m.form_id ? forms.get(m.form_id) || { gone: true } : null, plan: m.kind === 'plan' ? plans.get(m.body) || { gone: true } : null,
-    note: src ? m.note : '', from: m.sender !== me.id && m.sender !== other ? m.sname : '' })) };
+    note: src ? m.note : '', from: m.sender !== me.id && m.sender !== other[m.thread_id] ? m.sname : '' });
+  return out;
 }
 export async function sendMessage({ env, me, params, body }) {
   const db = env.DB, t = await threadOf(env, me, params.id), other = t.a === me.id ? t.b : t.a;

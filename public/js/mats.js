@@ -8,6 +8,7 @@ import { BY, short } from './catalog.js';
 const store = () => window.Alpine.store('s'), teach = () => ['teacher', 'ta'].includes(store().role), WEEKS = () => store().weeks();
 let L = [], N = {}, cls = '', tab = 'mat', list = [], R = {}, ni = '', editing = false, ed = null, seq = 0, saveT = 0;
 
+export const matsBusy = () => editing;
 export async function openMats(r) {
   const E = $('#matB'), s = store(), g = s.gen;
   if (!s.me) { E.innerHTML = '<div class="blk nada"><h2>登入後可以看教材</h2><p>老師放的講義、影片和連結，還有只有自己看得到的筆記，都在這裡。</p><button class="btn dk" type="button" data-login>登入</button></div>'; return; }

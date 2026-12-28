@@ -56,7 +56,7 @@ export async function handle(req, env, ctx) {
         try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
       }
       const since = now(), out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
-      if (env.HUB && req.method !== 'GET' && !(out instanceof Response && !out.ok)) later(notice(env, me, u.pathname, since).catch(e => console.error(e)));
+      if (env.HUB && req.method !== 'GET' && !(out instanceof Response && !out.ok)) later(notice(env, me, { method: req.method, path: u.pathname, body: body || {}, out: out instanceof Response ? {} : out || {}, since, tab: req.headers.get('x-tab') || '' }).catch(e => console.error(e)));
       if (out instanceof Response) return out;
       return req.method === 'GET' ? tagged(req, out) : json(out ?? { ok: true });
     } catch (e) {
@@ -82,6 +82,7 @@ export default {
       env.DB.prepare('DELETE FROM materials WHERE gone < ?').bind(old),
       env.DB.prepare("DELETE FROM forms WHERE status = 'gone' AND updated_at < ?").bind(old),
     ]);
-    await checkOfficial(env.DB);
+    const since = now(); await checkOfficial(env.DB);
+    if (env.HUB) await notice(env, null, { since });
   },
 };

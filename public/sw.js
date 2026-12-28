@@ -1,7 +1,7 @@
 // Service Worker：讓網站沒有網路、或網路不穩時也打得開。只管網站的檔案和圖片；/api/ 的資料由 js/cache.js 存取，不經過這裡。
 //   檔案：整套一起存、一起換。開站時先問伺服器現在是哪一版：一樣就直接用存的；不一樣就下載整套，
 //         每一個檔案都到齊、種類都對才換上，否則繼續用上一套完整的。不會有缺樣式、或新舊混在一起的畫面。
-//   圖片：網址對應的內容不會變，看過的直接用存的。訊息裡的圖片（網址帶 ?p）不存。
+//   圖片：網址對應的內容不會變，載過的直接用存的。登出時由 cache.js 刪掉。
 // public/ 裡增減檔案時，FILES 也要跟著改；CI 會比對。
 const FILES = [
   '/css/now.css',
@@ -33,6 +33,7 @@ const FILES = [
   '/js/office.js',
   '/js/official.js',
   '/js/pdf.js',
+  '/js/preload.js',
   '/js/rich.js',
   '/js/root.js',
   '/js/school.js',
@@ -41,7 +42,7 @@ const FILES = [
   '/js/vendor/alpine.min.js',
   '/js/wait.js',
 ];
-const META = 'now-shell-meta', SET = 'now-shell-set-', MEDIA = 'now-media', IMAGES = 120, HOME = '/';
+const META = 'now-shell-meta', SET = 'now-shell-set-', MEDIA = 'now-media', IMAGES = 300, HOME = '/';
 const TYPE = { css: 'text/css', js: 'javascript', json: 'json', svg: 'image/svg', png: 'image/png' };
 const pinned = new Map(); // 開著的分頁用的是哪一套，載入到一半換版也不會混用
 let busy = null;
@@ -78,9 +79,12 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+// 按 Shift 重新整理：這一次瀏覽器直接向伺服器拿，順便把存的整套也換新
+self.addEventListener('message', e => { if (e.data === 'fresh') e.waitUntil(version().then(update).catch(() => { })); });
+
 self.addEventListener('fetch', e => {
   const q = e.request, u = new URL(q.url); if (q.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  if (u.pathname.startsWith('/media/')) { if (q.destination === 'image' && !u.search) e.respondWith(image(e)); return; }
+  if (u.pathname.startsWith('/media/')) { if (q.destination === 'image') e.respondWith(image(e)); return; }
   if (q.mode === 'navigate') e.respondWith(page(e)); else if (FILES.includes(u.pathname)) e.respondWith(file(e, u.pathname));
 });
 

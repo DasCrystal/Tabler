@@ -31,9 +31,9 @@
 | `public/js/app.js` | 登入、導覽、動態、發公告與共用操作 |
 | `public/js/*.js` | 每個功能一個檔：表單、訊息、課程、教材、行程、單位、課程資料管理、帳號管理 |
 | `public/js/components.js` | Web Components：公告、課表、桂枝、Markdown、附件 |
-| `public/js/api.js`、`net.js`、`cache.js` | 呼叫後端；`cache.js` 管按需更新、存在裝置上的資料與更新通知 |
+| `public/js/api.js`、`net.js`、`cache.js` | 呼叫後端；`cache.js` 管手上的資料：進站時由 `preload.js` 一次載完並存在裝置上，超過一小時或收到通知才更新 |
 | `public/sw.js` | Service Worker：網站檔案與圖片可離線使用。`public/` 增減檔案時要改裡面的清單，CI 會比對 |
-| `src/hub.js` | 更新通知：一個 Durable Object 保持登入分頁的 WebSocket，只通知哪一類資料變了 |
+| `src/hub.js` | 更新通知：一個 Durable Object 保持登入分頁的 WebSocket，只通知哪一筆變了，並留兩小時紀錄給回來的人補收 |
 | `public/data/codes.json` | 預存的系所與學制代碼、名稱，當作學期設定的建議 |
 | `public/data/org.json` | 組織規程裡的單位名稱與隸屬 |
 | `public/img/icon-sea.svg` | 全站背景的圖示海，由 `tools/icon-sea.py` 從北護圖示集產生 |

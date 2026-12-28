@@ -19,7 +19,7 @@ export function registerMsgs(A) {
     init() {
       onPage(this, ['messages'], () => this.load());
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.$store.s.me && this.$store.s.route.page === 'messages') this.load(); });
-      window.addEventListener('now:notice', e => { if (e.detail === 'threads' && !document.hidden && this.$store.s.me && this.$store.s.route.page === 'messages') this.load(); });
+      window.addEventListener('now:notice', e => { if ((e.detail.has('threads') || e.detail.has('all')) && !document.hidden && this.$store.s.me && this.$store.s.route.page === 'messages') this.load(); });
       window.addEventListener('now:reload', () => { this.drafts = {}; this.threads = []; this.reset(); });
     },
     get list() { const t = this.q.trim(); return this.threads.filter(x => !t || (x.with.name + x.last).includes(t)); },

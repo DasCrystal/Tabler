@@ -7,7 +7,7 @@ import {
 import { readSchool, putSchool } from './school.js';
 import { getOfficial, officialStatus } from './official.js';
 import { maintenance, putMaintenance, isRoot, DOWN } from './maintenance.js';
-import { listThreads, openThread, listMessages, sendMessage, forwardThread, editUnit, actAs } from './messages.js';
+import { listThreads, openThread, listMessages, readThread, sendMessage, forwardThread, editUnit, actAs } from './messages.js';
 import { courseEdits, courseVersions, addVersion, dropVersion, editCourse, impact, notifyClass, listMaterials, countMaterials, createMaterial, updateMaterial, deleteMaterial, setTas } from './courses.js';
 import { adminAccounts, adminCreateAccount, adminUpdateAccount, adminCreateRole, adminUpdateRole, adminDeleteRole, adminRequests, adminDecide, adminAudit } from './admin.js';
 import { registerCode, register, forgot, reset } from './signup.js';
@@ -144,6 +144,7 @@ const POST_COLS = `p.*, (SELECT title FROM forms WHERE id = p.form_id AND status
 
 async function listPosts({ env, me, url: u }) {
   const db = env.DB, mid = me?.id || '';
+  if (u.searchParams.has('all')) return allPosts(db, me);
   const limit = Math.min(Number(u.searchParams.get('limit')) || 20, 50);
   const before = u.searchParams.get('before') || '9999';
   const source = u.searchParams.get('source');
@@ -168,13 +169,24 @@ async function listPosts({ env, me, url: u }) {
   return { posts: out, next: more || out.length >= limit ? cursor : null };
 }
 
-async function getPost({ env, me, params }) {
+const COMMENTS = 'SELECT c.id, c.post_id, c.author, c.body, c.at, a.name, a.ini, a.color FROM comments c LEFT JOIN accounts a ON a.id = c.author';
+// 進站時一次給完：看得到的最新 300 則，連同留言。更早的用 next 往下讀
+async function allPosts(db, me) {
+  const mid = me?.id || '', rows = await all(db, `SELECT ${POST_COLS}, EXISTS(SELECT 1 FROM views WHERE post_id = p.id AND account_id = ?1) my_view FROM posts p WHERE p.pulled = 0 ORDER BY p.at DESC LIMIT 300`, mid);
+  const see = rows.filter(r => sees(me, parse(r.aud, null), r.author)), stat = r => me && (me.id === r.author || can(me, 'root')), by = {}, ids = l => JSON.stringify(l.map(r => r.id));
+  for (const { post_id: id, ...c } of await all(db, `${COMMENTS} WHERE post_id IN (SELECT value FROM json_each(?)) ORDER BY at`, ids(see))) (by[id] ||= []).push(c);
+  const seen = Object.fromEntries((me ? await all(db, 'SELECT post_id, COUNT(*) n FROM views WHERE post_id IN (SELECT value FROM json_each(?)) GROUP BY post_id', ids(see.filter(stat))) : []).map(r => [r.post_id, r.n]));
+  return { posts: see.map(r => postOut(r, me, { commentList: by[r.id] || [], viewed: !me || !!r.my_view, ...(stat(r) ? { seen: seen[r.id] || 0, joins: r.n_mark } : {}) })), next: rows.length < 300 ? null : rows.at(-1).at };
+}
+
+// 網址帶 peek 是更新手上的資料，不算看過
+async function getPost({ env, me, params, url: u }) {
   const db = env.DB, mid = me?.id || '';
   const p = await one(db, `SELECT ${POST_COLS} FROM posts p WHERE p.id = ?2`, mid, params.id);
   if (!p || (p.pulled && p.author !== mid) || !sees(me, parse(p.aud, null), p.author)) fail(404, '找不到這則公告，可能已經撤下');
-  if (me) await run(db, 'INSERT OR IGNORE INTO views(post_id, account_id) VALUES(?,?)', p.id, me.id);
-  const comments = await all(db, 'SELECT c.id, c.author, c.body, c.at, a.name, a.ini, a.color FROM comments c LEFT JOIN accounts a ON a.id = c.author WHERE post_id = ? ORDER BY at', p.id);
-  const extra = { commentList: comments };
+  const peek = !!u?.searchParams.has('peek'); if (me && !peek) await run(db, 'INSERT OR IGNORE INTO views(post_id, account_id) VALUES(?,?)', p.id, me.id);
+  const comments = (await all(db, `${COMMENTS} WHERE post_id = ? ORDER BY at`, p.id)).map(({ post_id: _, ...c }) => c);
+  const extra = { commentList: comments, viewed: !me || !peek || !!(await one(db, 'SELECT 1 FROM views WHERE post_id = ? AND account_id = ?', p.id, me.id)) };
   if (me && (me.id === p.author || can(me, 'root'))) {
     extra.seen = (await one(db, 'SELECT COUNT(*) n FROM views WHERE post_id = ?', p.id)).n;
     extra.joins = (await one(db, 'SELECT COUNT(*) n FROM marks WHERE post_id = ?', p.id)).n;
@@ -244,10 +256,10 @@ async function updatePost({ env, me, params, body }) {
 }
 
 // 讚、儲存、加入行程：PUT 加上、DELETE 拿掉
-const TOGGLES = { like: 'likes', save: 'saves', mark: 'marks' };
+const TOGGLES = { like: 'likes', save: 'saves', mark: 'marks', view: 'views' }; // view：開過這一篇，只加不減
 async function toggle({ env, me, params, req }) {
   needLogin(me);
-  const t = TOGGLES[params.what]; if (!t) fail(404, '找不到這個動作');
+  const t = TOGGLES[params.what]; if (!t || (params.what === 'view' && req.method !== 'PUT')) fail(404, '找不到這個動作');
   const p = await one(env.DB, 'SELECT id, aud, author, pulled FROM posts WHERE id = ?', params.id);
   if (!p || p.pulled || !sees(me, parse(p.aud, null), p.author)) fail(404, '找不到這則公告');
   if (req.method === 'PUT') await run(env.DB, `INSERT OR IGNORE INTO ${t}(post_id, account_id) VALUES(?,?)`, p.id, me.id);
@@ -265,11 +277,11 @@ async function addComment({ env, me, params, body }) {
 }
 async function deleteComment({ env, me, params }) {
   needLogin(me);
-  const c = await one(env.DB, 'SELECT c.author, p.author pa FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?', params.cid);
+  const c = await one(env.DB, 'SELECT c.author, c.post_id, p.author pa FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = ?', params.cid);
   if (!c) fail(404, '找不到這則留言');
   if (c.author !== me.id && c.pa !== me.id && scope(me, 'root') !== 'all') fail(403, '只能刪除自己的留言');
   await run(env.DB, 'DELETE FROM comments WHERE id = ?', params.cid);
-  return { ok: true };
+  return { ok: true, post: c.post_id };
 }
 
 async function follow({ env, me, params, req }) {
@@ -416,6 +428,7 @@ export const routes = [
   ['POST', '/api/threads', openThread],
   ['GET', '/api/threads/:id/messages', listMessages],
   ['POST', '/api/threads/:id/messages', sendMessage],
+  ['PUT', '/api/threads/:id/read', readThread],
   ['POST', '/api/threads/:id/forward', forwardThread],
   ['PATCH', '/api/unit', editUnit],
   ['PUT', '/api/school', putSchool],

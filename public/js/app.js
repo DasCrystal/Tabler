@@ -2,12 +2,13 @@
 // 推薦排序、查課、衝堂、行程合併這些計算都在瀏覽器做，後端只提供資料與驗證。
 import { api } from './api.js';
 import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY, weekStart, schoolOf } from './util.js';
-import { openPage, leavePage, askUnit, myCourses } from './course.js';
+import { openPage, leavePage, askUnit, myCourses, reloadCourses, plansChanged } from './course.js';
+import { preload } from './preload.js';
 import { toast, wireDialogs, ask } from './dlg.js';
 import { openUnits } from './units.js';
 import { openAgenda } from './agenda.js';
 import { openRoot } from './root.js';
-import { openMats } from './mats.js';
+import { openMats, matsBusy } from './mats.js';
 import { openApply } from './apply.js';
 import { openAdmin } from './courseadmin.js';
 import { openForms, leaveForms, fSt, dt } from './forms.js';
@@ -45,16 +46,7 @@ document.addEventListener('alpine:init', () => {
       const [b, org] = await Promise.all([api.bootstrap(), this.org0.length ? null : api.staticData('org')]);
       if (org) this.org0 = org;
       this.cold = !!this.off; // 用上次存的資料開站，連上後要重新確認是誰
-      this.use(b); if (!this.off) this.warm();
-    },
-    // 有網路而且閒著時，先把常用的列表存一份，沒開過的頁面離線時也看得到。六小時一次，省流量模式不做
-    warm() {
-      if (!this.me || navigator.connection?.saveData || Date.now() - (localStorage.getItem('now-warm') || 0) < 216e5) return;
-      const g = this.gen; setTimeout(async () => {
-        for (const f of [() => api.posts({ limit: 15 }), () => api.forms(), () => api.events(), () => api.posts({ filter: 'saved', limit: 15 }), () => api.posts({ filter: 'marked', limit: 50 }),
-          async () => { if (['student', 'teacher', 'ta'].includes(this.role)) for (const c of await myCourses()) if (g === this.gen) await api.materials(c.id); }]) { if (g !== this.gen) return; try { await f(); } catch { return; } }
-        localStorage.setItem('now-warm', Date.now());
-      }, 4000);
+      this.use(b);
     },
     // 換成這個帳號的資料：開站、登入、登出都走這裡，畫面一次換完
     use(b) {
@@ -63,6 +55,13 @@ document.addEventListener('alpine:init', () => {
       document.body.toggleAttribute('data-down', down);
       document.getElementById('down').hidden = !down;
       if (down) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.title = '系統維護中｜北護 NOW'; this.me = null; this.ready = false; this.gen++; return; }
+      this.info(b);
+      this.bad = ''; this.ready = true;
+      this.gen++; // 換帳號前送出的請求，回來時看到號碼不同就不再使用
+      window.dispatchEvent(new Event('now:reload')); this.count();
+    },
+    // 只更新身分、單位、學期這些資料，不重畫正在用的頁面
+    info(b) {
       document.title = '北護 NOW'; this.maint = b.maintenance || null;
       this.raw = b.school || {}; this.official = b.official || null;
       Object.assign(this, { me: b.me, perms: b.perms, roles: b.roles, follows: b.follows, unread: b.unread, svForms: b.svForms, signup: !!b.signup, acts: b.acts || [] });
@@ -71,10 +70,9 @@ document.addEventListener('alpine:init', () => {
       this.school = schoolOf(b.school);
       this.applyPrefs();
       this.hint = { role: this.role, adm: this.can('root') || this.can('course') }; localStorage.setItem('now-hint', JSON.stringify(this.hint));
-      this.bad = ''; this.ready = true;
-      this.gen++; // 換帳號前送出的請求，回來時看到號碼不同就不再使用
-      window.dispatchEvent(new Event('now:reload'));
     },
+    // 未讀數照手上的對話算
+    async count() { const g = this.gen; if (!this.me) return; try { const n = (await api.threads()).threads.filter(t => t.unread).length; if (g === this.gen) this.unread = n; } catch { } },
     applyPrefs() {
       const p = this.me?.prefs || JSON.parse(localStorage.getItem('now-prefs') || '{}');
       const t = p.theme || 'system', r = document.documentElement;
@@ -135,10 +133,22 @@ document.addEventListener('alpine:init', () => {
     const s = A.store('s'), was = s.off; s.off = e.detail;
     if (!was && s.off) toast('連不上伺服器，先顯示上次存下來的資料'); else if (was && !s.off) { toast('已經恢復連線'); if (s.cold) s.start(); }
   });
-  addEventListener('now:notice', async e => {
-    const s = A.store('s'), g = s.gen; if (e.detail !== 'threads' || !s.me || s.route.page === 'messages') return;
-    try { const n = (await api.threads()).threads.filter(t => t.unread).length; if (g === s.gen) s.unread = n; } catch { }
+  // 資料有變：讀回來之後，把正在看的這一頁換成新的。正在填寫、編輯的頁面不動，下次進去才是新的
+  addEventListener('now:notice', e => {
+    const s = A.store('s'), r = s.route, p = r.page, has = (...l) => ['all', ...l].some(t => e.detail.has(t)); if (!s.ready) return;
+    if (has('threads') && p !== 'messages') s.count();
+    if (has('course-edits')) reloadCourses().catch(() => { }); else if (has('timetables')) plansChanged().catch(() => { });
+    if (document.querySelector('dialog[open]')) return;
+    if (p === 'agenda' && has('events', 'posts')) openAgenda(r);
+    if (p === 'mats' && has('materials') && !matsBusy()) openMats(r);
+    if (p === 'forms' && has('forms')) openForms(r);
   });
+  addEventListener('now:boot', e => {
+    const s = A.store('s'), { b, hard } = e.detail; if (!s.org0.length) return;
+    if (hard || b.maintenance?.on || !s.ready) { s.use(b); if (hard) toast(b.me ? `現在是${b.me.name}` : '登入已經過期，請重新登入'); } else s.info(b);
+  });
+  // 進站後全部載完；之後每五分鐘看一次，超過一小時的重新讀
+  addEventListener('now:reload', () => setTimeout(() => preload().catch(() => { }), 300)); setInterval(() => preload().catch(() => { }), 300e3);
   A.store('s').start();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => { });
   document.getElementById('downF').addEventListener('submit', async e => {
@@ -159,7 +169,7 @@ document.addEventListener('alpine:init', () => {
     },
     async init() {
       const load = async () => { const g = this.$store.s.gen; try { const r = await api.posts({ filter: 'pinned', limit: 12 }); if (g !== this.$store.s.gen) return; this.pins = r.posts; this.pst = ''; localStorage.setItem('now-pins', r.posts.length); } catch { if (g === this.$store.s.gen) this.pst = '公告沒有載入成功'; } };
-      window.addEventListener('now:reload', load); window.addEventListener('now:posted', load);
+      window.addEventListener('now:reload', load); window.addEventListener('now:posted', load); window.addEventListener('now:notice', e => e.detail.has('posts') && load());
       if (this.$store.s.ready) load();
       // 副標「今天有 N 門課」：學生和老師才有，算好放在全站狀態
       const note = async () => {
@@ -234,6 +244,8 @@ document.addEventListener('alpine:init', () => {
       window.addEventListener('now:reload', () => { if (!this.$store.s.me && this.tab !== 'forms') this.tab = 'all'; this.posts = []; if (this.$store.s.route.page === 'feed') this.reset(); });
       go();
       window.addEventListener('now:posted', () => this.reset());
+      // 別人發了公告：停在最上面時直接換新；往下看到一半就不動，免得跳走
+      window.addEventListener('now:notice', e => { if (e.detail.has('posts') && this.$store.s.route.page === 'feed' && this.tab !== 'forms' && scrollY < 80) this.reset(); });
       const io = new IntersectionObserver(es => es[0].isIntersecting && this.more(), { rootMargin: '600px' });
       io.observe(this.$refs.end);
     },
@@ -316,7 +328,7 @@ document.addEventListener('alpine:init', () => {
     p: null, cm: '', gone: '', side: false, more: [], other: [],
     get from() { const s = this.$store.s, b = s.back; return b.page === 'unit' ? s.org.find(u => u.id === b.arg)?.name || '單位' : { home: '首頁', feed: '動態', agenda: '行程', messages: '訊息', func: '功能', service: '服務與單位', form: '表單', forms: '表單' }[b.page] || '動態'; },
     head(x) { return x.pin || headline(x.md); },
-    init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); window.addEventListener('now:reload', () => this.$store.s.route.page === 'post' && this.load(true)); if (this.$store.s.ready && this.$store.s.route.page === 'post') this.load(); },
+    init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); window.addEventListener('now:reload', () => this.$store.s.route.page === 'post' && this.load(true)); window.addEventListener('now:notice', e => { const r = this.$store.s.route; if (r.page === 'post' && e.detail.has('posts:' + r.arg)) this.load(true); }); if (this.$store.s.ready && this.$store.s.route.page === 'post') this.load(); },
     async load(keep) { if (!keep) this.p = null; this.gone = ''; this.more = this.other = []; this.side = true;
       const id = this.$store.s.route.arg; try { this.p = await api.post(id); } catch (e) { if (id === this.$store.s.route.arg) this.gone = e.message; return; }
       try { // 旁邊列出同一個單位的其他公告，和跑馬燈上的公告

@@ -57,7 +57,9 @@ export async function myCourses() { await load(); return (is('teacher') ? course
 export const gradNow = () => { const g = gradOf(stuMain()); return { g, left: creditLeft(g), bar }; };
 export const openCatalog = () => load();
 // 課程資料改過之後重新讀取，畫面上的課表和查詢結果一起更新
-export async function reloadCourses() { await reloadCatalog(store().school); await load(true); hits.clear(); pages.clear(); ver++; showDate(); results(); if ($('#board')) timetable(); }
+const redo = () => { hits.clear(); pages.clear(); ver++; showDate(); results(); if ($('#board')) timetable(); };
+export async function reloadCourses() { await reloadCatalog(store().school); await load(true); redo(); }
+export async function plansChanged() { if (!loadedFor) return; await load(true); redo(); } // 在別的裝置改了課表
 const showDate = () => { $('#cdate').textContent = updated ? ymd(new Date(updated)).replace(/-/g, '/') : '還沒匯入'; };
 export { coursesOf, altsOf, clashNames };
 // 對話裡的課表卡片：先預覽，不會加進自己的課表
