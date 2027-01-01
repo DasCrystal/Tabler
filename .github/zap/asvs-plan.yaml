@@ -1,0 +1,47 @@
+# ZAP 的 Automation Framework 計畫：用 Yale 的 ZAP ASVS Checks 腳本（OWASP ASVS 4.0 第 1 級）掃本機開發伺服器，
+# ZAP 自己的掃描規則也一起跑。報告由 ZAP 直接產出 PDF 與 HTML，放在 asvs-report/。
+env:
+  contexts:
+    - name: now
+      urls:
+        - http://127.0.0.1:8788/
+      includePaths:
+        - http://127.0.0.1:8788/.*
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: script
+    parameters:
+      action: loaddir
+      source: /zap/wrk/zac/ZAP_Scripts
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+  - type: spider
+    parameters:
+      context: now
+      maxDuration: 3
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: activeScan
+    parameters:
+      context: now
+      maxRuleDurationInMins: 3
+      maxScanDurationInMins: 30
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: report
+    parameters:
+      template: traditional-pdf
+      reportDir: /zap/wrk/asvs-report
+      reportFile: asvs-report.pdf
+      reportTitle: "NTUNHS NOW - ZAP scan with OWASP ASVS 4.0 Level 1 checks"
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk/asvs-report
+      reportFile: asvs-report.html
+      reportTitle: "北護 NOW：ZAP 掃描與 OWASP ASVS 4.0 第 1 級檢查"
