@@ -1,0 +1,56 @@
+# OWASP ASVS 掃描：在 CI 裡啟動開發伺服器，用 ZAP 加 Yale 的 ZAP ASVS Checks（ASVS 4.0 第 1 級的自動化檢查腳本）從外面掃。
+# 報告是 ZAP 自己產出的 PDF 與 HTML，原封不動存成 artifact「asvs-report」。不碰正式站、不需要 secret。
+# ASVS 多數條目（權限、商業邏輯、密碼保存等）工具查不到，仍要人工驗證；這份報告只涵蓋腳本有寫的那幾十項。
+name: ASVS 掃描
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 18 * * 0'   # 每週一凌晨 2 點（台灣時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  asvs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: 啟動開發伺服器並準備資料
+        run: |
+          node dev/server.mjs 8788 > dev-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8788/api/bootstrap >/dev/null && break; sleep 1; done
+          .github/zap/seed.sh
+      - name: 取得 ZAP ASVS Checks（固定 commit）
+        run: |
+          git clone -q https://github.com/YaleUniversity/ZAP_ASVS_Checks zac
+          git -C zac checkout -q f69b57f5fe0bc196ffc57fb1bb0762ffb367c1cb
+          # 這個 commit 有兩支腳本壞掉，改用原作者 BlazingWind（CC BY-SA 3.0）的正常版本：
+          # 5-2-3 IMAP 注入有語法錯誤；14-3-1 錯誤訊息是主動腳本卻放在 passive/，載入後每次都出錯。
+          git clone -q https://github.com/BlazingWind/OWASP-ASVS-4.0-testing-guide zac-orig
+          git -C zac-orig checkout -q $ORIG_SHA
+          cp zac-orig/ZAP-scripts/active/5-2-3-imap-injection.py zac/ZAP_Scripts/active/
+          rm zac/ZAP_Scripts/passive/14-3-1-Error-messages.py
+          cp zac-orig/ZAP-scripts/active/14-3-1-Error-messages.py zac/ZAP_Scripts/active/
+          mkdir -p asvs-report && chmod -R a+rwX zac asvs-report
+        env:
+          ORIG_SHA: e81280268c837824f9e81e90053a909451a79dad
+      - name: ZAP 掃描（官方映像檔，固定版本）
+        run: |
+          docker run --rm --network host -v "$PWD:/zap/wrk" \
+            ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af \
+            bash -c 'zap.sh -cmd -silent -addoninstall jython && zap.sh -cmd -silent -autorun /zap/wrk/.github/zap/asvs-plan.yaml'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: asvs-report
+          path: |
+            asvs-report/
+            dev-server.log
+          retention-days: 30

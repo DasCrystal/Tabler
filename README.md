@@ -151,6 +151,12 @@ DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS roles;
 ```
 
+## 資安掃描
+
+- `.github/workflows/codeql.yml`：CodeQL 原始碼掃描，結果在 GitHub 的 Security 分頁。
+- `.github/workflows/asvs.yml`：推上 main、每週一清晨與手動執行時，啟動開發伺服器，用 ZAP 加 [ZAP ASVS Checks](https://github.com/YaleUniversity/ZAP_ASVS_Checks)（OWASP ASVS 4.0 第 1 級的 36 支檢查腳本）掃描。報告是 ZAP 自己產出的 PDF 與 HTML，在該次執行的 artifact「asvs-report」。計畫檔與資料準備在 `.github/zap/`。
+- ASVS 大部分條目（權限、商業邏輯、密碼保存、記錄）工具查不到，這份報告不等於通過 ASVS 驗證。掃的是本機 http，所以 TLS 與 HSTS 兩項在正式站（Cloudflare 走 https）不適用。
+
 ## 還沒做的
 
 - 學校的單一登入、iClass、選課系統、e-Portfolio：只放了按鈕，要學校開放介接。

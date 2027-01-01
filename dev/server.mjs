@@ -34,7 +34,7 @@ const ASSETS = {
     let p = decodeURIComponent(new URL(req.url).pathname);
     if (p.endsWith('/')) p += 'index.html';
     const f = join(root, 'public', p);
-    if (!f.startsWith(join(root, 'public')) || !existsSync(f)) return new Response(readFileSync(join(root, 'public/index.html')), { headers: { 'content-type': TYPES['.html'] } });
+    if (!f.startsWith(join(root, 'public')) || !existsSync(f) || !statSync(f).isFile()) return new Response(readFileSync(join(root, 'public/index.html')), { headers: { 'content-type': TYPES['.html'] } });
     return new Response(readFileSync(f), { headers: { 'content-type': TYPES[extname(f)] || 'application/octet-stream' } });
   },
 };
@@ -51,7 +51,14 @@ const port = Number(process.argv[2]) || 8788;
 createServer(async (req, res) => {
   const chunks = []; for await (const c of req) chunks.push(c);
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
-  const r = await handle(new Request(`http://${req.headers.host || `127.0.0.1:${port}`}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body }), env);
+  // 奇怪的請求（TRACE 之類 fetch 不支援的方法、壞掉的網址）只回錯誤，不讓整個伺服器當掉
+  let r;
+  try {
+    r = await handle(new Request(`http://${req.headers.host || `127.0.0.1:${port}`}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body }), env);
+  } catch (e) {
+    console.error(e);
+    res.writeHead(e instanceof TypeError ? 400 : 500); res.end(); return;
+  }
   const h = {}; r.headers.forEach((v, k) => { h[k] = v; });
   res.writeHead(r.status, h); res.end(Buffer.from(await r.arrayBuffer()));
 }).listen(port, '127.0.0.1', () => console.log(`北護 NOW：http://127.0.0.1:${port}/`));
