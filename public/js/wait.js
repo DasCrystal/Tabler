@@ -2,7 +2,8 @@
 import { esc } from './util.js';
 
 const box = (h, t = '', c = '') => `<div class="ldb${c && ' ' + c}" data-s="height:${h}px"${t ? '' : ' aria-hidden="true"'}>${t}</div>`;
-const L = '載入中…', many = (n, h, t = L, c) => [...Array(n)].map((_, i) => box(h, i ? '' : t, c)).join('');
+const L = '載入中…',
+  many = (n, h, t = L, c) => [...Array(n)].map((_, i) => box(h, i ? '' : t, c)).join('');
 const KIND = {
   list: () => many(8, 72),
   posts: () => many(3, 420),
@@ -21,17 +22,31 @@ export const quads = () => Array(4).fill(quad);
 
 // 在 el 放佔位。同一個帳號、同一份內容（key）已經畫過就不動，回到看過的頁面時先看到舊內容，不會閃一下
 export function hold(el, kind, key = '', head = '', force = false) {
-  const k = `${window.Alpine?.store('s')?.gen || 0}|${key}`; if (!el || (!force && el._hold === k && !el.querySelector('.ldf'))) return;
-  el._hold = k; el.dataset.hold = ''; el.innerHTML = head + skel(kind);
+  const k = `${window.Alpine?.store('s')?.gen || 0}|${key}`;
+  if (!el || (!force && el._hold === k && !el.querySelector('.ldf'))) return;
+  el._hold = k;
+  el.dataset.hold = '';
+  el.innerHTML = head + skel(kind);
 }
 
 // 沒有載入成功：把還在等的佔位換成原因和「再試一次」，不要一直停在載入中
-export const failHTML = msg => `<div class="ldf" role="alert"><p>沒有載入成功：${esc(msg)}</p><button class="btn" type="button" data-retry>再試一次</button></div>`;
+export const failHTML = msg =>
+  `<div class="ldf" role="alert"><p>沒有載入成功：${esc(msg)}</p><button class="btn" type="button" data-retry>再試一次</button></div>`;
 export function failed(msg) {
   let first = true;
-  for (const el of document.querySelectorAll('[data-hold]')) { if (!el.checkVisibility()) continue; for (const x of el.querySelectorAll('.ld')) if (x.isConnected && !x.parentElement.closest('.ld')) { if (first) x.outerHTML = failHTML(msg); else x.remove(); first = false; } }
+  for (const el of document.querySelectorAll('[data-hold]')) {
+    if (!el.checkVisibility()) continue;
+    for (const x of el.querySelectorAll('.ld'))
+      if (x.isConnected && !x.parentElement.closest('.ld')) {
+        if (first) x.outerHTML = failHTML(msg);
+        else x.remove();
+        first = false;
+      }
+  }
 }
 document.addEventListener('click', e => {
-  if (!e.target.closest?.('[data-retry]')) return; const s = window.Alpine.store('s');
-  if (s.ready) window.dispatchEvent(new Event('now:reload')); else s.start();
+  if (!e.target.closest?.('[data-retry]')) return;
+  const s = window.Alpine.store('s');
+  if (s.ready) window.dispatchEvent(new Event('now:reload'));
+  else s.start();
 });

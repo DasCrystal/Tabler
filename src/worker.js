@@ -14,15 +14,24 @@ export { Hub } from './hub.js';
 
 const compiled = [...routes, ['GET', '/api/live', live]].map(([method, path, fn]) => {
   const keys = [];
-  const re = new RegExp('^' + path.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
+  const re = new RegExp(
+    '^' +
+      path.replace(/:(\w+)/g, (_, k) => {
+        keys.push(k);
+        return '([^/]+)';
+      }) +
+      '$',
+  );
   return { method, re, keys, fn };
 });
 
 async function loadMe(env, req) {
   const token = readCookie(req, COOKIE);
   if (!token) return null;
-  const s = await env.DB.prepare('SELECT account_id, as_id FROM sessions WHERE token_hash = ? AND expires_at > ?').bind(await sha256(token), new Date().toISOString()).first();
-  const real = s && await account(env.DB, s.account_id);
+  const s = await env.DB.prepare('SELECT account_id, as_id FROM sessions WHERE token_hash = ? AND expires_at > ?')
+    .bind(await sha256(token), new Date().toISOString())
+    .first();
+  const real = s && (await account(env.DB, s.account_id));
   if (!real || !s.as_id || !real.acts.includes(s.as_id)) return real;
   // 個人帳號正在代表單位或社團：身分與授權用單位的，real 留著是誰在操作
   const a = await account(env.DB, s.as_id);
@@ -31,8 +40,11 @@ async function loadMe(env, req) {
 
 // 網址裡的參數；編碼壞掉的網址（例如 %E0）回 400，不讓 Worker 整個出錯
 function pathParams(keys, m) {
-  try { return Object.fromEntries(keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])); }
-  catch { throw new HttpError(400, '網址格式不對'); }
+  try {
+    return Object.fromEntries(keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+  } catch {
+    throw new HttpError(400, '網址格式不對');
+  }
 }
 
 async function route(req, env, ctx) {
@@ -59,10 +71,25 @@ async function route(req, env, ctx) {
       if (ct.includes('application/json')) {
         const text = await req.text();
         if (text.length > 1900000) return json({ error: '內容太長' }, 413);
-        try { body = text ? JSON.parse(text) : {}; } catch { return json({ error: 'JSON 格式不對' }, 400); }
+        try {
+          body = text ? JSON.parse(text) : {};
+        } catch {
+          return json({ error: 'JSON 格式不對' }, 400);
+        }
       }
-      const since = now(), out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
-      if (env.HUB && req.method !== 'GET' && !(out instanceof Response && !out.ok)) later(notice(env, me, { method: req.method, path: u.pathname, body: body || {}, out: out instanceof Response ? {} : out || {}, since, tab: req.headers.get('x-tab') || '' }).catch(e => console.error(e)));
+      const since = now(),
+        out = await r.fn({ req, env, url: u, params, me, body: body || {}, later });
+      if (env.HUB && req.method !== 'GET' && !(out instanceof Response && !out.ok))
+        later(
+          notice(env, me, {
+            method: req.method,
+            path: u.pathname,
+            body: body || {},
+            out: out instanceof Response ? {} : out || {},
+            since,
+            tab: req.headers.get('x-tab') || '',
+          }).catch(e => console.error(e)),
+        );
       if (out instanceof Response) return out;
       return req.method === 'GET' ? tagged(req, out) : json(out ?? { ok: true });
     } catch (e) {
@@ -84,15 +111,18 @@ const SECURITY = {
 };
 
 export async function handle(req, env, ctx) {
-  const p = new URL(req.url).pathname, dynamic = p.startsWith('/api/') || p.startsWith('/media/');
+  const p = new URL(req.url).pathname,
+    dynamic = p.startsWith('/api/') || p.startsWith('/media/');
   // 網站檔案只接受 GET、HEAD，其他方法一律 405（ASVS 14.5.1）
-  if (!dynamic && !['GET', 'HEAD'].includes(req.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD', ...SECURITY } });
+  if (!dynamic && !['GET', 'HEAD'].includes(req.method))
+    return new Response(null, { status: 405, headers: { allow: 'GET, HEAD', ...SECURITY } });
   const r = await route(req, env, ctx);
   if (!dynamic || r.status === 101 || r.webSocket) return r;
   const out = new Response(r.body, r);
   for (const [k, v] of Object.entries(SECURITY)) if (!out.headers.has(k)) out.headers.set(k, v);
   // API 回的是資料，不該被當成網頁執行或嵌進別的網站
-  if (p.startsWith('/api/') && !out.headers.has('content-security-policy')) out.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+  if (p.startsWith('/api/') && !out.headers.has('content-security-policy'))
+    out.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
   return out;
 }
 
@@ -105,11 +135,14 @@ export default {
     await env.DB.batch([
       env.DB.prepare('DELETE FROM codes WHERE expires_at < ?').bind(new Date().toISOString()),
       env.DB.prepare('DELETE FROM mails WHERE at < ?').bind(new Date(Date.now() - 864e5).toISOString()),
-      env.DB.prepare("DELETE FROM responses WHERE (gone = 1 AND updated_at < ?1) OR form_id IN (SELECT id FROM forms WHERE status = 'gone' AND updated_at < ?1)").bind(old),
+      env.DB.prepare(
+        "DELETE FROM responses WHERE (gone = 1 AND updated_at < ?1) OR form_id IN (SELECT id FROM forms WHERE status = 'gone' AND updated_at < ?1)",
+      ).bind(old),
       env.DB.prepare('DELETE FROM materials WHERE gone < ?').bind(old),
       env.DB.prepare("DELETE FROM forms WHERE status = 'gone' AND updated_at < ?").bind(old),
     ]);
-    const since = now(); await checkOfficial(env.DB);
+    const since = now();
+    await checkOfficial(env.DB);
     if (env.HUB) await notice(env, null, { since });
   },
 };

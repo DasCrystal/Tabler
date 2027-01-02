@@ -1,0 +1,9 @@
+public/js/vendor/
+public/css/
+public/index.html
+db/
+*.md
+*.json
+*.jsonc
+*.yml
+*.yaml
