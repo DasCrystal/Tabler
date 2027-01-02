@@ -38,6 +38,9 @@ jobs:
           cp zac-orig/ZAP-scripts/active/5-2-3-imap-injection.py zac/ZAP_Scripts/active/
           rm zac/ZAP_Scripts/passive/14-3-1-Error-messages.py
           cp zac-orig/ZAP-scripts/active/14-3-1-Error-messages.py zac/ZAP_Scripts/active/
+          # 14.5.1 的腳本說明寫 HEAD 應該允許，程式卻對任何 2xx 都報警；HTTP 規定要支援 HEAD，所以不測 HEAD（John 2027-01-02 同意）
+          sed -i 's/^methods = \["HEAD", /methods = [/' zac/ZAP_Scripts/active/14-5-1-HTTP-methods.py
+          grep -q '^methods = \["POST", ' zac/ZAP_Scripts/active/14-5-1-HTTP-methods.py
           mkdir -p asvs-report && chmod -R a+rwX zac asvs-report
         env:
           ORIG_SHA: e81280268c837824f9e81e90053a909451a79dad

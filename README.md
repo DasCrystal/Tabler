@@ -156,7 +156,7 @@ DROP TABLE IF EXISTS roles;
 - `.github/workflows/codeql.yml`：CodeQL 原始碼掃描，結果在 GitHub 的 Security 分頁。
 - `.github/workflows/asvs.yml`：推上 main、每週一清晨與手動執行時，啟動開發伺服器，用 ZAP 加 [ZAP ASVS Checks](https://github.com/YaleUniversity/ZAP_ASVS_Checks)（OWASP ASVS 4.0 第 1 級的 36 支檢查腳本）掃描。報告是 ZAP 自己產出的 PDF 與 HTML，在該次執行的 artifact「asvs-report」。計畫檔與資料準備在 `.github/zap/`。
 - 安全標頭：網站檔案的寫在 `public/_headers`（CSP、X-Frame-Options、nosniff 等），`/api/`、`/media/` 的由 `src/worker.js` 補上。CSP 不允許 `unsafe-eval`、`unsafe-inline`，所以 Alpine 用 CSP 版本、字型放在 `public/fonts/`、HTML 裡不寫 style 屬性與 onclick。寫法限制見 `public/js/vendor/README.md`；`index.html` 的內嵌 `<script>`、`<style>` 改了要更新 `_headers` 的 sha256，CI 會檢查。
-- ZAP ASVS Checks 的 14.5.1 會把 HEAD 回 200 也算成問題，但那支腳本自己的說明寫 HEAD 應該允許，這幾筆是腳本的誤報。
+- ZAP ASVS Checks 的 14.5.1 會把 HEAD 回 200 也算成問題，但那支腳本自己的說明寫 HEAD 應該允許，HTTP 也規定要支援 HEAD，所以 workflow 把 HEAD 從它測的方法裡拿掉。
 - ASVS 大部分條目（權限、商業邏輯、密碼保存、記錄）工具查不到，這份報告不等於通過 ASVS 驗證。掃的是本機 http，所以 TLS 與 HSTS 兩項在正式站（Cloudflare 走 https）不適用。
 
 ## 還沒做的
