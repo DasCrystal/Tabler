@@ -124,3 +124,15 @@ body:has(main>section:not([style*="display: none"]) :is(.ld:not([hidden],[hidden
 @media (min-width:980px){.x>.q{min-height:291px}}
 @media (max-width:899px){.x .ldr{height:74px}}
 @media (max-width:899px){body[data-p=messages] .sky{margin-bottom:0}}
+
+/* 原本寫在 HTML style 屬性的樣式。CSP 不允許 style 屬性，改成 class；!important 保留原本 style 屬性的優先順序 */
+.u-abs{position:absolute!important}
+.u-f1{flex:1!important}
+.u-h240{height:240px!important}
+.u-h420{height:420px!important}
+.u-h44{height:44px!important}
+.u-h460{height:460px!important}
+.u-h520{height:520px!important}
+.u-h56{height:56px!important}
+.u-h64{height:64px!important}
+.u-h640{height:640px!important}

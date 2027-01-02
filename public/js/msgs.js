@@ -28,6 +28,8 @@ export function registerMsgs(A) {
     get gone() { return this.$store.s.isSource && !!this.cur?.movedTo; }, // 已經轉給別的單位，這邊只能看
     get tpl() { const s = this.$store.s; return s.isSource ? s.me.tpl || TPL(s.org.find(u => u.id === s.me.id)) : []; },
     lastT(t) { return (t.byMe ? '你：' : '') + (plain(t.last) || '傳了附件'); },
+    drop(id) { this.att = this.att.filter(a => a.id !== id); },
+    toggleStyles() { this.styles = !this.styles; if (!this.styles) document.querySelector('now-tb[for=msgIn]')?.view(false); },
     reset() { this.cur = null; this.msgs = []; this.text = ''; this.att = []; document.querySelector('now-tb[for=msgIn]')?.view?.(false); },
     async load() {
       const s = this.$store.s, n = ++this.seq; if (!s.me) { this.threads = []; this.cur = null; return; }

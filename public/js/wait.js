@@ -1,7 +1,7 @@
 // 載入中與載入失敗的畫面。資料還沒到時，先放一塊差不多大小、寫著「載入中…」的佔位，內容到了直接換掉，版面不會跳動
 import { esc } from './util.js';
 
-const box = (h, t = '', c = '') => `<div class="ldb${c && ' ' + c}" style="height:${h}px"${t ? '' : ' aria-hidden="true"'}>${t}</div>`;
+const box = (h, t = '', c = '') => `<div class="ldb${c && ' ' + c}" data-s="height:${h}px"${t ? '' : ' aria-hidden="true"'}>${t}</div>`;
 const L = '載入中…', many = (n, h, t = L, c) => [...Array(n)].map((_, i) => box(h, i ? '' : t, c)).join('');
 const KIND = {
   list: () => many(8, 72),

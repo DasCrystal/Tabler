@@ -61,3 +61,9 @@ export function schoolOf(s = {}) {
 // 授權項目與範圍的中文名稱
 const PERMS_UI = [["post", "發布公告", ["", "unit", "all"]], ["pin", "放上公告跑馬燈", ["", "all"]], ["ext", "開放給校外人士", ["", "all"]], ["form", "建立表單", ["", "own", "cls", "unit", "all"]], ["res", "看回覆裡的個人資料", ["", "own", "unit", "all"]], ["notify", "通知修課學生", ["", "cls", "all"]], ["mat", "放教材", ["", "cls", "all"]], ["course", "管理課程資料", ["", "unit", "all"]], ["root", "管理帳號與授權", ["", "all"]]];
 const SCOPES_UI = {"": "不允許", "own": "自己的", "cls": "授課班級", "unit": "所屬單位", "all": "全校"};
+
+// CSP 不允許 HTML 裡的 style 屬性。程式組的 HTML 改寫成 data-s="…"，插進畫面後換成元素的樣式（CSSOM 不受 CSP 限制）
+export const styl = root => {
+  if (root.nodeType !== 1) return;
+  for (const el of [root, ...root.querySelectorAll('[data-s]')]) if (el.hasAttribute('data-s')) { el.style.cssText += ';' + el.getAttribute('data-s'); el.removeAttribute('data-s'); }
+};

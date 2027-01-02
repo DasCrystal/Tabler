@@ -1,7 +1,7 @@
 // 北護 NOW 前端：Alpine.js 負責狀態與畫面綁定，Web Components 畫重複的區塊，api.js 是唯一的資料通道。
 // 推薦排序、查課、衝堂、行程合併這些計算都在瀏覽器做，後端只提供資料與驗證。
 import { api } from './api.js';
-import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY, weekStart, schoolOf } from './util.js';
+import { esc, ic, md, rel, dayName, hm, left, clock, size, greet, plain, headline, unitIcon, nf, today, ymd, DAY, weekStart, schoolOf, styl } from './util.js';
 import { openPage, leavePage, askUnit, myCourses, reloadCourses, plansChanged } from './course.js';
 import { preload } from './preload.js';
 import { toast, wireDialogs, ask } from './dlg.js';
@@ -19,10 +19,31 @@ import './rich.js';
 const KINDNAME = { 校內: '校內單位', 社團: '社團', 合作單位: '合作單位' };
 const ago = t => { const d = new Date(t); return (ymd(d) === today() ? '' : `${d.getMonth() + 1}/${d.getDate()} `) + `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const ROLENAME = { student: '學生', teacher: '老師', ta: '助教', staff: '職員', unit: '業務單位', club: '社團', coop: '合作單位', root: 'root' };
+// 任何地方插進畫面的 HTML，data-s 都在畫出來之前換成樣式
+new MutationObserver(l => { for (const r of l) for (const n of r.addedNodes) styl(n); }).observe(document.documentElement, { childList: true, subtree: true });
 window.NOW = { esc, ic, md, rel, dayName, hm, left, clock, size, plain, headline, unitIcon, DAY, ROLENAME, fSt, dt };
 
 document.addEventListener('alpine:init', () => {
   const A = window.Alpine;
+
+  // ---------- 給 CSP 版本的 Alpine 用 ----------
+  // 網站的 CSP 不允許 eval，Alpine 用 CSP 版本：HTML 裡的運算式不能碰全域變數、不能改元素的屬性、不能用 x-html。
+  // 需要的函式放在 $now，元素屬性用 x-prop:名稱，圖示用 x-ic（修飾字是大小），HTML 用 x-md（Markdown）和 x-render。
+  const H = {
+    ...window.NOW, enc: s => encodeURIComponent(s), // 直接放全域函式會被 CSP 版本擋下
+    // 表單卡片的說明列：發布者、截止、名額
+    formLine: (name, f) => [name, f.close ? `${dt(f.close)} 截止，${left(f.close)}` : '沒有截止日', f.quota ? `名額 ${f.quota}，已有 ${f.n} 人` : ''].filter(Boolean).join('　'),
+  };
+  A.magic('now', () => H);
+  const bind = (set, fmt = v => v) => (el, { value, expression, modifiers }, { effect, evaluateLater }) => {
+    const get = evaluateLater(expression);
+    effect(() => get(v => set(el, fmt(v, modifiers), value)));
+  };
+  A.directive('prop', bind((el, v, name) => { el[name.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v; }));
+  A.directive('ic', bind((el, v) => { el.innerHTML = v; }, (n, m) => ic(n, +m[0] || undefined)));
+  A.directive('md', bind((el, v) => { el.innerHTML = v; }, v => md(v || '')));
+  // 只放 NOW 自己的程式用 esc() 組好的 HTML（首頁的四格、畢業學分）
+  A.directive('render', bind((el, v) => { el.innerHTML = v || ''; }));
 
   // ---------- 全站狀態 ----------
   A.store('s', {
@@ -30,6 +51,9 @@ document.addEventListener('alpine:init', () => {
     school: null, official: null, signup: false, org0: [], org: [], acts: [], find: '', route: { page: 'home', arg: '', sub: '' }, dayNote: '', hint: JSON.parse(localStorage.getItem('now-hint') || '{}'), bad: '', draft: '', busy: false, back: { h: '#feed', y: 0, page: 'feed' }, hash: '', kept: false, svForms: [], gen: 0,
     get role() { return this.me?.role || 'visitor'; },
     get isSource() { return ['unit', 'club', 'coop'].includes(this.role); },
+    get deptList() { return Object.entries(this.school?.depts || {}); },
+    get otherActs() { return this.acts.filter(a => a.id !== this.me?.id); },
+    findIn(q) { this.find = q; this.go('#service'); },
     can(p) { return !!this.perms[p]; },
     src(id) {
       const s = this.sources[id];
@@ -328,6 +352,7 @@ document.addEventListener('alpine:init', () => {
     p: null, cm: '', gone: '', side: false, more: [], other: [],
     get from() { const s = this.$store.s, b = s.back; return b.page === 'unit' ? s.org.find(u => u.id === b.arg)?.name || '單位' : { home: '首頁', feed: '動態', agenda: '行程', messages: '訊息', func: '功能', service: '服務與單位', form: '表單', forms: '表單' }[b.page] || '動態'; },
     head(x) { return x.pin || headline(x.md); },
+    get lists() { return [[this.$store.s.src(this.p.author).name + '的其他公告', this.more], ['跑馬燈上的公告', this.other]].filter(x => x[1].length); },
     init() { this.$watch('$store.s.route', r => r.page === 'post' && this.load()); window.addEventListener('now:reload', () => this.$store.s.route.page === 'post' && this.load(true)); window.addEventListener('now:notice', e => { const r = this.$store.s.route; if (r.page === 'post' && e.detail.has('posts:' + r.arg)) this.load(true); }); if (this.$store.s.ready && this.$store.s.route.page === 'post') this.load(); },
     async load(keep) { if (!keep) this.p = null; this.gone = ''; this.more = this.other = []; this.side = true;
       const id = this.$store.s.route.arg; try { this.p = await api.post(id); } catch (e) { if (id === this.$store.s.route.arg) this.gone = e.message; return; }
@@ -365,6 +390,8 @@ document.addEventListener('alpine:init', () => {
   A.data('composeDlg', () => ({
     edit: null, f: {}, att: [], up: 0, msg: '', forms: [], was: '', sent: false,
     tpls: TPLS.map(t => t[0]),
+    useTplFrom(el) { this.useTpl(el.value); el.value = ''; },
+    drop(id) { this.att = this.att.filter(a => a.id !== id); },
     // 套用範本：已經寫好的字留著，範本接在後面
     useTpl(i) {
       const t = TPLS[i]; if (!t) return; const old = { h: this.f.h, b: this.f.b };

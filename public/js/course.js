@@ -292,7 +292,7 @@ const colOf=(c,cs)=>DC[[...new Set(cs.map(x=>x.name))].sort().indexOf(c.name)%DC
 // 畢業門檻：學分和體育的門數分開算
 const gradOf=p=>{const cs=coursesOf(p);return GRAD.map(([k,h,n,u])=>{const l=cs.filter(c=>u?/體育/.test(c.name):k==='通識'?c.type.startsWith('通識')&&!/體育/.test(c.name):c.type===k),add=u?l.length:l.reduce((x,c)=>x+c.credits,0),a=Math.min(add,n-h);return {k,h,n,a,u,left:n-h-a}})};
 const creditLeft=g=>g.filter(x=>!x.u).reduce((n,x)=>n+x.left,0);
-const bar=g=>`<span class="gb" role="img" aria-label="${g.k}已修 ${g.h}，這張課表 ${g.a}，還差 ${g.left}，應修 ${g.n}"><i style="width:${g.h/g.n*100}%"></i><i class="a" style="width:${g.a/g.n*100}%"></i></span>`;
+const bar=g=>`<span class="gb" role="img" aria-label="${g.k}已修 ${g.h}，這張課表 ${g.a}，還差 ${g.left}，應修 ${g.n}"><i data-s="width:${g.h/g.n*100}%"></i><i class="a" data-s="width:${g.a/g.n*100}%"></i></span>`;
 function gradHTML(){
   if(is('teacher'))return `<h2>授課班級</h2>${coursesOf(tPlan()).map(c=>`<div class="sw"><div><span class="b">${esc(c.name)}　${esc(c.cls)}</span><span class="s13">${esc(c.time)}　${esc(c.room)}　${c.people} 人</span></div><button class="btn sm" type="button" data-noti="${c.id}">${ic('bell',16)}通知學生</button></div>`).join('')}<p class="s13">停課或調課要另外送調課單給教學業務組，核准後學生的課表才會改。</p><button class="btn" type="button" data-ask="curri">傳訊息給教學業務組</button>`;
   if(!GRAD.length)return'';
@@ -303,11 +303,11 @@ document.addEventListener('click',e=>{const n=e.target.closest('[data-noti]');if
 // 只能看的小課表，用在訊息與預覽
 function miniBoard(cs,o={}){
   const D=Math.max(5,...cs.flatMap(c=>c.seg.map(s=>s.d))),P=Math.max(9,...cs.flatMap(c=>c.seg.map(s=>s.b))),full=o.full;let h='';
-  if(full){h+='<span></span>';for(let d=1;d<=D;d++)h+=`<b class="mdh">${DAY[d]}</b>`;for(let p=1;p<=P;p++)h+=`<span class="pr num" style="grid-column:1;grid-row:${p+1}">${p}</span>`}
+  if(full){h+='<span></span>';for(let d=1;d<=D;d++)h+=`<b class="mdh">${DAY[d]}</b>`;for(let p=1;p<=P;p++)h+=`<span class="pr num" data-s="grid-column:1;grid-row:${p+1}">${p}</span>`}
   const x=full?1:0;
-  if(o.free)for(const k of o.free){const [d,p]=k.split('-').map(Number);if(d<=D&&p<=P)h+=`<i class="fre" style="grid-column:${d+x};grid-row:${p+x}"></i>`}
-  h+=cs.flatMap(c=>c.seg.map(s=>`<span class="mc ${o.same?.has(c.id)?'sm2':''}" style="grid-column:${s.d+x};grid-row:${s.a+x}/span ${s.b-s.a+1};background:${colOf(c,cs)}">${full?`<b>${esc(c.name)}</b><span class="s12">${esc(s.room.split(',')[0])}</span>`:''}</span>`)).join('');
-  return `<div class="mini ${full?'full':''}" style="--dn:${D};--pn:${P}" ${full?'':'aria-hidden="true"'}>${h}</div>`;
+  if(o.free)for(const k of o.free){const [d,p]=k.split('-').map(Number);if(d<=D&&p<=P)h+=`<i class="fre" data-s="grid-column:${d+x};grid-row:${p+x}"></i>`}
+  h+=cs.flatMap(c=>c.seg.map(s=>`<span class="mc ${o.same?.has(c.id)?'sm2':''}" data-s="grid-column:${s.d+x};grid-row:${s.a+x}/span ${s.b-s.a+1};background:${colOf(c,cs)}">${full?`<b>${esc(c.name)}</b><span class="s12">${esc(s.room.split(',')[0])}</span>`:''}</span>`)).join('');
+  return `<div class="mini ${full?'full':''}" data-s="--dn:${D};--pn:${P}" ${full?'':'aria-hidden="true"'}>${h}</div>`;
 }
 /* 畫面 */
 const isT=()=>is('teacher');
@@ -330,15 +330,15 @@ function drawBoard(){
   const B=$('#board');if(!B)return;const p=curP(),t=isT(),cs=coursesOf(p),u=usedBy(cs),[D,P]=dims(),wd=now().getDay()||7;if(day>D)day=1;
   B.style.setProperty('--dn',D);B.style.setProperty('--pn',P);
   let h=`<button type="button" class="egg" id="eggB" aria-label="課表的圖示">${ic('cal',24)}</button>`;for(let d=1;d<=D;d++)h+=`<button type="button" class="dh ${d===wd?'td':''}" data-day="${d}" aria-pressed="${d===day}" aria-label="週${DAY[d]}${d===wd?'，今天':''}">${DAY[d]}</button>`;
-  for(let i=1;i<=P;i++)h+=`<span class="pr num" style="grid-column:1;grid-row:${i+1}"><b>${i}</b><span>${PERIODS[i][0]}</span></span>`;
+  for(let i=1;i<=P;i++)h+=`<span class="pr num" data-s="grid-column:1;grid-row:${i+1}"><b>${i}</b><span>${PERIODS[i][0]}</span></span>`;
   const bk=new Set(blkOf(p));
-  if(!t)for(let i=1;i<=P;i++)for(let d=1;d<=D;d++)if(!u.has(`${d}-${i}`)&&!bk.has(`${d}-${i}`))h+=`<button type="button" class="slot" data-c="${d}-${i}" tabindex="-1" style="grid-column:${d+1};grid-row:${i+1}" aria-label="週${DAY[d]}第 ${i} 節，空堂，找課">${ic('plus',16)}</button>`;
+  if(!t)for(let i=1;i<=P;i++)for(let d=1;d<=D;d++)if(!u.has(`${d}-${i}`)&&!bk.has(`${d}-${i}`))h+=`<button type="button" class="slot" data-c="${d}-${i}" tabindex="-1" data-s="grid-column:${d+1};grid-row:${i+1}" aria-label="週${DAY[d]}第 ${i} 節，空堂，找課">${ic('plus',16)}</button>`;
   for(let d=1;d<=D;d++){
     const segs=[...cs.flatMap(c=>c.seg.filter(s=>s.d===d).map(s=>({...s,c}))),...(p.blk||[]).filter(b=>b.d===d).map(b=>({d,a:b.a,b:b.b,k:b}))].sort((a,b)=>a.a-b.a);
     segs.forEach((s,i)=>{const ov=segs.filter(o=>o!==s&&o.a<=s.b&&s.a<=o.b),lanes=new Set(segs.slice(0,i).filter(o=>ov.includes(o)).map(o=>o.lane));let l=0;while(lanes.has(l))l++;s.lane=l;s.n=ov.length?Math.min(3,ov.length+1):1});
     h+=segs.map(s=>{const st=`grid-column:${d+1};grid-row:${s.a+1}/span ${s.b-s.a+1};${s.n>1?`width:${100/s.n}%;margin-left:${100/s.n*(s.lane%s.n)}%;`:''}`,w=`週${DAY[d]}第 ${rng([s.a,s.b])} 節`;
-      return s.k?`<button type="button" class="c mine" data-own="${s.k.id}" data-c="${d}-${s.a}" style="${st}" aria-label="${esc(s.k.t)}，${w}，自己留的時間"><b>${esc(s.k.t)}</b></button>`
-      :`<button type="button" class="c ${s.n>1?'x':''}" data-id="${esc(s.c.id)}" data-c="${d}-${s.a}" style="${st}background:${colOf(s.c,cs)}" aria-label="${esc(s.c.name)}，${w}，${esc(s.room||'教室另行公布')}${s.n>1?'，衝堂':''}${t?'':'，按 Enter 換班或移除'}"><b>${esc(s.c.name)}</b><span class="s12">${esc(s.room.split(',')[0])}</span></button>`}).join('');
+      return s.k?`<button type="button" class="c mine" data-own="${s.k.id}" data-c="${d}-${s.a}" data-s="${st}" aria-label="${esc(s.k.t)}，${w}，自己留的時間"><b>${esc(s.k.t)}</b></button>`
+      :`<button type="button" class="c ${s.n>1?'x':''}" data-id="${esc(s.c.id)}" data-c="${d}-${s.a}" data-s="${st}background:${colOf(s.c,cs)}" aria-label="${esc(s.c.name)}，${w}，${esc(s.room||'教室另行公布')}${s.n>1?'，衝堂':''}${t?'':'，按 Enter 換班或移除'}"><b>${esc(s.c.name)}</b><span class="s12">${esc(s.room.split(',')[0])}</span></button>`}).join('');
   }
   B.innerHTML=h;const f=B.querySelector('.c')||B.querySelector('.slot');if(f)f.tabIndex=0;B.querySelectorAll('.c').forEach((x,i)=>x.tabIndex=i?-1:0);
 }
@@ -359,8 +359,8 @@ function drawDay(){
     if(here.length){here.filter(s=>s.a===i).forEach(s=>rows.push({s}));i++;continue}
     let j=i;while(j<P&&!u.has(`${day}-${j+1}`))j++;rows.push({f:[i,j]});i=j+1;
   }
-  $('#day').innerHTML=`<div class="dtabs" style="--dn:${D}">${Array.from({length:D},(_,i)=>{const d=i+1,n=cs.filter(c=>c.seg.some(s=>s.d===d)).length;return `<button type="button" data-day="${d}" aria-pressed="${d===day}"><b>${DAY[d]}</b>${n?`${n} 門`:'空'}</button>`}).join('')}</div>
-  <div class="dl">${rows.map(r=>r.f?`<div class="dr"><span class="s12 num">第 ${rng(r.f)} 節<br>${PERIODS[r.f[0]][0]}</span><button type="button" class="fr" data-free="${r.f}">${ic('search')}空堂，找可修的課</button></div>`:`<div class="dr"><span class="s12 num">第 ${rng([r.s.a,r.s.b])} 節<br>${PERIODS[r.s.a][0]}</span>${r.s.k?`<div class="dc mine"><b>${esc(r.s.k.t)}</b><div class="df"><button type="button" class="btn sm" data-ork="${r.s.k.id}">${ic('trash',16)}移除</button></div></div>`:`<div class="dc" style="background:${colOf(r.s.c,cs)}"><button type="button" class="nm" data-id="${esc(r.s.c.id)}">${esc(r.s.c.name)}</button><span class="s13">${esc(r.s.room.replace(/,/g,', ')||'教室另行公布')}　${esc(r.s.c.cls)}</span>${clashNames(r.s.c,p).length?`<span class="s12 cl2">和${esc(clashNames(r.s.c,p).join('、'))}衝堂</span>`:''}<div class="df"><button type="button" class="btn sm sw1" data-sw="${esc(r.s.c.id)}">${ic('swap',16)}換班</button><button type="button" class="btn sm" data-rm="${esc(r.s.c.id)}">${ic('trash',16)}移除</button></div></div>`}</div>`).join('')}</div>`;
+  $('#day').innerHTML=`<div class="dtabs" data-s="--dn:${D}">${Array.from({length:D},(_,i)=>{const d=i+1,n=cs.filter(c=>c.seg.some(s=>s.d===d)).length;return `<button type="button" data-day="${d}" aria-pressed="${d===day}"><b>${DAY[d]}</b>${n?`${n} 門`:'空'}</button>`}).join('')}</div>
+  <div class="dl">${rows.map(r=>r.f?`<div class="dr"><span class="s12 num">第 ${rng(r.f)} 節<br>${PERIODS[r.f[0]][0]}</span><button type="button" class="fr" data-free="${r.f}">${ic('search')}空堂，找可修的課</button></div>`:`<div class="dr"><span class="s12 num">第 ${rng([r.s.a,r.s.b])} 節<br>${PERIODS[r.s.a][0]}</span>${r.s.k?`<div class="dc mine"><b>${esc(r.s.k.t)}</b><div class="df"><button type="button" class="btn sm" data-ork="${r.s.k.id}">${ic('trash',16)}移除</button></div></div>`:`<div class="dc" data-s="background:${colOf(r.s.c,cs)}"><button type="button" class="nm" data-id="${esc(r.s.c.id)}">${esc(r.s.c.name)}</button><span class="s13">${esc(r.s.room.replace(/,/g,', ')||'教室另行公布')}　${esc(r.s.c.cls)}</span>${clashNames(r.s.c,p).length?`<span class="s12 cl2">和${esc(clashNames(r.s.c,p).join('、'))}衝堂</span>`:''}<div class="df"><button type="button" class="btn sm sw1" data-sw="${esc(r.s.c.id)}">${ic('swap',16)}換班</button><button type="button" class="btn sm" data-rm="${esc(r.s.c.id)}">${ic('trash',16)}移除</button></div></div>`}</div>`).join('')}</div>`;
 }
 /* 換班與空堂的候選 */
 const altsOf=c=>CAT.filter(o=>o.name===c.name&&o.sys===c.sys&&o.seg.length);
@@ -368,7 +368,7 @@ const near=(c)=>o=>(o.dept.slice(0,2)===c.dept.slice(0,2)?0:2)+(o.grade===c.grad
 const swapIn=(p,a,b)=>edit(()=>{const q=plan(p.k)||p;q.ids=q.ids.map(x=>x===a?b:x)},`${BY.get(b).name}換到${BY.get(b).cls}${(x=>x.length?`，和${x.join('、')}衝堂`:'')(clashNames(BY.get(b),{...p,ids:p.ids.filter(x=>x!==a)}))}`);
 // 在課表上先畫出候選的位置
 function ghost(c){$$('#board .pv').forEach(x=>x.remove());if(!c)return;const p=curP(),bad=clashNames(c,{...p,ids:p.ids.filter(i=>BY.get(i)?.name!==c.name)}).length,[D,P]=dims();
-  $('#board').insertAdjacentHTML('beforeend',c.seg.filter(s=>s.d<=D&&s.b<=P).map(s=>`<span class="pv ${bad?'no':''}" style="grid-column:${s.d+1};grid-row:${s.a+1}/span ${s.b-s.a+1}"><b>${esc(c.name)}</b><span class="s12">${esc(c.cls)}</span></span>`).join(''))}
+  $('#board').insertAdjacentHTML('beforeend',c.seg.filter(s=>s.d<=D&&s.b<=P).map(s=>`<span class="pv ${bad?'no':''}" data-s="grid-column:${s.d+1};grid-row:${s.a+1}/span ${s.b-s.a+1}"><b>${esc(c.name)}</b><span class="s12">${esc(c.cls)}</span></span>`).join(''))}
 /* 浮出的小選單 */
 const PM=$('#pm');let pmFrom=null;
 // 給訊息裡的課表卡片用：一張小課表
@@ -443,7 +443,7 @@ function dragStart(){
   const c=BY.get(dr.id),rest={...p,ids:p.ids.filter(i=>BY.get(i)?.name!==c.name)};dr.opt=altsOf(c).filter(o=>o.id!==c.id||dr.kind==='tray').sort((a,b)=>near(c)(a)-near(c)(b)).slice(0,40).map(o=>({o,x:clashNames(o,rest)}));
   const [bD,bP]=dims(),far=dr.opt.filter(({o})=>o.seg.some(s=>s.d>bD||s.b>bP)).length;
   const m=new Map();dr.opt.forEach(({o,x})=>o.slots.forEach(k=>+k.split('-')[0]<=bD&&+k.split('-')[1]<=bP&&m.set(k,m.get(k)==='ok'||!x.length?'ok':'no')));
-  $('#board').insertAdjacentHTML('beforeend',[...m].map(([k,v])=>{const [d,q]=k.split('-');return `<i class="can ${v}" style="grid-column:${+d+1};grid-row:${+q+1}"></i>`}).join(''));
+  $('#board').insertAdjacentHTML('beforeend',[...m].map(([k,v])=>{const [d,q]=k.split('-');return `<i class="can ${v}" data-s="grid-column:${+d+1};grid-row:${+q+1}"></i>`}).join(''));
   $('#ttwarn').textContent=m.size||far?`${m.size?'放到有框線的時段就會換過去，紅色框線表示會衝堂。':''}${far?`另有 ${far} 班排在週末或晚上，點課程就能選。`:''}`:`${c.name}這學期只有這一班。`;
 }
 function dragMove(x,y){
@@ -452,7 +452,7 @@ function dragMove(x,y){
   if(dr.kind==='range'){if(!k)return;const [d,a]=dr.from,b=Math.max(1,Math.min(dims()[1],k[1]));dr.to=b;const lo=Math.min(a,b),hi=Math.max(a,b);$$('#board .slot').forEach(s=>{const [sd,sp]=s.dataset.c.split('-').map(Number);s.classList.toggle('sel2',sd===d&&sp>=lo&&sp<=hi)});return}
   const bn=$('#bin'),q=bn.getBoundingClientRect();dr.bin=!bn.hidden&&x>q.left&&x<q.right&&y>q.top-8&&y<q.bottom+8;bn.classList.toggle('hot',dr.bin);
   dr.hit=null;if(dr.bin||!k){ghost(null);return}
-  if(dr.kind==='own'){dr.hit=k;ghost(null);const b=curP().blk.find(z=>z.id===dr.id);$('#board').insertAdjacentHTML('beforeend',`<span class="pv" style="grid-column:${k[0]+1};grid-row:${k[1]+1}/span ${Math.min(b.b-b.a+1,dims()[1]-k[1]+1)}"><b>${esc(b.t)}</b></span>`);return}
+  if(dr.kind==='own'){dr.hit=k;ghost(null);const b=curP().blk.find(z=>z.id===dr.id);$('#board').insertAdjacentHTML('beforeend',`<span class="pv" data-s="grid-column:${k[0]+1};grid-row:${k[1]+1}/span ${Math.min(b.b-b.a+1,dims()[1]-k[1]+1)}"><b>${esc(b.t)}</b></span>`);return}
   const l=dr.opt.filter(({o})=>o.slots.has(k.join('-'))).sort((a,b)=>a.x.length-b.x.length);dr.hit=l.length?l:null;dr.k=k;ghost(l[0]?.o)
 }
 function dragEnd(cancel){

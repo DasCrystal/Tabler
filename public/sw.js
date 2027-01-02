@@ -4,6 +4,7 @@
 //   圖片：網址對應的內容不會變，載過的直接用存的。登出時由 cache.js 刪掉。
 // public/ 裡增減檔案時，FILES 也要跟著改；CI 會比對。
 const FILES = [
+  '/css/fonts.css',
   '/css/now.css',
   '/css/style.css',
   '/data/codes.json',
@@ -39,7 +40,7 @@ const FILES = [
   '/js/school.js',
   '/js/units.js',
   '/js/util.js',
-  '/js/vendor/alpine.min.js',
+  '/js/vendor/alpine-csp.min.js',
   '/js/wait.js',
 ];
 const META = 'now-shell-meta', SET = 'now-shell-set-', MEDIA = 'now-media', IMAGES = 300, HOME = '/';

@@ -21,11 +21,11 @@ jobs:
       - name: 語法檢查
         run: for f in src/*.js public/js/*.js public/sw.js dev/*.mjs; do node --check "$f"; done
       - name: Service Worker 的檔案清單和 public/ 一致
-        run: diff <(cd public && find . -type f ! -name sw.js ! -name index.html ! -name '*.md' ! -name _headers | sed 's/^\.//' | LC_ALL=C sort) <(sed -n "s/^  '\(.*\)',$/\1/p" public/sw.js | LC_ALL=C sort)
-      - name: CSP 允許的內嵌程式和 index.html 一致
+        run: diff <(cd public && find . -type f ! -name sw.js ! -name index.html ! -name '*.md' ! -name _headers ! -path './fonts/*' | sed 's/^\.//' | LC_ALL=C sort) <(sed -n "s/^  '\(.*\)',$/\1/p" public/sw.js | LC_ALL=C sort)
+      - name: CSP 允許的內嵌程式、樣式和 index.html 一致
         run: |
-          h=$(node -e "const s=require('fs').readFileSync('public/index.html','utf8');const m=[...s.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];console.log(m.map(x=>\"'sha256-\"+require('crypto').createHash('sha256').update(x[1]).digest('base64')+\"'\").join(' '))")
-          for x in $h; do grep -qF -- "$x" public/_headers || { echo "public/_headers 的 script-src 少了 $x"; exit 1; }; done
+          h=$(node -e "const s=require('fs').readFileSync('public/index.html','utf8');const m=[...s.matchAll(/<(script|style)>([\\s\\S]*?)<\\/\\1>/g)];console.log(m.map(x=>\"'sha256-\"+require('crypto').createHash('sha256').update(x[2]).digest('base64')+\"'\").join(' '))")
+          for x in $h; do grep -qF -- "$x" public/_headers || { echo "public/_headers 的 CSP 少了 $x"; exit 1; }; done
       - name: 啟動開發伺服器並試用 API
         run: |
           node dev/server.mjs 8788 &
