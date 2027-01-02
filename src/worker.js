@@ -29,6 +29,12 @@ async function loadMe(env, req) {
   return a ? { ...a, real: { id: real.id, name: real.name, acts: real.acts } } : real;
 }
 
+// 網址裡的參數；編碼壞掉的網址（例如 %E0）回 400，不讓 Worker 整個出錯
+function pathParams(keys, m) {
+  try { return Object.fromEntries(keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])); }
+  catch { throw new HttpError(400, '網址格式不對'); }
+}
+
 async function route(req, env, ctx) {
   const u = new URL(req.url);
   // 目前部署的是哪一版，Service Worker 用來判斷要不要更新網站的檔案。不查資料庫
@@ -43,8 +49,8 @@ async function route(req, env, ctx) {
     const m = u.pathname.match(r.re);
     if (!m) continue;
     const later = p => (ctx ? ctx.waitUntil(p) : p); // 先回應，剩下的在背景做完
-    const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
     try {
+      const params = pathParams(r.keys, m);
       await ensureDb(env);
       const me = await loadMe(env, req);
       if (!isRoot(me) && !OPEN.includes(u.pathname) && (await maintenance(env.DB)).on) return json({ error: DOWN, maintenance: true }, 503);
