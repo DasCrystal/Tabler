@@ -4,7 +4,50 @@
 
 設計依照「桂冠」第四版原型（設計語言文件與品牌素材另外提供）。
 
-## 架構
+## 系統架構
+
+```mermaid
+flowchart TB
+  subgraph browser["瀏覽器"]
+    ui["畫面<br/>index.html、Alpine.js、Web Components"]
+    rules["前端規則<br/>推薦排序、查課、衝堂、學分上限、跳題"]
+    api["api.js<br/>呼叫後端的唯一通道"]
+    cache["cache.js<br/>裝置上的資料快取"]
+    sw["Service Worker<br/>離線可用的網站檔案"]
+    ui --> rules
+    ui --> api
+    api --> cache
+    ui -.-> sw
+  end
+
+  subgraph cf["Cloudflare"]
+    assets["靜態資源<br/>public/"]
+    subgraph worker["Worker（src/）"]
+      entry["worker.js<br/>路由、來源檢查、例外處理、安全標頭"]
+      auth["lib.js<br/>登入、授權、輸入檢查"]
+      mods["功能模組<br/>routes、forms、messages、courses、<br/>admin、signup、apply、school"]
+      cron["每日排程<br/>清過期資料、檢查行事曆"]
+      entry --> auth --> mods
+    end
+    hub["Durable Object：Hub<br/>更新通知"]
+    db[("D1 資料庫<br/>資料與附件")]
+  end
+
+  school["學校網站<br/>行事曆檔案"]
+  smtp["SMTP 郵件伺服器<br/>驗證信"]
+
+  sw -->|HTTPS| assets
+  cache -->|"HTTPS /api/"| entry
+  hub <-->|"WebSocket /api/live"| cache
+  mods --> db
+  entry -->|通知哪一筆變了| hub
+  cron --> db
+  cron --> school
+  mods --> school
+  mods --> smtp
+```
+
+一個改資料的請求會依序經過：`api.js` → `worker.js`（檢查來源、找到路由、讀出登入的帳號）→ 功能模組（用 `lib.js` 檢查權限與輸入，再讀寫 D1）→ 回應，最後由 Hub 通知其他開著的分頁。處理函式用 `fail(狀態碼, 說明)` 丟出可以給使用者看的錯誤，由 `worker.js` 統一轉成 JSON；其他沒預期的錯誤只記在伺服器紀錄，對外一律回 500 和固定的說明。
 
 - **後端**：Cloudflare Worker（JavaScript），資料和附件都在 D1（附件切成 1 MB 一塊存，單檔 10 MB 以內），不用 R2。後端只做兩件事：提供資料、驗證（登入、權限、輸入檢查）。
 - **前端**：Alpine.js（CSP 版本）加 Web Components，不用 npm 或任何建置工具。`public/js/api.js` 是畫面和後端之間唯一的通道。
@@ -17,6 +60,8 @@
 | `src/routes.js` | 公告、課表、行程、表單等 API |
 | `src/school.js` | 學期、行事曆、系所代碼等學校設定 |
 | `src/official.js` | 從學校網站抓行事曆檔案，每天檢查有沒有更新 |
+| `src/forms.js` | 表單、回覆、名額與候補、訪客填寫 |
+| `src/maintenance.js` | 維護模式的判斷與開關 |
 | `src/messages.js` | 訊息、轉單位、自動回覆、代表單位 |
 | `src/courses.js` | 課程異動與版本、通知修課學生、助教、教材 |
 | `src/admin.js` | 帳號、身分組、申請核准、紀錄 |
@@ -60,7 +105,7 @@
 node dev/server.mjs
 ```
 
-打開 http://127.0.0.1:8788/ ，用 `root` 登入，本機的密碼是 `DevRootPass2026`。刪掉 `dev/.data/` 會回到空白網站。
+打開 http://127.0.0.1:8788/ ，用 `root` 登入。密碼在第一次啟動時隨機產生，存在 `dev/.data/root-password`（不會進 Git）；想自己決定，就在第一次啟動前設定環境變數 `ROOT_PASSWORD`（至少 10 個字）。刪掉 `dev/.data/` 會回到空白網站，也會換一組密碼。更新前就有的 `dev/.data/` 沿用原本的密碼，不記得就刪掉重來。
 
 ## 從空白開始建立內容
 
@@ -158,6 +203,14 @@ DROP TABLE IF EXISTS roles;
 - 安全標頭：網站檔案的寫在 `public/_headers`（CSP、X-Frame-Options、nosniff 等），`/api/`、`/media/` 的由 `src/worker.js` 補上。CSP 不允許 `unsafe-eval`、`unsafe-inline`，所以 Alpine 用 CSP 版本、字型放在 `public/fonts/`、HTML 裡不寫 style 屬性與 onclick。寫法限制見 `public/js/vendor/README.md`；`index.html` 的內嵌 `<script>`、`<style>` 改了要更新 `_headers` 的 sha256，CI 會檢查。
 - ZAP ASVS Checks 的 14.5.1 會把 HEAD 回 200 也算成問題，但那支腳本自己的說明寫 HEAD 應該允許，HTTP 也規定要支援 HEAD，所以 workflow 把 HEAD 從它測的方法裡拿掉。
 - ASVS 大部分條目（權限、商業邏輯、密碼保存、記錄）工具查不到，這份報告不等於通過 ASVS 驗證。掃的是本機 http，所以 TLS 與 HSTS 兩項在正式站（Cloudflare 走 https）不適用。
+
+## 程式碼排版
+
+`src/`、`public/js/`、`public/sw.js` 與 `dev/` 用 Prettier 統一排版，設定在 `.prettierrc.json`。改完程式後執行：
+
+```
+npx prettier@3 --write src public/js public/sw.js dev
+```
 
 ## 還沒做的
 

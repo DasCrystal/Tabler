@@ -29,7 +29,10 @@ const QK = [
   ['agree', '同意事項', 'shield'],
   ['sec', '分頁', 'page'],
 ];
-const PLACES = { 校本部: ['行政大樓', '科技大樓', '親仁樓', '學思樓', '學生活動中心', '體育館', '圖書館', '第一宿舍', '第二宿舍', '戶外'], 城區部: ['教學大樓', '行政區', '戶外'] };
+const PLACES = {
+  校本部: ['行政大樓', '科技大樓', '親仁樓', '學思樓', '學生活動中心', '體育館', '圖書館', '第一宿舍', '第二宿舍', '戶外'],
+  城區部: ['教學大樓', '行政區', '戶外'],
+};
 const forms = new Map(),
   FM = id => forms.get(id),
   qs = f => f.q.filter(x => x.k !== 'sec'),
@@ -45,7 +48,11 @@ export const audText = a => {
   if (!a) return '所有人';
   const d = store().school?.depts?.[a.dept] || '';
   return a.g
-    .map(k => (k === '生' ? `${d}${a.grade ? `${'一二三四五六七'[a.grade - 1]}年級` : ''}${a.tr || ''}${d || a.grade || a.tr ? '的' : ''}學生` : { 職: '教職員', 外: '校外人士' }[k]))
+    .map(k =>
+      k === '生'
+        ? `${d}${a.grade ? `${'一二三四五六七'[a.grade - 1]}年級` : ''}${a.tr || ''}${d || a.grade || a.tr ? '的' : ''}學生`
+        : { 職: '教職員', 外: '校外人士' }[k],
+    )
     .join('、');
 };
 // 還沒處理完：不是最後一步，也不是已經有結果
@@ -70,13 +77,38 @@ export const dt = s => (s ? `${dayName(s)}${s.slice(11) && s.slice(11) !== '23:5
 const artOf = f => f.art || 'board';
 let qn = 0;
 const uid = p => p + Date.now().toString(36) + ++qn;
-const nq0 = (k, t = '', o = {}) => ({ id: uid('n'), k, t, ...(['radio', 'check', 'select'].includes(k) ? { opts: ['選項 1'] } : k === 'slot' ? { opts: ['12/30 12:10|20'] } : {}), ...o });
+const nq0 = (k, t = '', o = {}) => ({
+  id: uid('n'),
+  k,
+  t,
+  ...(['radio', 'check', 'select'].includes(k) ? { opts: ['選項 1'] } : k === 'slot' ? { opts: ['12/30 12:10|20'] } : {}),
+  ...o,
+});
 // 服務說明的「線上申請」：單位接了表單就用那份，沒有就用後端的通用申請表
 export const applyId = (unit, sv) => store().svForms?.find(x => x.by === unit && x.sv === sv)?.id || `sv-${unit}-${sv}`;
 export const formHref = (id, sub = '') => `#form/${encodeURIComponent(id)}${sub ? '/' + sub : ''}`;
 
 /* 存檔：畫面直接改表單物件，keep() 稍後把差異送到後端 */
-const KEYS = ['title', 'desc', 'art', 'ok', 'notice', 'flow', 'idn', 'quota', 'wait', 'anon', 'sv', 'cols', 'q', 'aud', 'open', 'close', 'once', 'status'];
+const KEYS = [
+  'title',
+  'desc',
+  'art',
+  'ok',
+  'notice',
+  'flow',
+  'idn',
+  'quota',
+  'wait',
+  'anon',
+  'sv',
+  'cols',
+  'q',
+  'aud',
+  'open',
+  'close',
+  'once',
+  'status',
+];
 let base = null,
   timer = 0,
   chain = Promise.resolve(),
@@ -86,7 +118,13 @@ const J = JSON.stringify,
 const mark = f => {
   base = { id: f.id, k: Object.fromEntries(KEYS.map(k => [k, J(f[k] ?? null)])), rows: new Map(f.res.map(r => [r.id, rowKey(r)])) };
 };
-const badOpts = f => f.q.some(q => q.opts && (q.opts.some(o => !o.split('|')[0].trim()) || new Set(q.opts.map(o => (q.k === 'slot' ? o.split('|')[0] : o).trim())).size !== q.opts.length));
+const badOpts = f =>
+  f.q.some(
+    q =>
+      q.opts &&
+      (q.opts.some(o => !o.split('|')[0].trim()) ||
+        new Set(q.opts.map(o => (q.k === 'slot' ? o.split('|')[0] : o).trim())).size !== q.opts.length),
+  );
 async function push() {
   const f = base && FM(base.id);
   if (!f) return;
@@ -179,7 +217,11 @@ const TPL = [
     'cal',
     '梯次預約',
     '每個場次各有名額',
-    { title: '梯次預約', flow: ['已預約', '已到場', '沒有到'], q: [nq0('slot', '場次', { req: 1, opts: ['01/06 09:00|12', '01/06 10:00|12', '01/06 13:00|12'] }), nq0('para', '需要協助的地方')] },
+    {
+      title: '梯次預約',
+      flow: ['已預約', '已到場', '沒有到'],
+      q: [nq0('slot', '場次', { req: 1, opts: ['01/06 09:00|12', '01/06 10:00|12', '01/06 13:00|12'] }), nq0('para', '需要協助的地方')],
+    },
   ],
   [
     'folder',
@@ -189,7 +231,12 @@ const TPL = [
       title: '申請單',
       once: false,
       flow: ['待主管核准', '待單位審核', '已核准', '退回'],
-      q: [nq0('short', '申請事項', { req: 1 }), nq0('date', '需要日期', { req: 1 }), nq0('para', '用途說明', { req: 1 }), nq0('file', '附件')],
+      q: [
+        nq0('short', '申請事項', { req: 1 }),
+        nq0('date', '需要日期', { req: 1 }),
+        nq0('para', '用途說明', { req: 1 }),
+        nq0('file', '附件'),
+      ],
     },
   ],
   [
@@ -200,7 +247,12 @@ const TPL = [
       title: '報修通報',
       once: false,
       flow: ['待分派', '處理中', '已完成', '退回'],
-      q: [nq0('place', '地點', { req: 1 }), nq0('radio', '狀況', { req: 1, opts: ['故障', '漏水', '其他'] }), nq0('para', '說明', { req: 1 }), nq0('file', '照片')],
+      q: [
+        nq0('place', '地點', { req: 1 }),
+        nq0('radio', '狀況', { req: 1, opts: ['故障', '漏水', '其他'] }),
+        nq0('para', '說明', { req: 1 }),
+        nq0('file', '照片'),
+      ],
     },
   ],
   [
@@ -212,10 +264,22 @@ const TPL = [
       anon: true,
       idn: [],
       flow: ['已收到'],
-      q: [nq0('scale', '整體滿意度', { req: 1, lo: '很不滿意', hi: '很滿意' }), nq0('check', '喜歡的地方', { opts: ['內容', '時間', '場地', '講者'] }), nq0('para', '建議')],
+      q: [
+        nq0('scale', '整體滿意度', { req: 1, lo: '很不滿意', hi: '很滿意' }),
+        nq0('check', '喜歡的地方', { opts: ['內容', '時間', '場地', '講者'] }),
+        nq0('para', '建議'),
+      ],
     },
   ],
-  ['books', '課程或班級調查', '帶入課程資料', { title: '課程調查', q: [nq0('course', '哪一門課', { req: 1 }), nq0('scale', '進度適合嗎', { lo: '太慢', hi: '太快' }), nq0('para', '想補充的內容')] }],
+  [
+    'books',
+    '課程或班級調查',
+    '帶入課程資料',
+    {
+      title: '課程調查',
+      q: [nq0('course', '哪一門課', { req: 1 }), nq0('scale', '進度適合嗎', { lo: '太慢', hi: '太快' }), nq0('para', '想補充的內容')],
+    },
+  ],
 ];
 function newForm() {
   $('#shB').innerHTML =
@@ -247,7 +311,8 @@ const idOf = () => {
   return { name: m.name, sid: t['學號'] || m.id, dept: t['系所'] || t['隸屬'] || '', tel: t['分機'] ? `分機 ${t['分機']}` : '' };
 };
 const IDL = { name: '姓名', sid: '學號或員工編號', dept: '系所或單位', tel: '聯絡方式（電話或信箱）' };
-const used = (f, q, o, not) => (f.used?.[q.id]?.[o] || 0) - (not && f.my?.some(r => r.id === not && r.st !== '已取消' && r.a[q.id] === o) ? 1 : 0);
+const used = (f, q, o, not) =>
+  (f.used?.[q.id]?.[o] || 0) - (not && f.my?.some(r => r.id === not && r.st !== '已取消' && r.a[q.id] === o) ? 1 : 0);
 const secs = f => {
   const o = [{ q: [] }];
   f.q.forEach(x => (x.k === 'sec' ? o.push({ id: x.id, t: x.t, help: x.help, nx: x.nx, q: [] }) : o[o.length - 1].q.push(x)));
@@ -319,7 +384,9 @@ function qField(f, q) {
     h = `<div class="cpk"><label class="field"><svg width="20" height="20"><use href="#i-search"/></svg><span class="vh">搜尋課程</span><input data-qc="${q.id}" id="${n}" value="${esc(v)}" placeholder="課名、班級、老師或課號" autocomplete="off" ${ds}></label><div class="cpl"></div></div>`;
   if (q.k === 'place') {
     const [a = '', b = '', ...c] = v.split(' ');
-    h = `<div class="f3"><span class="sel"><select data-qp="${q.id}" id="${n}" aria-label="校區" ${ds}><option value="">校區</option>${Object.keys(PLACES)
+    h = `<div class="f3"><span class="sel"><select data-qp="${q.id}" id="${n}" aria-label="校區" ${ds}><option value="">校區</option>${Object.keys(
+      PLACES,
+    )
       .map(x => `<option ${x === a ? 'selected' : ''}>${x}</option>`)
       .join(
         '',
@@ -327,14 +394,17 @@ function qField(f, q) {
   }
   if (q.k === 'file')
     h = `<div class="fup">${v ? `<span class="b">${ic('file')}${esc(v.name || v)}</span><button type="button" class="btn sm" data-fx="${q.id}">移除</button>` : `<label class="btn" for="${n}">${ic('file')}選擇檔案</label>`}<input class="vh" type="file" id="${n}" data-qf="${q.id}" accept="image/*,video/*,application/pdf,audio/*"><span class="s13">${fs.up === q.id ? '上傳中…' : '10 MB 以內'}</span></div>`;
-  if (q.k === 'agree') h = `<label class="opz"><input type="checkbox" data-qa="${q.id}" ${v ? 'checked' : ''}><span>${esc(q.t)}</span></label>`;
+  if (q.k === 'agree')
+    h = `<label class="opz"><input type="checkbox" data-qa="${q.id}" ${v ? 'checked' : ''}><span>${esc(q.t)}</span></label>`;
   const lb = ['radio', 'check', 'scale', 'slot', 'agree'].includes(q.k);
   return `<${lb ? 'fieldset' : 'div'} class="qf" data-qw="${q.id}">${lb ? `<legend>` : `<label class="qt" for="${n}">`}${q.k === 'agree' ? '同意事項' : esc(q.t)}${q.req ? '<span class="rq">必填</span>' : ''}${lb ? '</legend>' : '</label>'}${q.help ? `<p class="s13">${esc(q.help)}</p>` : ''}${h}${er ? `<p class="cl2 b s13" id="e-${q.id}">${er}</p>` : ''}</${lb ? 'fieldset' : 'div'}>`;
 }
 const flowHTML = (f, r) => {
   const o = ['退回', '不核准', '未錄取', '已取消', '未出席', '沒有到', '取消'],
     i = f.flow.indexOf(r.st),
-    st = o.includes(r.st) ? [f.flow[0], r.st] : f.flow.filter(x => !o.includes(x) && (!['需補件', '候補', '備取'].includes(x) || x === r.st));
+    st = o.includes(r.st)
+      ? [f.flow[0], r.st]
+      : f.flow.filter(x => !o.includes(x) && (!['需補件', '候補', '備取'].includes(x) || x === r.st));
   const n = st.indexOf(r.st);
   return `<ol class="flw">${st.map((x, j) => `<li class="${j < n ? 'dn' : j === n ? 'cu' : ''}"><i>${j <= n ? ic('check', 16) : ''}</i><span>${esc(x)}</span></li>`).join('')}</ol>`;
 };
@@ -654,7 +724,8 @@ function editPage() {
   <nav class="seg" aria-label="表單編輯">${mT
     .filter(x => f.mine || x[0] === 'res')
     .map(
-      ([k, i, t]) => `<a href="${formHref(f.id, { q: 'edit', res: 'responses', set: 'set' }[k])}" ${fe.t === k ? 'aria-current="page"' : ''}>${ic(i)}${t}${k === 'res' ? ` ${f.res.length}` : ''}</a>`,
+      ([k, i, t]) =>
+        `<a href="${formHref(f.id, { q: 'edit', res: 'responses', set: 'set' }[k])}" ${fe.t === k ? 'aria-current="page"' : ''}>${ic(i)}${t}${k === 'res' ? ` ${f.res.length}` : ''}</a>`,
     )
     .join('')}</nav><div id="feb"></div>`;
   ({ q: edQ, res: edR, set: edS })[fe.t](f);
@@ -664,7 +735,9 @@ function edQ(f) {
   const ss = f.q.filter(x => x.k === 'sec');
   const vs = `<div class="fbar"><div class="seg" role="group" aria-label="編輯方式"><button type="button" data-qv="card" aria-pressed="${fe.qv === 'card'}">${ic('list')}卡片</button><button type="button" data-qv="grid" aria-pressed="${fe.qv === 'grid'}">${ic('table')}試算表</button></div><button type="button" class="btn" data-undo>${ic('undo')}復原</button></div>`;
   if (fe.qv === 'grid') {
-    $('#feb').innerHTML = vs + '<div class="gwr" id="gw"></div><p class="s13">一列一題。選項用頓號分開，場次的名額寫成「12:00|12」。可以直接從 Excel 或 Google 試算表複製貼上。</p>';
+    $('#feb').innerHTML =
+      vs +
+      '<div class="gwr" id="gw"></div><p class="s13">一列一題。選項用頓號分開，場次的名額寫成「12:00|12」。可以直接從 Excel 或 Google 試算表複製貼上。</p>';
     qGrid(f);
     return;
   }
@@ -831,7 +904,9 @@ function reOpt(f, q, j, t) {
 // 場次只寫月和日，年份取離今天最近的那一個
 const nearYear = (m, d) => {
   const y = +today().slice(0, 4);
-  return [y - 1, y, y + 1].map(n => `${n}-${pad(m)}-${pad(d)}`).sort((a, b) => Math.abs(new Date(a) - Date.now()) - Math.abs(new Date(b) - Date.now()))[0];
+  return [y - 1, y, y + 1]
+    .map(n => `${n}-${pad(m)}-${pad(d)}`)
+    .sort((a, b) => Math.abs(new Date(a) - Date.now()) - Math.abs(new Date(b) - Date.now()))[0];
 };
 const slotAt = (q, v) => {
   const m = v.match(/(\d{1,2})\/(\d{1,2})/),
@@ -860,19 +935,32 @@ function goForm(f) {
     },
     old = f.close && f.close < nowS();
   if (old)
-    return formDlg('重新開放', [['c', `原本的截止時間 ${dt(f.close)} 已經過了，改到什麼時候？不填就一直開放`, '', 'datetime-local']], '重新開放', v => {
-      if (v.c && v.c < nowS()) {
-        toast('這個時間也過了');
-        return false;
-      }
-      f.close = v.c;
-      return live;
-    });
+    return formDlg(
+      '重新開放',
+      [['c', `原本的截止時間 ${dt(f.close)} 已經過了，改到什麼時候？不填就一直開放`, '', 'datetime-local']],
+      '重新開放',
+      v => {
+        if (v.c && v.c < nowS()) {
+          toast('這個時間也過了');
+          return false;
+        }
+        f.close = v.c;
+        return live;
+      },
+    );
   if (f.res.length) return live();
-  const w = [f.title === '未命名的表單' && '還沒取名字。', !f.close && '沒有截止時間，會一直開放。', !f.anon && f.idn.length && !f.notice && '會收個人資料，但還沒寫使用說明。'].filter(Boolean);
+  const w = [
+    f.title === '未命名的表單' && '還沒取名字。',
+    !f.close && '沒有截止時間，會一直開放。',
+    !f.anon && f.idn.length && !f.notice && '會收個人資料，但還沒寫使用說明。',
+  ].filter(Boolean);
   ask(
     '發布這份表單？',
-    [`${f.title}，${qs(f).length} 題${f.q.some(q => q.k === 'sec') ? `、${secs(f).length} 頁` : ''}。`, `給${audText(f.aud)}填寫${f.close ? `，${dt(f.close)} 截止` : ''}。`, ...w],
+    [
+      `${f.title}，${qs(f).length} 題${f.q.some(q => q.k === 'sec') ? `、${secs(f).length} 頁` : ''}。`,
+      `給${audText(f.aud)}填寫${f.close ? `，${dt(f.close)} 截止` : ''}。`,
+      ...w,
+    ],
     '發布',
     live,
   );
@@ -1046,7 +1134,8 @@ function edR(f) {
   }
   const days = [...LV.reduce((m, r) => m.set(r.at.slice(5, 10), (m.get(r.at.slice(5, 10)) || 0) + 1), new Map())].sort(),
     mx = Math.max(...days.map(x => x[1]));
-  const br = (t, n, d) => `<div class="sb"><span>${esc(t)}</span><span class="num">${n}（${Math.round((n / d) * 100)}%）</span><i data-s="width:${(n / d) * 100}%"></i></div>`;
+  const br = (t, n, d) =>
+    `<div class="sb"><span>${esc(t)}</span><span class="num">${n}（${Math.round((n / d) * 100)}%）</span><i data-s="width:${(n / d) * 100}%"></i></div>`;
   E.innerHTML = `<div class="sums"><section class="blk"><h2>${N} 筆回覆</h2>${cx ? `<p class="s13">另有 ${cx} 筆已取消，沒有算進來。</p>` : ''}<div class="dys">${days.map(([d, n]) => `<div><b class="num">${n}</b><i data-s="height:${Math.max(6, (n / mx) * 90)}px"></i><span class="s13 num">${d.replace('-', '/')}</span></div>`).join('')}</div>${
     an
       ? ''
@@ -1068,7 +1157,15 @@ function edR(f) {
         const a = v.map(Number);
         h =
           `<p class="big num">${(a.reduce((x, y) => x + y, 0) / (a.length || 1)).toFixed(1)}<span class="s13">　平均，滿分 5</span></p>` +
-          [5, 4, 3, 2, 1].map(o => br(`${o} 分${o === 5 && q.hi ? `　${q.hi}` : o === 1 && q.lo ? `　${q.lo}` : ''}`, a.filter(x => x === o).length, a.length || 1)).join('');
+          [5, 4, 3, 2, 1]
+            .map(o =>
+              br(
+                `${o} 分${o === 5 && q.hi ? `　${q.hi}` : o === 1 && q.lo ? `　${q.lo}` : ''}`,
+                a.filter(x => x === o).length,
+                a.length || 1,
+              ),
+            )
+            .join('');
       } else if (q.k === 'file') h = `<p>${v.length} 個檔案</p>`;
       else {
         const m = new Map();
@@ -1091,7 +1188,13 @@ function gridHTML(g) {
   return `<table class="gd" role="grid"><thead><tr><th class="g0">${g.check ? `<input type="checkbox" data-all aria-label="全選">` : ''}</th>${g.cols.map((c, i) => `<th data-s="min-width:${c.w || 140}px" ${g.sort?.[0] === c.k ? `aria-sort="${g.sort[1] > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-so1="${i}">${esc(c.t)}${g.sort?.[0] === c.k ? ic(g.sort[1] > 0 ? 'up' : 'down', 16) : ''}</button>${c.own ? `<button type="button" class="gcx" data-cx="${c.k}" aria-label="刪除欄位${esc(c.t)}">${ic('x', 16)}</button>` : ''}</th>`).join('')}</tr></thead><tbody>${g.rows.map((r, y) => `<tr class="${g.sel?.has(r.id) ? 'on' : ''}"><td class="g0">${g.check ? `<label><input type="checkbox" data-rs="${r.id}" ${g.sel.has(r.id) ? 'checked' : ''} aria-label="選第 ${y + 1} 列"><span class="num">${r.no ?? y + 1}</span></label>` : y + 1}</td>${g.cols.map((c, x) => `<td data-y="${y}" data-x="${x}" tabindex="${x || y ? -1 : 0}" ${c.ro ? 'aria-readonly="true"' : ''} class="${c.type === 'sel' ? 'gs' : ''} ${c.big ? 'gbg' : ''}">${cellV(g, r, c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 const cellV = (g, r, c) =>
-  c.q?.k === 'file' && r.a[c.q.id]?.id ? showH(r.a[c.q.id]) : c.type === 'chk' ? (g.get(r, c) ? ic('check', 16) + '<span class="vh">是</span>' : '') : esc(c.fmt ? c.fmt(g.get(r, c)) : g.get(r, c));
+  c.q?.k === 'file' && r.a[c.q.id]?.id
+    ? showH(r.a[c.q.id])
+    : c.type === 'chk'
+      ? g.get(r, c)
+        ? ic('check', 16) + '<span class="vh">是</span>'
+        : ''
+      : esc(c.fmt ? c.fmt(g.get(r, c)) : g.get(r, c));
 function mount(g) {
   G = g;
   $('#gw').innerHTML = gridHTML(g);
@@ -1334,7 +1437,10 @@ function qGrid(f) {
     add: () => f.q.push(nq0('short', '')),
     redraw: () => edQ(f),
   });
-  $('#gw').insertAdjacentHTML('afterend', `<div class="df"><button type="button" class="btn" data-gx="qrow">${ic('plus')}加一題</button></div>`);
+  $('#gw').insertAdjacentHTML(
+    'afterend',
+    `<div class="df"><button type="button" class="btn" data-gx="qrow">${ic('plus')}加一題</button></div>`,
+  );
 }
 const gCols = f => [
   ...(f.anon ? [] : [{ k: 'st', t: '狀態', w: 132, type: 'sel', opts: stL(f) }]),
@@ -1380,7 +1486,9 @@ const gSet = f => (r, c, v) => {
 function gRows(f) {
   const w = nf(fe.flt).split(/\s+/).filter(Boolean),
     C = gCols(f);
-  let l = f.res.filter(r => (!fe.fst || r.st === fe.fst) && (!w.length || (t => w.every(x => t.includes(x)))(nf(C.map(c => gGet(r, c)).join(' ')))));
+  let l = f.res.filter(
+    r => (!fe.fst || r.st === fe.fst) && (!w.length || (t => w.every(x => t.includes(x)))(nf(C.map(c => gGet(r, c)).join(' ')))),
+  );
   if (fe.sort) {
     const c = C.find(x => x.k === fe.sort[0]);
     if (c) l = [...l].sort((a, b) => String(gGet(a, c)).localeCompare(String(gGet(b, c)), 'zh-Hant', { numeric: true }) * fe.sort[1]);
@@ -1521,7 +1629,11 @@ function gAct(a) {
   if (a === 'csv' || a === 'csvs') {
     const C = gCols(f),
       R = a === 'csvs' ? l : gRows(f);
-    return saveCSV(`${f.title}-${today()}.csv`, [['編號', ...C.map(c => c.t)], ...R.map(r => [r.no, ...C.map(c => (c.k === 'at' ? r.at.replace('T', ' ') : gGet(r, c)))])], R.length);
+    return saveCSV(
+      `${f.title}-${today()}.csv`,
+      [['編號', ...C.map(c => c.t)], ...R.map(r => [r.no, ...C.map(c => (c.k === 'at' ? r.at.replace('T', ' ') : gGet(r, c)))])],
+      R.length,
+    );
   }
   if (a === 'st')
     return formDlg(
@@ -1578,9 +1690,11 @@ export function saveCSV(name, rows, n) {
 }
 /* 設定 */
 function edS(f) {
-  const c = (k, l, v, h = '') => `<label class="chk"><input type="checkbox" data-set="${k}" ${v ? 'checked' : ''}><span>${l}${h ? `<br><span class="s13">${h}</span>` : ''}</span></label>`,
+  const c = (k, l, v, h = '') =>
+      `<label class="chk"><input type="checkbox" data-set="${k}" ${v ? 'checked' : ''}><span>${l}${h ? `<br><span class="s13">${h}</span>` : ''}</span></label>`,
     g = f.aud?.g || ['生', '職', '外'],
-    i = (k, l, v, t = 'text', x = '') => `<label class="fl"><span class="s13">${l}</span><input class="tin" type="${t}" data-set="${k}" value="${esc(v)}" ${x}></label>`;
+    i = (k, l, v, t = 'text', x = '') =>
+      `<label class="fl"><span class="s13">${l}</span><input class="tin" type="${t}" data-set="${k}" value="${esc(v)}" ${x}></label>`;
   $('#feb').innerHTML =
     `<div class="sets"><section class="blk"><div class="bh"><h2>說明與時間</h2></div><label class="fl"><span class="s13">表單說明</span><textarea data-set="desc">${esc(f.desc)}</textarea></label><div class="f2">${i('open', '開放時間（不填就是馬上）', f.open, 'datetime-local')}${i('close', '截止時間（不填就一直開放）', f.close, 'datetime-local')}</div><p class="cl2 b s13" id="stw" role="status"></p><label class="fl"><span class="s13">插圖</span><span class="arts">${['board', 'cal', 'cert', 'folder', 'tools', 'chart', 'books', 'cup', 'screen', 'room', 'hands', 'stet', 'syr', 'gate', 'dance', 'guitar', 'mount', 'gym'].map(a => `<button type="button" data-sact="art-${a}" aria-pressed="${artOf(f) === a}" aria-label="插圖 ${a}"><svg width="40" height="40"><use href="#a-${a}"/></svg></button>`).join('')}</span></label></section>
   <section class="blk"><div class="bh"><h2>誰可以填</h2></div><div class="cks">${[
@@ -1589,7 +1703,11 @@ function edS(f) {
     ['外', '校外人士（不用登入）'],
   ]
     .map(([k, t]) => c('g' + k, t, g.includes(k)))
-    .join('')}</div><div class="f2"><label class="fl"><span class="s13">限定系所</span><span class="sel"><select data-set="dept"><option value="">不限</option>${Object.entries(store().school.depts)
+    .join(
+      '',
+    )}</div><div class="f2"><label class="fl"><span class="s13">限定系所</span><span class="sel"><select data-set="dept"><option value="">不限</option>${Object.entries(
+    store().school.depts,
+  )
     .map(([k, v]) => `<option value="${k}">${esc(v)}</option>`)
     .join(
       '',
@@ -1600,7 +1718,9 @@ function edS(f) {
     .join('')}</div></section>
   <section class="blk"><div class="bh"><h2>處理流程</h2></div><label class="fl"><span class="s13">狀態，依順序用頓號分開。要簽核就寫成「待導師核准、待系所核准、已核准、退回」</span><input class="tin" data-set="flow" value="${esc(f.flow.join('、'))}"></label><div id="flp">${flowHTML(f, { st: f.flow[Math.min(1, f.flow.length - 1)] })}</div>${
     unitOf(f.by)?.sv?.length
-      ? `<label class="fl"><span class="s13">接到服務說明的「線上申請」</span><span class="sel"><select data-set="sv"><option value="">不連結</option>${unitOf(f.by)
+      ? `<label class="fl"><span class="s13">接到服務說明的「線上申請」</span><span class="sel"><select data-set="sv"><option value="">不連結</option>${unitOf(
+          f.by,
+        )
           .sv.map(s => `<option ${s.t === f.sv ? 'selected' : ''}>${esc(s.t)}</option>`)
           .join('')}</select>${ic('down', 16)}</span></label>`
       : ''
@@ -1617,7 +1737,13 @@ function edS(f) {
 }
 const setW = f => {
   const w = $('#stw');
-  if (w) w.textContent = f.open && f.close && f.open >= f.close ? '開放時間比截止時間晚，這樣沒有人填得到。' : f.close && f.close < nowS() ? '截止時間已經過了。' : '';
+  if (w)
+    w.textContent =
+      f.open && f.close && f.open >= f.close
+        ? '開放時間比截止時間晚，這樣沒有人填得到。'
+        : f.close && f.close < nowS()
+          ? '截止時間已經過了。'
+          : '';
 };
 function setF(f, k, t) {
   const ck = t.type === 'checkbox';
@@ -1662,7 +1788,12 @@ async function sAct(a, f) {
   if (a === 'dup') {
     try {
       await flush();
-      const n = await api.createForm({ ...Object.fromEntries(KEYS.map(k => [k, f[k]])), title: (f.title + '（副本）').slice(0, 80), status: 'draft', sv: '' });
+      const n = await api.createForm({
+        ...Object.fromEntries(KEYS.map(k => [k, f[k]])),
+        title: (f.title + '（副本）').slice(0, 80),
+        status: 'draft',
+        sv: '',
+      });
       location.hash = formHref(n.id, 'edit').slice(1);
       toast('已複製，回覆沒有一起複製');
     } catch (e) {
@@ -1671,21 +1802,26 @@ async function sAct(a, f) {
     return;
   }
   if (a === 'del')
-    ask('刪除這份表單？', [`「${f.title}」和 ${f.res.length} 筆回覆都會刪除，七天後完全清掉。`, '要保留資料，請先匯出 CSV。'], '刪除', async () => {
-      const st = f.status;
-      await flush();
-      await api.deleteForm(f.id);
-      base = null;
-      location.hash = 'forms';
-      toast('已刪除表單', async () => {
-        try {
-          await api.updateForm(f.id, { status: st });
-          formsPage();
-        } catch (e) {
-          store().err(e);
-        }
-      });
-    });
+    ask(
+      '刪除這份表單？',
+      [`「${f.title}」和 ${f.res.length} 筆回覆都會刪除，七天後完全清掉。`, '要保留資料，請先匯出 CSV。'],
+      '刪除',
+      async () => {
+        const st = f.status;
+        await flush();
+        await api.deleteForm(f.id);
+        base = null;
+        location.hash = 'forms';
+        toast('已刪除表單', async () => {
+          try {
+            await api.updateForm(f.id, { status: st });
+            formsPage();
+          } catch (e) {
+            store().err(e);
+          }
+        });
+      },
+    );
 }
 /* 載入與換頁 */
 async function loadFill(id) {
@@ -1733,7 +1869,8 @@ export async function openForms(r) {
     fillPage();
   } catch (e) {
     const E = $(SUB[r.sub] ? '#fed' : '#fill');
-    if (ok() && r.page === 'form') E.innerHTML = `<div class="blk nada"><h1>${esc(e.message)}</h1><div class="df">${e.status === 404 || e.status === 403 ? '' : '<button class="btn dk" type="button" data-retry>再試一次</button>'}<a class="btn" href="#forms">看所有表單</a></div></div>`;
+    if (ok() && r.page === 'form')
+      E.innerHTML = `<div class="blk nada"><h1>${esc(e.message)}</h1><div class="df">${e.status === 404 || e.status === 403 ? '' : '<button class="btn dk" type="button" data-retry>再試一次</button>'}<a class="btn" href="#forms">看所有表單</a></div></div>`;
     else s.err(e);
   }
 }

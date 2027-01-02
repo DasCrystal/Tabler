@@ -2,7 +2,7 @@
   "name": "ntunhs-now",
   "version": "1.0.0",
   "private": true,
-  "description": "北護 NOW：Cloudflare Worker 後端（D1、R2）與 Alpine.js 前端。沒有任何套件相依，這個檔案只是給 Cloudflare 的自動建置讀的。",
+  "description": "北護 NOW：Cloudflare Worker 後端（D1）與 Alpine.js 前端。沒有任何套件相依，這個檔案只是給 Cloudflare 的自動建置讀的。",
   "type": "module",
   "scripts": {
     "build": "node -e \"console.log('北護 NOW 不需要建置')\"",
