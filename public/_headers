@@ -1,0 +1,11 @@
+# Cloudflare 靜態資源的回應標頭（OWASP ASVS 14.4）。開發伺服器 dev/server.mjs 也照這個檔案加。
+# index.html 的內嵌 <script> 改了之後，script-src 的 sha256 要跟著改（CI 會檢查）。
+# Alpine.js 的運算式要用 new Function，所以 script-src 有 'unsafe-eval'；畫面裡有 style 屬性，所以 style-src 有 'unsafe-inline'。
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'sha256-+fPFCf73VC9eVsq33QYyEvKGGnhPoBjM7Ez8g6nmALc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin

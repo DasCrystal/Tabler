@@ -29,13 +29,26 @@ export function makeD1(file) {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+// public/_headers：Cloudflare 靜態資源的標頭規則。只支援「路徑 + *」這種寫法，夠本機用
+const HEADER_RULES = (() => {
+  const rules = []; let cur = null;
+  if (!existsSync(join(root, 'public/_headers'))) return rules;
+  for (const line of readFileSync(join(root, 'public/_headers'), 'utf8').split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue;
+    if (!/^\s/.test(line)) { cur = { path: line.trim(), headers: {} }; rules.push(cur); continue; }
+    const i = line.indexOf(':'); if (cur && i > 0) cur.headers[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+  }
+  return rules;
+})();
+const headersFor = p => Object.assign({}, ...HEADER_RULES.filter(r => r.path.endsWith('*') ? p.startsWith(r.path.slice(0, -1)) : p === r.path).map(r => r.headers));
 const ASSETS = {
   async fetch(req) {
     let p = decodeURIComponent(new URL(req.url).pathname);
     if (p.endsWith('/')) p += 'index.html';
     const f = join(root, 'public', p);
-    if (!f.startsWith(join(root, 'public')) || !existsSync(f) || !statSync(f).isFile()) return new Response(readFileSync(join(root, 'public/index.html')), { headers: { 'content-type': TYPES['.html'] } });
-    return new Response(readFileSync(f), { headers: { 'content-type': TYPES[extname(f)] || 'application/octet-stream' } });
+    // 和 Cloudflare 一樣：找不到的路徑回 404（網址用 # 切換頁面，不需要把所有路徑都導到 index.html），_headers 與 _ 開頭的檔案不公開
+    if (!f.startsWith(join(root, 'public')) || p.split('/').some(s => s.startsWith('_')) || !existsSync(f) || !statSync(f).isFile()) return new Response('Not found', { status: 404, headers: headersFor(p) });
+    return new Response(readFileSync(f), { headers: { 'content-type': TYPES[extname(f)] || 'application/octet-stream', ...headersFor(p) } });
   },
 };
 const env = {

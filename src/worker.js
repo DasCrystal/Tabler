@@ -29,7 +29,7 @@ async function loadMe(env, req) {
   return a ? { ...a, real: { id: real.id, name: real.name, acts: real.acts } } : real;
 }
 
-export async function handle(req, env, ctx) {
+async function route(req, env, ctx) {
   const u = new URL(req.url);
   // 目前部署的是哪一版，Service Worker 用來判斷要不要更新網站的檔案。不查資料庫
   if (u.pathname === '/api/version') return json({ v: env.VERSION?.id || '' });
@@ -67,6 +67,27 @@ export async function handle(req, env, ctx) {
   }
   if (u.pathname.startsWith('/api/')) return json({ error: '找不到這個 API' }, 404);
   return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
+}
+
+// 資安標頭（OWASP ASVS 14.4）：網站檔案的標頭寫在 public/_headers，這裡補 Worker 自己產生的回應（/api/、/media/）
+const SECURITY = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'strict-transport-security': 'max-age=31536000',
+};
+
+export async function handle(req, env, ctx) {
+  const p = new URL(req.url).pathname, dynamic = p.startsWith('/api/') || p.startsWith('/media/');
+  // 網站檔案只接受 GET、HEAD，其他方法一律 405（ASVS 14.5.1）
+  if (!dynamic && !['GET', 'HEAD'].includes(req.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD', ...SECURITY } });
+  const r = await route(req, env, ctx);
+  if (!dynamic || r.status === 101 || r.webSocket) return r;
+  const out = new Response(r.body, r);
+  for (const [k, v] of Object.entries(SECURITY)) if (!out.headers.has(k)) out.headers.set(k, v);
+  // API 回的是資料，不該被當成網頁執行或嵌進別的網站
+  if (p.startsWith('/api/') && !out.headers.has('content-security-policy')) out.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+  return out;
 }
 
 export default {

@@ -9,7 +9,7 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "none", // 頁面用 # 切換，找不到的路徑直接 404，不回首頁
     "run_worker_first": ["/api/*", "/media/*"]
   },
   // 資料庫不用先建：第一次部署時 Wrangler 會自動在你的帳號建立名叫 now 的 D1 並連上（需要 Wrangler 4.45 以上）。
